@@ -412,8 +412,9 @@ function render() {
     const cb = document.createElement("b"); cb.textContent = String(n); cn.append(cb, "Booster");
     const bx = document.createElement("span"); bx.className = "btns";
     const z = document.createElement("input"); z.type = "number"; z.className = "tz"; z.min = "1"; z.max = "99999"; z.step = "1";   // v7: Zahl für die TIMEOUT-Anzeige (steht nicht in der Liste im Stream)
-    z.value = String(zVals[id] || store.z || 1); z.title = "Minuten für TIMEOUT: blinkt als „TIMEOUT“, darunter „10 min für Name“"; z.setAttribute("aria-label", "Minuten für TIMEOUT");
-    z.oninput = () => { const v = zOk(z.value); if (v) { zVals[id] = v; store.z = v; saveStore(); } };
+    if (!zVals[id]) zVals[id] = 1;                                  // 14.12. abends: jede Zeile behält ihre eigenen Minuten (vorher nahm jede unberührte Zeile den zuletzt getippten Wert)
+    z.value = String(zVals[id]); z.title = "Minuten für TIMEOUT: blinkt als „TIMEOUT“, darunter „10 min für Name“"; z.setAttribute("aria-label", "Minuten für TIMEOUT");
+    z.oninput = () => { const v = zOk(z.value); if (v) zVals[id] = v; };
     z.onblur = () => { if (needRender) setTimeout(() => { if (needRender && !inTz()) { needRender = false; render(); } }, 300); };
     const zu = document.createElement("span"); zu.className = "zu"; zu.textContent = "min";
     bx.append(cn, dn, z, zu,
