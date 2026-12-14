@@ -36,6 +36,8 @@
   button.to:hover:not(:disabled) { background: #bf2734; }
   button.ni { background: #3a3560; border-color: #5a5490; font-weight: 800; padding: 10px 12px; min-width: 86px; letter-spacing: .5px; }
   button.ni:hover:not(:disabled) { background: #48427a; }
+  button.dn { flex: none; padding: 6px 10px; font-weight: 800; min-width: 40px; margin-right: 2px; }
+  input.tz { width: 78px; padding: 9px 6px; border-radius: 10px; border: 1px solid #d23a48; background: #2a1420; color: #fff; font: inherit; font-weight: 800; text-align: center; }
   button.al { padding: 10px 10px; font-size: 14px; color: var(--dim); }
   .empty { padding: 18px 8px; color: var(--dim); text-align: center; }
   .undo { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 4px; color: var(--dim); font-size: 14px; }
@@ -53,7 +55,7 @@
 <body>
 <main>
   <h1>📦 Booster-Liste</h1>
-  <p class="sub">Wer gesubt oder Subs gegiftet hat, der Reihe nach (1 Sub = 1 Booster). Oben = jetzt dran. Pro offenem Booster TIMEOUT oder NICHTS drücken: blinkt im Stream, die Zahl geht eins runter. Bei 0 ist der Name weg.</p>
+  <p class="sub">Wer gesubt oder Subs gegiftet hat, der Reihe nach (1 Sub = 1 Booster). Oben = jetzt dran. Pro offenem Booster TIMEOUT oder NICHTS drücken: blinkt im Stream, die Zahl geht eins runter. ▼ zieht einen ab, ohne Anzeige. Die Zahl vor TIMEOUT blinkt mit („TIMEOUT“, darunter „Zahl für Name“). Bei 0 ist der Name weg.</p>
 
   <section id="setup" class="card" hidden>
     <b>Einrichtung</b>
@@ -354,7 +356,7 @@ function onStatus(text) {
   if (r) { pend.delete(p.a.reply); clearTimeout(r.to); clearTimeout(r.fb); lastSig = ""; if (p.a.msg) say("msg", /^(Steht|Nichts|Name|Chat-Verlauf|Schon)/.test(p.a.msg) ? "b" : "g", p.a.msg); }
   else if (p.a.msg && /^(Nachgeholt|Chat-Verlauf)/.test(p.a.msg) && Date.now() - (Number(p.a.at) || 0) < 60000) say("msg", /^Nachgeholt/.test(p.a.msg) ? "g" : "b", p.a.msg);   // Nachholen beim Start
   const sig = JSON.stringify([p.a.q, p.a.more, p.a.d]);
-  if (fresh && sig !== lastSig) { lastSig = sig; render(); }       // nur neu aufbauen, wenn sich die Liste geändert hat (sonst springen die Knöpfe weg)
+  if (fresh && sig !== lastSig) { lastSig = sig; if (inTz()) needRender = true; else render(); }       // nur neu aufbauen, wenn sich die Liste geändert hat (sonst springen die Knöpfe weg)
   renderConn();
 }
 const ago = (ms) => ms < 60000 ? `vor ${Math.max(1, Math.round(ms / 1000))} s` : ms < 3600000 ? `vor ${Math.round(ms / 60000)} Min` : `vor ${Math.round(ms / 3600000)} Std`;
@@ -375,7 +377,10 @@ function act(c, a, btn) {
     to: setTimeout(() => { pend.delete(n); say("msg", "b", "Keine Antwort vom Widget. Läuft es in OBS?"); lastSig = ""; render(); }, 12000),
   });
 }
-const pendRes = (id) => [...pend.values()].filter((x) => x.c === "res" && x.id === id).length;   // eigene Klicks, die noch unterwegs sind
+const pendRes = (id) => [...pend.values()].filter((x) => (x.c === "res" || x.c === "dec") && x.id === id).length;   // eigene Klicks, die noch unterwegs sind
+const zVals = {}; let needRender = false;                         // v7: Zahl pro Eintrag merken (Liste wird neu aufgebaut)
+const zOk = (v) => { const x = Math.round(Number(v)); return x >= 1 && x <= 99999 ? x : 0; };
+const inTz = () => { const ae = document.activeElement; return !!ae && !!ae.classList && ae.classList.contains("tz") && $("list").contains(ae); };
 function render() {
   const box = $("list"), a = cur ? cur.a : null;
   if (!a) return;
@@ -383,15 +388,20 @@ function render() {
     const [id, name, n] = e;
     const d = document.createElement("div"); d.className = "row" + (i === 0 ? " top" : "");
     const pos = document.createElement("span"); pos.className = "pos"; pos.textContent = (i + 1) + ".";
+    const mk = (cls, txt, title, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = txt; b.title = title; b.onclick = () => fn(b); return b; };
+    const dn = mk("dn", "▼", "1 Booster weniger, ohne Anzeige im Stream", (b) => act("dec", { id, n: n - pendRes(id) }, b));
     const t = document.createElement("span"); t.className = "t";
     const b = document.createElement("b"); b.textContent = String(n);
     t.append(b, ` Booster für ${name}`);
     const bx = document.createElement("span"); bx.className = "btns";
-    const mk = (cls, txt, title, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = txt; b.title = title; b.onclick = () => fn(b); return b; };
-    bx.append(
-      mk("to", "TIMEOUT", "1 Booster offen: TIMEOUT (blinkt im Stream)", (b) => act("res", { id, r: "t", n: n - pendRes(id) }, b)),
+    const z = document.createElement("input"); z.type = "number"; z.className = "tz"; z.min = "1"; z.max = "99999"; z.step = "1";   // v7: Zahl für die TIMEOUT-Anzeige (steht nicht in der Liste im Stream)
+    z.value = String(zVals[id] || store.z || 1); z.title = "Zahl für TIMEOUT: blinkt als „TIMEOUT“, darunter „Zahl für Name“"; z.setAttribute("aria-label", "Zahl für TIMEOUT");
+    z.oninput = () => { const v = zOk(z.value); if (v) { zVals[id] = v; store.z = v; saveStore(); } };
+    z.onblur = () => { if (needRender) setTimeout(() => { if (needRender && !inTz()) { needRender = false; render(); } }, 300); };
+    bx.append(z,
+      mk("to", "TIMEOUT", "1 Booster offen: TIMEOUT mit der Zahl davor (blinkt im Stream)", (b) => act("res", { id, r: "t", n: n - pendRes(id), z: zOk(z.value) }, b)),
       mk("ni", "NICHTS", "1 Booster offen: NICHTS (blinkt im Stream)", (b) => act("res", { id, r: "n", n: n - pendRes(id) }, b)));
-    d.append(pos, t, bx);
+    d.append(pos, dn, t, bx);
     return d;
   });
   if (a.more > 0) { const m = document.createElement("div"); m.className = "empty"; m.textContent = `+ ${a.more} weitere (erst die oberen abhaken)`; rows.push(m); }
