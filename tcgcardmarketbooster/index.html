@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Booster-Liste · Abhaken</title>
+<!--
+  Abhak-Seite für die Booster-Liste (14.12.2026, Wunsch m00ri). Zeigt die Liste aus dem OBS-Widget (booster.html) und hakt ab.
+  Der Geheimcode ist derselbe wie beim Metro-Rad: Diese Seite nimmt ihn automatisch aus der Fernbedienung (gleiche Website),
+  sonst einmal eintragen. Er bleibt nur in diesem Browser. Die Seite selbst enthält keinen Code.
+  Verbindung über MQTT (zwei öffentliche Broker), Befehle mit HMAC signiert (Bereich „booster|“), Status vom Widget ebenso.
+-->
+<style>
+  :root { --gold: #ffc93c; --bg: #120f26; --card: #1d1840; --line: #3b3270; --txt: #f3f0ff; --dim: #a9a3c9; --ok: #5bd68a; --warn: #ff9f43; --bad: #ff5d6c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--txt); font: 16px/1.45 "Segoe UI", system-ui, Arial, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 18px 14px 40px; }
+  h1 { margin: 0 0 4px; font-size: 24px; color: var(--gold); letter-spacing: .5px; }
+  .sub { margin: 0 0 14px; color: var(--dim); font-size: 14px; }
+  .conn { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 14px; font-size: 14px; color: var(--dim); }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--bad); margin-right: 6px; vertical-align: -1px; }
+  .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 14px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row .t { flex: 1; min-width: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+  .row .t b { color: var(--gold); font-size: 1.15em; }
+  .row.top { background: rgba(255, 201, 60, .1); border-radius: 10px; }
+  .row.top .t { font-size: 21px; }
+  .row .pos { flex: none; width: 1.6em; color: var(--dim); font-weight: 700; text-align: right; }
+  button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: #2a2360; color: var(--txt); padding: 8px 14px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .btns { flex: none; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  button.to { background: #a3202d; border-color: #d23a48; font-weight: 800; padding: 10px 12px; min-width: 96px; letter-spacing: .5px; }
+  button.to:hover:not(:disabled) { background: #bf2734; }
+  button.ni { background: #3a3560; border-color: #5a5490; font-weight: 800; padding: 10px 12px; min-width: 86px; letter-spacing: .5px; }
+  button.ni:hover:not(:disabled) { background: #48427a; }
+  button.al { padding: 10px 10px; font-size: 14px; color: var(--dim); }
+  .empty { padding: 18px 8px; color: var(--dim); text-align: center; }
+  .undo { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 4px; color: var(--dim); font-size: 14px; }
+  details { margin-bottom: 12px; }
+  summary { cursor: pointer; color: var(--dim); padding: 6px 2px; }
+  .form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 8px 2px; }
+  input { font: inherit; background: #0d0b1d; color: var(--txt); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  input.name { flex: 1 1 180px; } input.num { width: 90px; }
+  .msg { min-height: 1.4em; font-size: 14px; color: var(--dim); }
+  .msg.b { color: var(--bad); } .msg.g { color: var(--ok); }
+  .hint { font-size: 13px; color: var(--dim); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>📦 Booster-Liste</h1>
+  <p class="sub">Wer gesubt oder Subs gegiftet hat, der Reihe nach (1 Sub = 1 Booster). Oben = jetzt dran. Pro offenem Booster TIMEOUT oder NICHTS drücken: blinkt im Stream, die Zahl geht eins runter. Bei 0 ist der Name weg.</p>
+
+  <section id="setup" class="card" hidden>
+    <b>Einrichtung</b>
+    <p class="hint">Am einfachsten: den Booster-Link von m00ri öffnen, dann muss hier nichts rein. Sonst Geheimcode wie beim Metro-Rad oder ganzer OBS-Link. Bleibt nur in diesem Browser.</p>
+    <div class="form"><input id="codeIn" class="name" type="password" autocomplete="off" placeholder="Booster-Link, Geheimcode oder OBS-Link"><button id="codeBtn" type="button">Speichern</button></div>
+    <div class="msg" id="codeMsg"></div>
+  </section>
+
+  <div id="app" hidden>
+    <div class="conn"><span><span class="dot" id="dMq"></span><span id="tMq">verbinde …</span></span><span><span class="dot" id="dW"></span><span id="tW">Widget: noch keine Meldung</span></span></div>
+    <section class="card" id="list"><div class="empty">Warte auf das Widget …</div></section>
+    <div class="undo" id="undoBox" hidden><button id="undoBtn" type="button">↶ zurückholen</button><span id="undoTxt"></span></div>
+    <div class="undo"><button id="catchBtn" type="button">⟲ Gifts der letzten Stunde nachholen</button><span>zählt nichts doppelt</span></div>
+    <div class="msg b" id="warn"></div>
+    <div class="msg" id="msg"></div>
+    <details>
+      <summary>Von Hand eintragen (falls ein Gift fehlt)</summary>
+      <div class="form"><input id="addName" class="name" maxlength="25" placeholder="Name"><input id="addN" class="num" type="number" min="1" max="100" value="1" aria-label="Anzahl Booster"><button id="addBtn" type="button">Eintragen</button></div>
+      <p class="hint">Steht der Name schon in der Liste, wird seine Zahl größer.</p>
+    </details>
+    <div class="undo"><button id="shareBtn" type="button">🔗 Link für Mods kopieren</button><span>gleiche Seite, nichts eintippen · nur per DM schicken · geht nur für die Booster-Liste, nicht fürs Rad</span></div>
+    <details>
+      <summary>Zugang</summary>
+      <p class="hint" id="codeSrc"></p>
+      <button id="codeChange" type="button">Anderen Code eintragen</button>
+    </details>
+  </div>
+</main>
+<script>
+"use strict";
+// ---------- SHA-256 / HMAC ohne crypto.subtle (wie im Metro-Rad, läuft auch in OBS file://) ----------
+const SHA_K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+function sha256(msg) {                                            // msg: Uint8Array → Uint8Array(32)
+  const l = msg.length, nb = ((l + 9 + 63) >> 6) << 6, m = new Uint8Array(nb);
+  m.set(msg); m[l] = 0x80;
+  const dv = new DataView(m.buffer);
+  dv.setUint32(nb - 4, (l * 8) >>> 0); dv.setUint32(nb - 8, Math.floor(l / 0x20000000));
+  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19], W = new Uint32Array(64);
+  const r = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let o = 0; o < nb; o += 64) {
+    for (let i = 0; i < 16; i++) W[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) { const a = W[i - 15], b = W[i - 2]; W[i] = (W[i - 16] + (r(a, 7) ^ r(a, 18) ^ (a >>> 3)) + W[i - 7] + (r(b, 17) ^ r(b, 19) ^ (b >>> 10))) >>> 0; }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + SHA_K[i] + W[i]) >>> 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+    H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+  }
+  const out = new Uint8Array(32), od = new DataView(out.buffer); H.forEach((v, i) => od.setUint32(i * 4, v)); return out;
+}
+const utf8 = (s) => new TextEncoder().encode(s);
+const hexOf = (b) => Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+function hmacHex(key, msg) {                                       // HMAC-SHA256(key, msg) als Hex
+  let k = utf8(key); if (k.length > 64) k = sha256(k);
+  const ip = new Uint8Array(64), op = new Uint8Array(64); ip.set(k); op.set(k);
+  for (let i = 0; i < 64; i++) { ip[i] ^= 0x36; op[i] ^= 0x5c; }
+  const mb = utf8(msg), inner = new Uint8Array(64 + mb.length); inner.set(ip); inner.set(mb, 64);
+  const ih = sha256(inner), outer = new Uint8Array(96); outer.set(op); outer.set(ih, 64);
+  return hexOf(sha256(outer));
+}
+
+/* mqtt-mini.js – winziger MQTT-3.1.1-Client für den Browser über WebSocket (Subprotokoll "mqtt").
+ * Senden nur mit QoS 0, Abos mit QoS 0, Clean Session, kein Login. Keine Module, nur EINE globale Funktion.
+ *
+ *   const l = mqttLink("wss://broker.example:8884/mqtt", {
+ *     onMessage(topic, text, retained) {}, onState(s) {} // s = "connecting" | "open" | "closed"
+ *   });
+ *   l.subscribe("a/b");  l.publish("a/b", "hallo", true);  l.state;  l.url;  l.close();
+ */
+function mqttLink(url, { onMessage, onState, keepalive = 30 } = {}) {
+  const enc = new TextEncoder(), dec = new TextDecoder("utf-8", { ignoreBOM: true }); // BOM nicht schlucken
+  const ka = Math.min(65535, Math.max(1, Math.round(+keepalive) || 30)); // Keepalive in Sekunden (u16)
+  const subs = new Set();                    // gemerkte Topics → nach jedem (Re-)Connect neu abonnieren
+  let cid = "mr-";                           // zufällige Client-ID: "mr-" + 10 Zeichen (13 ≤ 23)
+  for (let i = 0; i < 10; i++) cid += "abcdefghijklmnopqrstuvwxyz0123456789"[Math.random() * 36 | 0];
+
+  let ws = null, state = "closed", ready = false, ended = false;
+  let rx = new Uint8Array(0);                // Eingangspuffer für unvollständige Pakete
+  let backoff = 1000, retryT = 0, tick = 0, lastRx = 0, lastPing = 0, pid = 0;
+
+  // Zustand melden – nur bei Änderung, Fehler im Callback bleiben drinnen
+  function setState(s) {
+    if (s === state) return;
+    state = s;
+    try { onState && onState(s); } catch (e) { console.error("mqttLink onState:", e); }
+  }
+
+  // ---------- Paketbau ----------
+  const u16 = (n) => Uint8Array.of(n >> 8 & 255, n & 255);
+  function str(s) {                          // UTF-8-String mit 2-Byte-Längenpräfix
+    const b = enc.encode(s);
+    if (b.length > 65535) throw new Error("zu lang");
+    const o = new Uint8Array(b.length + 2); o.set(u16(b.length)); o.set(b, 2); return o;
+  }
+  function pkt(head, ...parts) {             // fester Header + Remaining Length (Varint, 1–4 Byte) + Teile
+    let n = 0; for (const p of parts) n += p.length;
+    const h = [head];
+    let r = n; do { h.push(r > 127 ? (r & 127) | 128 : r); r = Math.floor(r / 128); } while (r > 0);
+    const out = new Uint8Array(h.length + n); out.set(h);
+    let o = h.length; for (const p of parts) { out.set(p, o); o += p.length; }
+    return out;
+  }
+  function send(bytes) {                     // true, wenn an einen offenen Socket übergeben
+    try { if (ws && ws.readyState === 1) { ws.send(bytes); return true; } } catch (e) {}
+    return false;
+  }
+  function sendSubs(topics) {                // EIN SUBSCRIBE mit allen Topics, jeweils QoS 0
+    if (!topics.length) return;
+    pid = pid % 65535 + 1;                   // Packet-ID 1…65535
+    const parts = []; for (const t of topics) parts.push(str(t), Uint8Array.of(0));
+    send(pkt(0x82, u16(pid), ...parts));
+  }
+
+  // ---------- Verbindung ----------
+  function connect() {
+    if (ended) return;
+    retryT = 0; ready = false; rx = new Uint8Array(0); lastRx = lastPing = Date.now();
+    setState("connecting");
+    let s;
+    try { s = new WebSocket(url, "mqtt"); s.binaryType = "arraybuffer"; } catch (e) { return drop(null); }
+    ws = s;
+    // CONNECT: "MQTT", Level 4, Flags 0x02 (Clean Session), Keepalive, Client-ID
+    s.onopen = () => { if (s === ws) send(pkt(0x10, str("MQTT"), Uint8Array.of(4, 2), u16(ka), str(cid))); };
+    s.onmessage = (e) => {
+      if (s !== ws || !(e.data instanceof ArrayBuffer)) return;
+      lastRx = Date.now();                   // jedes eingehende Byte zählt als Lebenszeichen
+      try { onData(new Uint8Array(e.data)); } catch (err) { drop(s); }
+    };
+    s.onclose = s.onerror = () => drop(s);
+    clearInterval(tick);                     // Wächter läuft ab Verbindungsversuch (fängt auch hängende Connects)
+    tick = setInterval(() => {
+      const now = Date.now();
+      if (now - lastRx > 2000 * ka) return drop(ws);                     // 2× Keepalive Funkstille → neu
+      if (ready && now - lastPing >= 800 * ka) { lastPing = now; send(Uint8Array.of(0xc0, 0)); } // PINGREQ
+    }, Math.min(1000, 200 * ka));
+  }
+
+  // Verbindung verwerfen; wenn nicht endgültig geschlossen: Neuversuch mit Backoff 1, 2, 4 … 30 s
+  function drop(s) {
+    if (s !== ws) return;                    // Ereignis eines alten Sockets → ignorieren
+    ws = null; ready = false; clearInterval(tick);
+    if (s) { s.onopen = s.onmessage = s.onclose = s.onerror = null; try { s.close(); } catch (e) {} }
+    setState("closed");
+    if (!ended && !retryT) { retryT = setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 30000); }
+  }
+
+  // Eingangspuffer: Bytes sammeln und in ganze MQTT-Pakete zerlegen
+  // (mehrere Pakete in einem WS-Frame UND ein Paket über mehrere Frames verteilt)
+  function onData(d) {
+    if (rx.length) { const t = new Uint8Array(rx.length + d.length); t.set(rx); t.set(d, rx.length); d = t; }
+    const s = ws; let o = 0;
+    while (s === ws && d.length - o >= 2) {
+      let len = 0, mul = 1, i = o + 1, c = 128;
+      while (c & 128 && i < d.length && i - o <= 4) { c = d[i++]; len += (c & 127) * mul; mul *= 128; }
+      if (c & 128) { if (i - o > 4) return drop(s); break; } // Länge kaputt (>4 Byte) bzw. noch unvollständig
+      if (d.length < i + len) break;                          // Rest des Pakets kommt mit späteren Frames
+      handle(d[o], d.subarray(i, i + len));
+      o = i + len;
+    }
+    if (s === ws) rx = o ? d.slice(o) : d;
+  }
+
+  function handle(h, p) {
+    const type = h >> 4;
+    if (type === 2) {                        // CONNACK: Byte 2 = Returncode, ≠ 0 → Fehler, Reconnect
+      if (p.length < 2 || p[1] !== 0) return drop(ws);
+      ready = true; backoff = 1000;
+      sendSubs([...subs]);                   // erst neu abonnieren, dann "open" melden
+      setState("open");
+    } else if (type === 3) {                 // PUBLISH: Topic, bei QoS 1/2 Packet-ID überspringen
+      const qos = h >> 1 & 3, tl = p[0] << 8 | p[1];
+      let o = 2 + tl;
+      const topic = dec.decode(p.subarray(2, o));
+      if (qos) { send(pkt(qos === 1 ? 0x40 : 0x50, p.subarray(o, o + 2))); o += 2; } // PUBACK bzw. PUBREC
+      try { onMessage && onMessage(topic, dec.decode(p.subarray(o)), (h & 1) === 1); }
+      catch (e) { console.error("mqttLink onMessage:", e); }
+    } else if (type === 6) {                 // PUBREL (QoS 2) → PUBCOMP
+      send(pkt(0x70, p.subarray(0, 2)));
+    }                                        // SUBACK/PINGRESP: nichts zu tun (lastRx ist schon gesetzt)
+  }
+
+  setTimeout(connect, 0);                    // erst nach der Rückgabe verbinden (Callbacks kennen das Objekt)
+
+  return {
+    // QoS 0; false, wenn gerade nicht verbunden (es wird nichts zwischengespeichert)
+    publish(topic, text, retain = false) {
+      if (!ready) return false;
+      try { return send(pkt(retain ? 0x31 : 0x30, str(String(topic)), enc.encode(String(text ?? "")))); }
+      catch (e) { return false; }
+    },
+    // Topic merken; sofort abonnieren, falls verbunden, sonst beim nächsten Connect
+    subscribe(topic) {
+      try {
+        topic = String(topic); str(topic);
+        if (!subs.has(topic)) { subs.add(topic); if (ready) sendSubs([topic]); }
+      } catch (e) {}
+    },
+    // endgültig beenden: DISCONNECT, Socket zu, kein Reconnect mehr
+    close() {
+      ended = true; clearTimeout(retryT); retryT = 0;
+      if (ws) { send(Uint8Array.of(0xe0, 0)); drop(ws); } else setState("closed");
+    },
+    get state() { return state; },
+    get url() { return url; },
+  };
+}
+
+const $ = (id) => document.getElementById(id);
+const LS = "boosterAbhaken";
+let store = {}; try { store = JSON.parse(localStorage.getItem(LS) || "{}") || {}; } catch (e) { store = {}; }
+const saveStore = () => { try { localStorage.setItem(LS, JSON.stringify(store)); } catch (e) {} };
+const rid = () => Math.random().toString(36).slice(2, 12).padEnd(10, "0");
+function parseCode(raw) {                                          // Booster-Link, Code allein oder ganzer OBS-Link mit remote=
+  raw = String(raw || "").trim();
+  const lk = /[#&?]b=([0-9a-f]{48})(?![0-9a-f])/i.exec(raw) || /^([0-9a-f]{48})$/i.exec(raw);
+  if (lk) return { link: lk[1].toLowerCase() };
+  const m = /[?&]remote=([^&#\s]+)/.exec(raw); if (m) { try { raw = decodeURIComponent(m[1]); } catch (e) { raw = m[1]; } }
+  raw = raw.replace(/\s+/g, "").toLowerCase();                     // wie die Fernbedienung
+  if (/^mod-/i.test(raw)) return { err: "Das ist ein Mod-Code fürs Rad. Hier geht der Booster-Link von m00ri." };
+  if (!/^[A-Za-z0-9_-]{12,64}$/.test(raw)) return { err: "Das sieht nicht nach dem Geheimcode aus." };
+  return { code: raw };
+}
+function codeFromRemote() {                                        // Fernbedienung auf derselben Website hat ihn schon
+  try { const r = JSON.parse(localStorage.getItem("metroRadFernbedienung") || "{}"); const p = parseCode(r && r.secret); return p.code || ""; } catch (e) { return ""; }
+}
+
+let MAIN = "", KEY2 = "", SHARE = "", TOPIC = "", links = [], cur = null, pend = new Map(), lastSig = "", insts = {}, t0 = Date.now();
+function showSetup(msg) { $("setup").hidden = false; $("app").hidden = true; if (msg) say("codeMsg", "b", msg); }
+function say(id, cls, t) { const e = $(id); e.className = "msg" + (cls ? " " + cls : ""); e.textContent = t || ""; }
+$("codeBtn").onclick = () => {
+  const p = parseCode($("codeIn").value);
+  if (p.err) { say("codeMsg", "b", p.err); return; }
+  store = p.link ? { link: p.link } : { secret: p.code }; saveStore(); $("codeIn").value = "";
+  try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}   // alten Link aus der Adresszeile, sonst gewinnt der beim Neuladen
+  location.reload();
+};
+$("codeIn").onkeydown = (e) => { if (e.key === "Enter") $("codeBtn").click(); };
+$("codeChange").onclick = () => { showSetup(); };
+
+const linkOf = (code) => hexOf(sha256(utf8("booster|" + code))).slice(0, 24) + hmacHex(code, "booster-link|1").slice(0, 24);
+function start(acc, src) {                                         // acc: { code } (Hauptcode) oder { link } (Booster-Link = Topic + eigener Schlüssel)
+  const l = acc.link || linkOf(acc.code);
+  MAIN = acc.code || ""; TOPIC = "bo-" + l.slice(0, 24); KEY2 = l.slice(24);
+  SHARE = location.origin + location.pathname + "#b=" + l;
+  try { history.replaceState(null, "", location.pathname + location.search + "#b=" + l); } catch (e) {}   // Adresszeile = der Link zum Weitergeben
+  $("setup").hidden = true; $("app").hidden = false;
+  $("codeSrc").textContent = src === "link" ? "Zugang über den Booster-Link." : src === "remote" ? "Code aus deiner Metro-Fernbedienung übernommen." : "Code hier eingetragen.";
+  links = (new URLSearchParams(location.search).get("mqtt") === "aus" ? [] : ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"]).map((u) => mqttLink(u, {
+    onMessage: (topic, text) => { if (topic === TOPIC + "-st") onStatus(text); },
+    onState: (s) => { renderConn(); if (s === "open") send("hello"); },
+  }));
+  links.forEach((l) => l.subscribe(TOPIC + "-st"));
+  ntListen();
+  setInterval(() => { if (ntWs && Date.now() - ntLastIn > 130000) try { ntWs.close(); } catch (e) {} }, 30000);
+  setInterval(renderConn, 2000);
+  renderConn();
+}
+const sign = (p) => hmacHex(MAIN || KEY2, "booster|" + p);   // Hauptcode (geht auch mit alten Widgets) oder Booster-Link
+// Zweiter Weg wie beim Metro-Rad: ntfy.sh (Port 443). Status kommt von dort, wenn das Widget kein MQTT hat;
+// Befehle gehen dorthin, wenn das Widget kein MQTT hat, hier MQTT fehlt oder über MQTT nach 2,5 s keine Antwort kam.
+const NTFY = "https://ntfy.sh";
+let ntWs = null, ntRetry = 1000, ntLastIn = 0;
+const ntOpen = () => !!ntWs && ntWs.readyState === 1;
+function ntListen() {
+  let me; try { me = new WebSocket(NTFY.replace(/^http/, "ws") + "/" + TOPIC + "-st/ws?since=15m"); } catch (e) { setTimeout(ntListen, ntRetry); return; }
+  ntWs = me; ntLastIn = Date.now();
+  me.onopen = () => { ntRetry = 1000; ntLastIn = Date.now(); renderConn(); };
+  me.onmessage = (e) => { ntLastIn = Date.now(); let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.event === "message") onStatus(m.message); };
+  me.onerror = () => { try { me.close(); } catch (x) {} };
+  me.onclose = () => { if (ntWs !== me) return; renderConn(); setTimeout(ntListen, ntRetry); ntRetry = Math.min(ntRetry * 2, 30000); };
+}
+const ntPost = (body) => fetch(NTFY + "/" + TOPIC + "-cmd", { method: "POST", body }).then((r) => r.ok).catch(() => false);
+function send(c, a) {                                              // Befehl über MQTT (beide Broker) und/oder ntfy (das Widget nimmt ihn nur einmal)
+  const n = rid(), p = JSON.stringify({ c, a: a || {}, t: Date.now(), n });
+  const body = JSON.stringify({ p, s: sign(p) });
+  const wMq = !(cur && cur.a && cur.a.mq === 0);                   // hat das Widget MQTT? (unbekannt = ja)
+  let ok = 0; if (wMq) links.forEach((l) => { if (l.publish(TOPIC + "-cmd", body, false)) ok++; });
+  if (!ok) { ntPost(body); return { n, body, nt: true }; }
+  return { n, body, nt: false };
+}
+function onStatus(text) {
+  let env, p; try { env = JSON.parse(text); p = JSON.parse(env.p); } catch (e) { return; }
+  if (!p || p.c !== "status" || (MAIN ? env.s : env.s2) !== sign(env.p) || !p.a || !Array.isArray(p.a.q)) return;   // nicht vom Widget (falscher Code)
+  if (p.a.inst) {                                                 // zwei Widgets mit demselben Code gleichzeitig? (z. B. offener Test-Tab)
+    const at = Number(p.a.at) || 0, i = insts[p.a.inst] || (insts[p.a.inst] = { f: at, l: at });
+    i.f = Math.min(i.f, at); i.l = Math.max(i.l, at);
+    const live = Object.values(insts).filter((x) => Date.now() - x.l < 75000);
+    const two = live.some((x) => live.some((y) => x !== y && x.f < y.l && y.f < x.l));
+    say("warn", "b", two ? "Achtung: Zwei Widgets laufen gleichzeitig mit diesem Code (z. B. ein offener Test-Tab). Eins schließen, sonst springt die Liste." : "");
+  }
+  if (cur && Number(p.t) < cur.t) return;                         // ältere Meldung (vom zweiten Broker)
+  const fresh = !cur || Number(p.t) > cur.t;
+  cur = { t: Number(p.t) || 0, a: p.a, seen: Date.now() };
+  const r = p.a.reply && pend.get(p.a.reply);
+  if (r) { pend.delete(p.a.reply); clearTimeout(r.to); clearTimeout(r.fb); lastSig = ""; if (p.a.msg) say("msg", /^(Steht|Nichts|Name|Chat-Verlauf|Schon)/.test(p.a.msg) ? "b" : "g", p.a.msg); }
+  else if (p.a.msg && /^(Nachgeholt|Chat-Verlauf)/.test(p.a.msg) && Date.now() - (Number(p.a.at) || 0) < 60000) say("msg", /^Nachgeholt/.test(p.a.msg) ? "g" : "b", p.a.msg);   // Nachholen beim Start
+  const sig = JSON.stringify([p.a.q, p.a.more, p.a.d]);
+  if (fresh && sig !== lastSig) { lastSig = sig; render(); }       // nur neu aufbauen, wenn sich die Liste geändert hat (sonst springen die Knöpfe weg)
+  renderConn();
+}
+const ago = (ms) => ms < 60000 ? `vor ${Math.max(1, Math.round(ms / 1000))} s` : ms < 3600000 ? `vor ${Math.round(ms / 60000)} Min` : `vor ${Math.round(ms / 3600000)} Std`;
+function renderConn() {
+  const o = links.filter((l) => l.state === "open").length, nt = ntOpen();
+  $("dMq").className = "dot" + (o || nt ? " ok" : "");
+  $("tMq").textContent = o || nt ? `Verbunden (MQTT ${o}/${links.length} · ntfy ${nt ? "an" : "aus"})` : "Keine Verbindung, versuche es weiter …";
+  if (!cur) { $("dW").className = "dot warn"; $("tW").textContent = Date.now() - t0 > 60000 ? "Widget: keine Meldung. Läuft es in OBS? Sonst Zugang prüfen (unten)." : "Widget: noch keine Meldung (läuft es in OBS?)"; return; }
+  const age = Date.now() - (Number(cur.a.at) || cur.seen), live = age < 75000;
+  $("dW").className = "dot" + (live ? (cur.a.chat === "ok" ? " ok" : " warn") : "");
+  $("tW").textContent = live ? `Widget läuft · Chat: ${cur.a.chat === "ok" ? "verbunden" : cur.a.chat}` : `Widget meldet sich nicht (zuletzt ${ago(age)}). Läuft OBS?`;
+}
+function act(c, a, btn) {
+  const s = send(c, a), n = s.n;
+  if (btn) { btn.disabled = true; btn.textContent = "…"; }
+  pend.set(n, { c, id: a && a.id,
+    fb: s.nt ? 0 : setTimeout(() => { if (pend.has(n)) ntPost(s.body); }, 2500),   // keine Antwort über MQTT: nochmal über ntfy
+    to: setTimeout(() => { pend.delete(n); say("msg", "b", "Keine Antwort vom Widget. Läuft es in OBS?"); lastSig = ""; render(); }, 12000),
+  });
+}
+const pendRes = (id) => [...pend.values()].filter((x) => x.c === "res" && x.id === id).length;   // eigene Klicks, die noch unterwegs sind
+function render() {
+  const box = $("list"), a = cur ? cur.a : null;
+  if (!a) return;
+  const rows = a.q.map((e, i) => {
+    const [id, name, n] = e;
+    const d = document.createElement("div"); d.className = "row" + (i === 0 ? " top" : "");
+    const pos = document.createElement("span"); pos.className = "pos"; pos.textContent = (i + 1) + ".";
+    const t = document.createElement("span"); t.className = "t";
+    const b = document.createElement("b"); b.textContent = String(n);
+    t.append(b, ` Booster für ${name}`);
+    const bx = document.createElement("span"); bx.className = "btns";
+    const mk = (cls, txt, title, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = txt; b.title = title; b.onclick = () => fn(b); return b; };
+    bx.append(
+      mk("to", "TIMEOUT", "1 Booster offen: TIMEOUT (blinkt im Stream)", (b) => act("res", { id, r: "t", n: n - pendRes(id) }, b)),
+      mk("ni", "NICHTS", "1 Booster offen: NICHTS (blinkt im Stream)", (b) => act("res", { id, r: "n", n: n - pendRes(id) }, b)));
+    d.append(pos, t, bx);
+    return d;
+  });
+  if (a.more > 0) { const m = document.createElement("div"); m.className = "empty"; m.textContent = `+ ${a.more} weitere (erst die oberen abhaken)`; rows.push(m); }
+  if (!rows.length) { const m = document.createElement("div"); m.className = "empty"; m.textContent = "Liste ist leer. Neue Gifts kommen von selbst rein."; rows.push(m); }
+  box.replaceChildren(...rows);
+  const d = Array.isArray(a.d) && a.d[0];
+  $("undoBox").hidden = !d;
+  if (d) { $("undoTxt").textContent = d[3] ? `Zuletzt: ${d[3]} für ${d[1]}` : `Zuletzt abgehakt: ${d[2]} Booster für ${d[1]}`; $("undoBtn").disabled = false; $("undoBtn").textContent = "↶ zurückholen"; }
+}
+$("undoBtn").onclick = () => { const d = cur && Array.isArray(cur.a.d) && cur.a.d[0]; act("undo", d && d[4] ? { at: d[4] } : {}, $("undoBtn")); };
+$("shareBtn").onclick = () => {
+  const ok = () => say("msg", "g", "Link kopiert. Nur per DM schicken, nicht in den Chat.");
+  const show = () => { window.prompt("Link für die Mods (kopieren):", SHARE); };
+  try { navigator.clipboard.writeText(SHARE).then(ok, show); } catch (e) { show(); }
+};
+$("catchBtn").onclick = () => { act("catchup", { min: 60 }, $("catchBtn")); setTimeout(() => { $("catchBtn").disabled = false; $("catchBtn").textContent = "⟲ Gifts der letzten Stunde nachholen"; }, 9000); };
+$("addBtn").onclick = () => {
+  const name = $("addName").value.trim(), n = Math.round(Number($("addN").value));
+  if (!name) { say("msg", "b", "Name fehlt."); return; }
+  if (!(n >= 1 && n <= 100)) { say("msg", "b", "Anzahl 1 bis 100."); return; }
+  act("add", { name, n }); $("addName").value = ""; $("addN").value = "1";
+};
+$("addName").onkeydown = (e) => { if (e.key === "Enter") $("addBtn").click(); };
+
+const own = parseCode(store.secret || ""), rc = codeFromRemote(), main = own.code || rc;
+const hm = /[#&]b=([0-9a-f]{48})(?![0-9a-f])/i.exec(location.hash), hl = hm ? hm[1].toLowerCase() : "";
+if (hl && !(main && linkOf(main) === hl)) { store = { link: hl }; saveStore(); }   // Booster-Link geöffnet (z. B. als Mod): merken
+if (store.link && /^[0-9a-f]{48}$/.test(store.link)) start({ link: store.link }, "link");
+else if (own.code) start({ code: own.code }, "own");
+else if (rc) start({ code: rc }, "remote");
+else showSetup(store.secret ? own.err : "");
+</script>
+</body>
+</html>

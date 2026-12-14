@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>StreamWidgets</title>
+<style>
+  :root { --gold: #ffc93c; --bg: #120f26; --card: #1d1840; --line: #3b3270; --txt: #f3f0ff; --dim: #a9a3c9; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--txt); font: 16px/1.45 "Segoe UI", system-ui, Arial, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 28px 16px 40px; }
+  h1 { margin: 0 0 4px; font-size: 32px; letter-spacing: .5px; }
+  h1 span { color: var(--gold); }
+  .sub { margin: 0 0 22px; color: var(--dim); }
+  .w { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin-bottom: 14px; }
+  .w h2 { margin: 0 0 4px; font-size: 20px; }
+  .w p { margin: 0; color: var(--dim); font-size: 14px; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .links a { padding: 8px 14px; border-radius: 9px; background: #2a2358; border: 1px solid var(--line); color: var(--txt); text-decoration: none; font-size: 15px; font-weight: 600; }
+  .links a:hover { border-color: var(--gold); }
+  .soon { opacity: .55; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--dim); margin-left: 6px; vertical-align: 3px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Stream<span>Widgets</span></h1>
+  <p class="sub">Fernbedienungen für die Widgets im Stream. Jede Seite braucht einen Code oder den Link mit Schlüssel, hier stehen keine.</p>
+
+  <section class="w">
+    <h2>🎡 Metro-Rad</h2>
+    <p>Das Glücksrad im Stream: drehen, Felder, Aufgaben.</p>
+    <div class="links">
+      <a href="metro-rad/">Fernbedienung</a>
+      <a href="metro-rad/mods/">Für Mods</a>
+      <a href="metro-rad/einstellungen/">Einstellungen</a>
+    </div>
+  </section>
+
+  <section class="w">
+    <h2>📦 TCG Card Shop: Booster-Liste</h2>
+    <p>Wer subt oder Subs giftet, bekommt Booster. Pro Pack TIMEOUT oder NICHTS drücken, das blinkt im Stream.</p>
+    <div class="links"><a href="tcgcardmarketbooster/">Booster-Liste</a></div>
+  </section>
+
+  <section class="w soon">
+    <h2>🎆 Silvester-Rad <span class="tag">kommt bald</span></h2>
+    <p>Eigenes Rad für Silvester.</p>
+  </section>
+</main>
+</body>
+</html>

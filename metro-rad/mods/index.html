@@ -1,0 +1,2583 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Metro-Roulette · Fernbedienung</title>
+<!--
+  Fernbedienung für metro-rad.html (Protokoll: siehe README, Abschnitt Fernsteuerung)
+  - Per Doppelklick öffnen (file://), läuft auch auf dem Handy.
+  - Verbindung nur über das Relay (Standard https://ntfy.sh), alles signiert mit dem Geheimcode aus dem OBS-Link (remote=…).
+  - Zum Testen: fernbedienung.html?relay=http://127.0.0.1:8098
+-->
+<style>
+  :root {
+    --amber: #ffbf5e;
+    --amber-hi: #ffe2a8;
+    --rust: #6b2416;
+    --steel: #22251c;
+    --red: #ff3b1f;
+    --ink: #0b0b09;
+    --font: "Bahnschrift", "Arial Narrow", "Segoe UI", sans-serif;
+    --body: "Segoe UI", "Bahnschrift", system-ui, sans-serif;
+    --text: #f1e4c4;
+    --muted: #c9b98f;
+    --dim: #8f8668;
+    --line: #3b3a2c;
+    --line2: #26251c;
+    --field: #0c0d09;
+    --warn: #ffb35e;
+    --bad: #ff7b5e;
+    --ok: #9dff7a;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { background: var(--ink); }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text); font: 15px/1.5 var(--body);
+    background:
+      repeating-linear-gradient(0deg, rgba(255,255,255,.012) 0 1px, transparent 1px 4px),
+      radial-gradient(1200px 600px at 15% -10%, rgba(255,150,40,.10), transparent 60%),
+      radial-gradient(900px 520px at 100% 0, rgba(107,36,22,.22), transparent 60%),
+      var(--ink);
+    background-attachment: fixed;
+  }
+  ::selection { background: rgba(255,191,94,.35); }
+  a { color: var(--amber); }
+  code { font: 14px/1.4 Consolas, monospace; color: var(--amber-hi); background: #000; padding: 2px 6px; border-radius: 4px; }
+
+  /* ---------- Kopf ---------- */
+  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 14px 24px;
+         background: linear-gradient(#17180f, #0e0f0b); border-bottom: 2px solid #000; box-shadow: 0 1px 0 #2a291f; }
+  .brand { display: flex; align-items: center; gap: 16px; min-width: 0; }
+  .logo { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
+          background: radial-gradient(circle at 35% 35%, #4a4838, #121209); border: 4px solid #000;
+          color: #ff5a2a; font: 700 28px/1 var(--font); font-stretch: condensed;
+          box-shadow: 0 0 0 3px #3b3a2c, 0 0 22px rgba(255,90,42,.35); }
+  .title { font: 700 24px/1.1 var(--font); letter-spacing: 3px; color: var(--amber); text-shadow: 0 0 18px rgba(255,150,40,.45); }
+  .title small { color: var(--muted); font-size: 14px; letter-spacing: 4px; margin-left: 10px; text-shadow: none; }
+  .brand p { margin: 3px 0 0; color: var(--muted); }
+  .topr { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .pill { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 6px 14px; border-radius: 999px;
+          border: 1px solid var(--line); background: rgba(0,0,0,.35); font: 600 14px/1.2 var(--font); letter-spacing: .5px; color: var(--text); }
+  .dot { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--bad); box-shadow: 0 0 8px rgba(255,123,94,.7); }
+  .pill.ok .dot { background: var(--ok); box-shadow: 0 0 8px rgba(157,255,122,.7); }
+  .pill.wait .dot { background: var(--warn); box-shadow: 0 0 8px rgba(255,179,94,.7); animation: blink 1s ease-in-out infinite; }
+  .pill.bad { border-color: #5a2a1c; }
+  .codepill { color: var(--dim); font: 13px Consolas, monospace; }
+
+  /* ---------- Raster ---------- */
+  .wrap { max-width: 1400px; margin: 0 auto; padding: 20px 24px 170px; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+  @media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }   /* ab 901 px (auch halbes 1920er-Fenster) zwei Spalten */
+
+  /* ---------- Tafeln ---------- */
+  .panel { position: relative; padding: 20px 24px 22px; border-radius: 12px;
+           background: linear-gradient(#1b1d16, #0e0f0b); border: 2px solid var(--line);
+           box-shadow: 0 0 0 2px #000, 0 10px 28px rgba(0,0,0,.55), inset 0 0 30px rgba(0,0,0,.6); }
+  .panel::before, .panel::after { content: ""; position: absolute; top: 10px; width: 10px; height: 10px; border-radius: 50%;
+           background: radial-gradient(circle at 35% 35%, #8b8670, #2a2920 70%); }
+  .panel::before { left: 10px; } .panel::after { right: 10px; }
+  h2 { margin: 0 0 4px; font: 700 19px/1.2 var(--font); letter-spacing: 3px; color: var(--amber); text-transform: uppercase; }
+  h2 .tag { font-size: 13px; letter-spacing: 1px; color: var(--muted); font-weight: 500; margin-left: 10px; text-transform: none; }
+  .lead { margin: 0 0 16px; color: var(--muted); }
+  .lbl { display: block; margin-bottom: 6px; font: 600 13px/1.2 var(--font); letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+  .hint { margin-top: 5px; font-size: 13.5px; color: var(--dim); }
+  .empty { padding: 14px; border-radius: 8px; border: 1px dashed var(--line); color: var(--dim); text-align: center; }
+  .msg:empty { display: none; }
+  .msg { margin-top: 8px; font-size: 14px; }
+  .msg .w { color: var(--warn); } .msg .w::before { content: "⚠ "; }
+  .msg .b { color: var(--bad); }  .msg .b::before { content: "✖ "; }
+  .msg .i { color: var(--muted); } .msg .i::before { content: "ℹ "; }
+  .msg .o { color: var(--ok); } .msg .o::before { content: "✔ "; }
+
+  input[type=text], input[type=number] {
+    width: 100%; min-height: 48px; padding: 10px 12px; border-radius: 7px; border: 1px solid var(--line); background: var(--field);
+    color: var(--text); font: 16px/1.3 var(--body); outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  input:focus { border-color: var(--amber); box-shadow: 0 0 0 2px rgba(255,191,94,.22); }
+  input.bad { border-color: var(--bad); }
+  /* OBS-Link */
+  #obsLink { font: 14px/1.4 Consolas, monospace; color: var(--amber-hi); }
+  .obsrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 10px; }
+  .chk { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font-size: 15px; }
+  .chk input { width: 20px; height: 20px; accent-color: var(--amber); margin: 0; }
+  input::placeholder { color: #5f5a46; }
+
+  /* ---------- Knöpfe ---------- */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 16px; border-radius: 8px; cursor: pointer;
+         border: 1px solid #4b4836; background: linear-gradient(#36331f, #222016); color: var(--amber-hi);
+         font: 600 15px/1.2 var(--font); letter-spacing: 1px; white-space: nowrap; transition: filter .12s, transform .05s;
+         -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .btn:hover { filter: brightness(1.25); }
+  .btn:active { transform: translateY(1px); }
+  .btn:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  .btn:disabled { opacity: .4; cursor: default; filter: none; transform: none; }
+  .btn.big { min-height: 56px; font-size: 18px; padding: 10px 16px; }
+  .btn.primary { background: linear-gradient(#ffcf7a, #e0781e); color: #1a1206; border-color: #000; box-shadow: 0 0 14px rgba(255,150,40,.3); }
+  .btn.danger { color: #ffb39e; border-color: #5a2a1c; background: linear-gradient(#3a1d14, #22120d); }
+  .btn.armed { background: linear-gradient(#d9441f, #8a1d0c); color: #fff; border-color: #000; box-shadow: 0 0 16px rgba(255,59,31,.5); animation: pulse .9s ease-in-out infinite; }
+  .btn.paused { background: linear-gradient(#b6ff3a, #6fbf1a); color: #0d1a03; border-color: #000; }
+  .btn.ok { background: linear-gradient(#b6ff3a, #6fbf1a); color: #0d1a03; border-color: #000; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .spacer { flex: 1; }
+
+  /* ---------- Status ---------- */
+  .seen { margin: 2px 0 0; font-size: 14px; color: var(--dim); }
+  .seen.fresh { color: var(--muted); }
+  .stale { margin-top: 10px; padding: 10px 12px; border-radius: 8px; border: 1px solid #5a2a1c; background: rgba(255,59,31,.08); color: var(--bad); font-weight: 600; }
+  .stale::before { content: "⚠ "; }
+  #statusBody { margin-top: 14px; transition: opacity .2s; }
+  #statusBody.old { opacity: .55; }
+  .subs { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; }
+  .big { font: 700 58px/1 var(--font); color: var(--amber); text-shadow: 0 0 22px rgba(255,150,40,.4); letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+  .big .sep { color: var(--dim); margin: 0 8px; font-weight: 400; }
+  .big .of { color: var(--amber-hi); }
+  .big .u { font-size: 22px; color: var(--muted); letter-spacing: 3px; margin-left: 10px; text-transform: uppercase; text-shadow: none; }
+  .mult { padding: 4px 14px; border-radius: 8px; font: 700 26px/1.15 var(--font); letter-spacing: 1px; color: #0d1a03;
+          background: linear-gradient(#b6ff3a, #6fbf1a); border: 1px solid #000; box-shadow: 0 0 16px rgba(160,255,60,.45); animation: pulse 1.4s ease-in-out infinite; }
+  .mult.x5 { background: linear-gradient(#ffcf7a, #e0781e); color: #1a1206; box-shadow: 0 0 18px rgba(255,150,40,.6); }
+  .pbar { height: 18px; margin: 14px 0 6px; border-radius: 9px; background: #15160f; border: 1px solid #000; overflow: hidden;
+          box-shadow: inset 0 2px 5px rgba(0,0,0,.7), 0 0 0 1px var(--line); }
+  .pbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #a8551a, #e0781e 45%, #ffcf7a); box-shadow: 0 0 12px rgba(255,150,40,.5); transition: width .4s; }
+  .togo { color: var(--muted); font-size: 14.5px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 999px; border: 1px solid var(--line); background: rgba(0,0,0,.3);
+          font: 600 14.5px/1.3 var(--font); letter-spacing: .5px; color: var(--dim); }
+  .chip.on { color: var(--amber-hi); border-color: #8a6410; background: rgba(255,191,94,.1); }
+  .chip.hot { color: #1a1206; background: linear-gradient(#ffcf7a, #e0781e); border-color: #000; }
+  .chip.warn { color: #fff; background: linear-gradient(#a8331a, #6b1a0c); border-color: #000; }
+  .chip.hot::before { content: ""; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #1a1206; border-right-color: transparent; animation: spin .8s linear infinite; }
+  .sect { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line2); }
+  .timer { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; background: rgba(0,0,0,.28); border: 1px solid var(--line2); margin-bottom: 6px; }
+  .timer b { font: 700 16px/1.2 var(--font); letter-spacing: 1px; color: var(--amber-hi); overflow-wrap: anywhere; }
+  .timer .cd { margin-left: auto; font: 700 24px/1 var(--font); color: var(--amber); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .timer.over { opacity: .45; }
+  .timer.over .cd { font-size: 15px; color: var(--dim); }
+  .timer.frozen { border-color: #6b4a14; background: rgba(255,179,94,.06); }
+  .timer.frozen .cd { color: var(--warn); }
+  .pausenote { margin: 0 0 8px; font-size: 13.5px; color: var(--warn); }
+  .xm { padding: 1px 8px; border-radius: 5px; font: 700 13px/1.4 var(--font); color: #0d1a03; background: linear-gradient(#b6ff3a, #6fbf1a); border: 1px solid #000; }
+  .xm.x5 { background: linear-gradient(#ffcf7a, #e0781e); color: #1a1206; }
+  .none { color: var(--dim); }
+  .lastres b { font: 700 20px/1.2 var(--font); letter-spacing: 1px; color: var(--amber-hi); }
+  .lastres b.st-gold { color: #ffcf5a; }
+  .lastres b.st-rad { color: #b6ff3a; }
+  .lastres b.st-duel { color: #a9c2ff; }
+  .lastres b.st-miau { color: #ffb3e6; }
+  .lastres span { color: var(--muted); margin-left: 8px; }
+  /* Gerade auf dem Rad (Wunsch m00ri 12.12.) */
+  .onrad { display: flex; flex-wrap: wrap; gap: 6px; }
+  .onrad span { padding: 4px 11px; border-radius: 999px; border: 1px solid var(--line); background: rgba(0,0,0,.3); font: 700 14.5px/1.35 var(--body); color: var(--text); }
+  .onrad span.fx { border-color: rgba(255,191,94,.55); color: var(--amber-hi); }
+  /* 13.12. 11:30: Rad von Hand bestücken */
+  .onrad span.hasx { padding-right: 4px; display: inline-flex; align-items: center; gap: 6px; }
+  .onrad span.pend { opacity: .55; }
+  .onrad .wx { border: 0; background: rgba(255,255,255,.08); color: var(--muted); width: 22px; height: 22px; border-radius: 50%; font: 700 13px/1 var(--body); cursor: pointer; padding: 0; }
+  .onrad .wx:hover { background: rgba(255,59,31,.35); color: #fff; }
+  .wheelauto { margin-top: 8px; }
+  .wb { flex: none; min-width: 92px; min-height: 48px; border-radius: 8px; border: 1px solid var(--line); background: rgba(0,0,0,.25); color: var(--text); font: 700 13px/1.15 var(--body); cursor: pointer; padding: 0 8px; }
+  .wb.add { border-color: rgba(120,200,90,.45); color: #bfe8a8; }
+  .wb.drop { border-color: rgba(255,90,60,.45); color: #ffb3a3; }
+  .wb:hover:not(:disabled) { filter: brightness(1.25); }
+  .wb:disabled { opacity: .35; cursor: not-allowed; }
+  .wb.pend { animation: blink .8s ease-in-out infinite; }
+  .onradhint { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+  .conns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .conns .pill { min-height: 36px; padding: 4px 12px; font-size: 13.5px; }
+  .connmsg { margin-top: 10px; padding: 10px 12px; border-radius: 8px; font-size: 14.5px; }
+  .connmsg.bad { border: 1px solid #8a2a14; background: rgba(255,59,31,.12); color: #ffb39e; font-weight: 600; }
+  .connmsg.warn { border: 1px solid #6b4a14; background: rgba(255,179,94,.08); color: var(--warn); }
+  .connmsg.info { border: 1px solid var(--line2); background: rgba(0,0,0,.25); color: var(--muted); }
+  .connmsg.ok { padding: 0; color: var(--dim); }
+  .extra { margin-top: 14px; font-size: 13.5px; color: var(--dim); }
+  .phead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }   /* Kopfzeile: Überschrift + „↻ Status holen“ */
+  .phead h2 { margin: 0; }
+  .phead .btn { margin-left: auto; }
+  #noStatus { margin-top: 14px; }
+  .lbl small.sub { color: var(--dim); font: 500 13px var(--body); letter-spacing: 0; text-transform: none; margin-left: 6px; }
+  .gline { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }   /* Aktive Subs: Zahl + „Im Bild ausblenden“ */
+  .big.mid { font-size: 34px; }
+  .big.mid .u { font-size: 15px; letter-spacing: 2px; }
+
+  /* ---------- Steuerung ---------- */
+  .limitbar { margin-bottom: 14px; padding: 10px 12px; border-radius: 8px; border: 1px solid #8a2a14; background: rgba(255,59,31,.12); color: #ffb39e; font-weight: 600; }
+  .limitbar::before { content: "⚠ "; }
+  .btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .btns .wide { grid-column: 1 / -1; min-height: 64px; font-size: 21px; letter-spacing: 2px; }
+  @media (max-width: 440px) { .btns .btn, .multibox .btn, .layrow .btn { white-space: normal; line-height: 1.15; padding-left: 8px; padding-right: 8px; } }   /* Handy: lange Knöpfe umbrechen statt überstehen */
+  .btn.two { flex-direction: column; gap: 2px; white-space: normal; line-height: 1.15; }
+  .btn.two small { font: 500 12.5px/1.2 var(--body); letter-spacing: 0; opacity: .85; }
+  .gobox { margin-bottom: 16px; padding: 12px; border: 1px solid var(--warn); border-radius: 10px; background: rgba(255,179,94,.07); }
+  .gobox .btn { width: 100%; min-height: 64px; font-size: 21px; letter-spacing: 2px; }
+  .gobox p { margin: 8px 0 0; font-size: 13.5px; color: var(--muted); }
+  .phasebox { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; color: var(--muted); }
+  .phasebox span { flex: 1 1 220px; }
+  .phasebox b { color: var(--text); }
+  .resetbox { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line2); }
+  .resetbox .btn { width: 100%; white-space: normal; line-height: 1.15; }   /* langer Text bricht am Handy im Knopf um */
+  .resetbox p { margin: 6px 0 0; font-size: 13px; color: var(--dim); }
+  .setbox { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line2); }
+  .setrow { display: flex; gap: 10px; }
+  .setrow input { flex: 1; min-width: 0; font: 700 20px/1 var(--font); }
+  .setrow .btn { flex: none; min-width: 120px; }
+  /* „✖ Timer + Aufgaben löschen“ ganz unten in der Steuerung, abgesetzt von den Live-Knöpfen */
+  .stopbox { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line2); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+  .stopbox .stophint { flex: 1 1 220px; margin: 0; font-size: 13.5px; line-height: 1.35; color: #ffb39e; }
+  .stopbox .stophint b { color: #ffd2c4; }
+  .phasebox.quiet { opacity: .75; font-size: 13px; padding: 6px 10px; }   /* Startphase vorbei: Box bleibt, aber klein */
+
+  /* ---------- Anzeige (cfg) ---------- */
+  .cfgset { margin: 0; padding: 0; border: 0; min-width: 0; transition: opacity .2s; }
+  .cfgset:disabled { opacity: .42; }
+  .cfgset:disabled .btn:disabled { opacity: 1; }
+  .cfgnote { margin: 0 0 14px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line2); background: rgba(0,0,0,.25); color: var(--muted); }
+  .cfgnote.old { border-color: #6b4a14; background: rgba(255,179,94,.08); color: var(--warn); font-weight: 600; }
+  .cfgnote.old::before { content: "⚠ "; }
+  .cfgrow + .cfgrow { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line2); }
+  .cfgh { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 8px; }
+  .cfgh .lbl { margin: 0; }
+  .volrow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .volrow input[type=range] { flex: 1 1 180px; min-width: 160px; height: 30px; accent-color: var(--amber); cursor: pointer; }
+  .volrow input[type=range]:disabled { opacity: .4; cursor: default; }
+  .volval { min-width: 70px; text-align: right; font: 700 24px/1 var(--font); color: var(--amber); font-variant-numeric: tabular-nums; }
+  #btnMute.on { border-color: var(--warn); color: var(--warn); background: rgba(255,179,94,.12); }
+  #btnMute.pend { opacity: .7; }
+  #btnBomb { max-width: 100%; white-space: normal; line-height: 1.2; text-align: center; }   /* langer Text: schmal umbrechen statt überstehen */
+  .volrow.muted .volval { color: var(--muted); text-decoration: line-through; }
+  .hint.warnhint { color: var(--warn); }   /* sound=0: Ton-Regler wirken nicht */
+  .timer.waitq .cd { color: var(--muted); font-size: 18px; }
+  .timer.held .cd { color: var(--muted); }
+  .timer.task { border-color: #6b5a24; }
+  .timer.task .cd { font-size: 15px; color: var(--amber-hi); white-space: normal; text-align: right; }
+  .timer.task { flex-wrap: wrap; row-gap: 8px; }   /* schmale Spalte: lange Hinweise/Knöpfe brechen um, statt den Namen zu zerquetschen */
+  .timer.task b { flex: 1 1 auto; min-width: 8ch; }
+  .timer.task > .okbtn:first-of-type { margin-left: auto; }
+  .timer.task.block { border-color: #a8641c; background: rgba(255,150,40,.08); }
+  .timer.task.block .cd { color: var(--warn); }
+  /* Abhaken pro Zeile: großer, heller Knopf (mind. 44 px hoch), damit man ihn nicht übersieht */
+  .timer .okbtn { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 124px; padding: 10px 16px; border-radius: 8px;
+                  border: 1px solid #000; background: linear-gradient(#b6ff3a, #6fbf1a); color: #0d1a03; font: 700 17px/1.1 var(--font); letter-spacing: .5px; white-space: nowrap; cursor: pointer;
+                  box-shadow: 0 0 0 1px rgba(182,255,58,.35), 0 0 12px rgba(160,255,60,.3); transition: filter .12s, transform .05s; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .timer .okbtn:hover { filter: brightness(1.12); }
+  .timer .okbtn:active { transform: translateY(1px); }
+  .timer .okbtn:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  .timer .okbtn:disabled { opacity: .5; cursor: default; filter: none; transform: none; }
+  .timer.waitq .okbtn { border-color: #c88a2a; background: linear-gradient(#5a4520, #3a2c14); color: #ffe2a8; box-shadow: none; }
+  .timer .okbtn.gobtn { background: linear-gradient(#ffd27a, #e0901c); color: #241400; box-shadow: 0 0 0 1px rgba(255,190,80,.4), 0 0 12px rgba(255,170,40,.35); }   /* ▶ Starten (Sekunden-Aufgabe) */
+  .timer .okbtn.gobtn + .okbtn { margin-left: 8px; }
+  .timer:has(> .gobtn) { flex-wrap: wrap; row-gap: 8px; }   /* zwei Knöpfe: in schmaler Spalte in eine zweite Zeile statt über den Rand */
+  @media (max-width: 520px) { .timer { flex-wrap: wrap; } .timer .okbtn { flex: 1 1 100%; } .timer .okbtn.gobtn + .okbtn { margin-left: 0; } }   /* schmal: Knopf in eigener Zeile über die ganze Breite */
+  .lblhint { font: 700 14.5px/1.3 var(--body); color: #b6ff3a; letter-spacing: 0; text-transform: none; margin-left: 4px; white-space: nowrap; }
+  .goalrow { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; background: rgba(0,0,0,.28); border: 1px solid var(--line2); margin-bottom: 6px; }
+  .goalrow b { font: 700 20px/1 var(--font); color: var(--amber-hi); font-variant-numeric: tabular-nums; min-width: 64px; }
+  .goalrow span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .goalrow em { font-style: normal; color: var(--dim); font-size: 13.5px; white-space: nowrap; }
+  .goalrow.done { opacity: .6; }
+  .goalrow.done em { color: var(--ok, #9dff7a); }
+  .goalrow .xbtn { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 8px; border: 1px solid #5a2a1c; background: linear-gradient(#3a1d14, #22120d); color: #ffb39e; font: 700 16px/1 var(--font); cursor: pointer; }
+  .goalrow .xbtn:disabled { opacity: .4; cursor: default; }
+  .goaladd #gN { flex: 0 0 120px; }
+  .goaladd #gT { flex: 1 1 auto; font: 500 16px/1.2 var(--body); }
+  @media (max-width: 520px) { .goaladd { flex-wrap: wrap; } .goaladd #gT { flex-basis: 100%; order: 3; } }
+  .own { padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line2); font: 600 12.5px/1.4 var(--font); letter-spacing: .5px; color: var(--dim); }
+  .own.me { color: #1a1206; background: linear-gradient(#ffcf7a, #e0781e); border-color: #000; }
+  .own.pend { color: var(--warn); border-color: #6b4a14; animation: blink 1s ease-in-out infinite; }
+  .stepper { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .stepper .step { flex: none; width: 52px; padding: 0; font-size: 26px; }
+  .stepval { position: relative; flex: none; width: 86px; }
+  .stepval input { min-height: 56px; padding: 8px 24px 8px 8px; text-align: center; font: 700 22px/1 var(--font); -moz-appearance: textfield; appearance: textfield; }
+  .stepval input::-webkit-inner-spin-button, .stepval input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .stepval .u { position: absolute; right: 11px; top: 50%; transform: translateY(-50%); font: 600 15px var(--font); color: var(--muted); pointer-events: none; }
+  .stepper .apply { flex: 1 1 130px; }
+  .corner { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; }
+  .screen { position: relative; flex: none; width: 224px; height: 126px; border-radius: 6px; border: 2px solid var(--line);
+            background: radial-gradient(circle at 50% 50%, #3a1d12 0 18%, transparent 19%), #15160f; }
+  .screen .c { position: absolute; width: 66px; height: 44px; padding: 0; border-radius: 5px; border: 1px dashed #5a5745; background: rgba(0,0,0,.35);
+               color: #1a1206; font: 700 11px/1 var(--font); letter-spacing: 1px; text-transform: uppercase; cursor: pointer;
+               -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .screen .c:hover { border-color: var(--amber); }
+  .screen .c:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  .screen .c:disabled { cursor: default; }
+  .screen .tl { left: 7px; top: 7px; } .screen .tr { right: 7px; top: 7px; }
+  .screen .bl { left: 7px; bottom: 7px; } .screen .br { right: 7px; bottom: 7px; }
+  .screen .c.on { border: 1px solid #000; background: linear-gradient(#ffcf7a, #e0781e); box-shadow: 0 0 8px rgba(255,150,40,.6); }
+  .screen .c.pend { border: 1px solid var(--amber); background: rgba(255,191,94,.25); color: var(--amber-hi); animation: blink 1s ease-in-out infinite; }
+  .corner-side { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+  .corner-now { font: 700 17px/1.2 var(--font); letter-spacing: 1px; color: var(--amber-hi); }
+  .off-btn.on { border-color: var(--amber); color: var(--amber); background: rgba(255,191,94,.1); }
+  .off-btn.pend { animation: blink 1s ease-in-out infinite; }
+  .layrow { display: flex; gap: 10px; flex-wrap: wrap; } .layrow .btn { flex: 1 1 200px; min-height: 48px; font-size: 16px; }
+  .cfgfoot { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line2); }
+  .cfgfoot .hint { margin: 0; }
+
+  /* ---------- Felder ---------- */
+  #fieldMsg { margin: 0 0 12px; }
+  .fgroup { margin-top: 16px; }
+  .fgroup:first-child { margin-top: 0; }
+  .fgh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 4px; }
+  .fgh b { font: 700 15.5px/1.3 var(--font); letter-spacing: 2px; text-transform: uppercase; color: var(--amber); }
+  .fgh span { font: 600 13.5px var(--font); letter-spacing: .5px; color: var(--muted); }
+  .fgd { margin: 0 0 8px; font-size: 13.5px; color: var(--dim); }
+  details.fgroup { border-top: 0; padding-top: 0; }
+  details.fgroup > summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-height: 48px; padding: 6px 12px; border-radius: 8px;
+        border: 1px solid var(--line); background: rgba(0,0,0,.3); list-style: none; cursor: pointer; user-select: none; }
+  details.fgroup > summary::-webkit-details-marker { display: none; }
+  details.fgroup > summary::before { content: "▸"; width: 14px; color: var(--muted); transition: transform .15s; }
+  details.fgroup[open] > summary::before { transform: rotate(90deg); }
+  details.fgroup > summary:hover { border-color: #5a5745; }
+  details.fgroup > summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  details.fgroup > summary b { font: 700 15.5px/1.3 var(--font); letter-spacing: 2px; text-transform: uppercase; color: var(--amber); }
+  details.fgroup > summary span { font: 600 13.5px var(--font); color: var(--muted); }
+  details.fgroup > .fgd { margin-top: 8px; }
+  /* Kategorien (Rad ab 12.12.): je ein Abschnitt mit Farbstreifen links, Zähler rechts, darunter was gerade auf dem Rad steht */
+  .fgroup.fcat { margin-top: 0; }
+  details.fgroup.fcat[open] + .fcat { margin-top: 8px; }
+  details.fgroup.fcat > summary { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; padding-left: 10px;
+        border-left: 6px solid var(--kc, #4b4836); background: linear-gradient(90deg, var(--kt, rgba(0,0,0,.3)), rgba(0,0,0,.3) 70%); }
+  details.fgroup.fcat > summary b { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
+  details.fgroup.fcat > summary .fcnt { grid-column: 3; text-align: right; white-space: nowrap; }
+  details.fgroup.fcat > summary .fonw { grid-column: 2 / 4; color: var(--amber-hi); overflow-wrap: anywhere; }
+  details.fgroup.fcat > .flist { margin: 8px 0 0 3px; padding-left: 9px; border-left: 2px solid var(--kc, #4b4836); }
+  .flist { display: flex; flex-direction: column; gap: 8px; }
+  .frow { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 6px 8px 6px 14px; border-radius: 8px;
+          background: rgba(0,0,0,.28); border: 1px solid var(--line2); border-left: 6px solid #4b4836; transition: opacity .15s; }
+  .frow.st-gold { border-left-color: #c8921a; background: linear-gradient(90deg, rgba(138,100,16,.32), rgba(0,0,0,.28) 65%); }
+  .frow.st-rad { border-left-color: #5fa81a; background: linear-gradient(90deg, rgba(61,107,16,.36), rgba(0,0,0,.28) 65%); }
+  .frow.st-duel { border-left-color: #5b7bd6; background: linear-gradient(90deg, rgba(58,79,138,.38), rgba(0,0,0,.28) 65%); }
+  .frow.st-miau { border-left-color: #b0569a; background: linear-gradient(90deg, rgba(110,40,95,.36), rgba(0,0,0,.28) 65%); }
+  .frow.onwheel { box-shadow: inset 0 0 0 1px rgba(255,191,94,.45); }
+  .frow.off .fl b { color: var(--dim); }
+  .frow.off { border-left-style: dashed; }
+  .fl { flex: 1; min-width: 0; }
+  .fl b { display: block; font: 700 16.5px/1.2 var(--font); letter-spacing: 1px; color: var(--amber-hi); overflow-wrap: anywhere; }
+  .ftags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .ft { font: 600 11.5px/1.6 var(--font); letter-spacing: 1px; text-transform: uppercase; padding: 0 7px; border-radius: 4px; border: 1px solid var(--line); color: var(--dim); }
+  .ft.opt { border-style: dashed; color: var(--amber); border-color: #8a6410; }
+  .ft.gold { background: #8a6410; border-color: #000; color: #fff0c8; }
+  .ft.rad { background: #3d6b10; border-color: #000; color: #e9ffd6; }
+  .ft.duel { background: #3a4f8a; border-color: #000; color: #e3ebff; }
+  .ft.miau { background: #6e2860; border-color: #000; color: #ffe3f6; }
+  .ft.wh { background: linear-gradient(#ffcf7a, #e0781e); border-color: #000; color: #1a1206; }
+  .sw { flex: none; display: inline-flex; align-items: center; gap: 10px; min-width: 104px; min-height: 48px; padding: 0 10px; border-radius: 8px;
+        border: 1px solid transparent; background: transparent; color: var(--muted); cursor: pointer; font: 600 15px var(--font); letter-spacing: 1px;
+        -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .sw:hover { border-color: var(--line); }
+  .sw:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+  .sw .track { position: relative; flex: none; width: 54px; height: 30px; border-radius: 15px; background: #2b2a20; border: 1px solid #000; box-shadow: inset 0 2px 4px rgba(0,0,0,.6); transition: background .15s; }
+  .sw .knob { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #8b8670, #3a382c); transition: left .15s, background .15s; }
+  .sw.on { color: var(--amber-hi); }
+  .sw.on .track { background: linear-gradient(#e89a3a, #a8551a); }
+  .sw.on .knob { left: 27px; background: radial-gradient(circle at 35% 35%, #fff1c9, #ffbf5e); }
+  .sw.pend .track { animation: blink .8s ease-in-out infinite; }
+  /* 📌 anpinnen (10:30, nur m00ri): leuchtet = steht bei jedem Dreh auf dem Rad */
+  .pinb { flex: none; width: 50px; min-height: 48px; border-radius: 8px; border: 1px solid var(--line); background: rgba(0,0,0,.25); font-size: 21px; line-height: 1; cursor: pointer;
+          filter: grayscale(1) opacity(.4); touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: filter .15s, background .15s; }
+  .pinb:hover { filter: grayscale(.3) opacity(.8); }
+  .pinb.on { filter: none; border-color: #c88a1e; background: rgba(200,138,30,.18); box-shadow: 0 0 10px rgba(255,170,60,.28); }
+  .pinb.pend { animation: blink .8s ease-in-out infinite; }
+  .pinb:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+  .pinbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--line2); border-radius: 8px; background: rgba(200,138,30,.06); font-size: 14.5px; line-height: 1.4; color: var(--muted); }
+  .pinbar span { flex: 1 1 220px; }
+  .pinbar.warn { border-color: #c88a1e; color: #ffd27a; }
+  body.modmode #pinBar { display: none !important; }
+  @media (max-width: 440px) { .frow { gap: 8px; padding-left: 10px; } .pinb { width: 42px; } .sw { min-width: 0; padding: 0 6px; gap: 6px; } .sw .swt { display: none; } }   /* Handy: Feldname braucht Platz */
+  .ft.q { background: #5a3d08; border-color: #c88a1e; color: #ffd27a; }   /* vorgemerkt, geht ans Rad sobald es erreichbar ist */
+  .wantbox { margin: 0 0 12px; padding: 10px 12px; border: 1px dashed #c88a1e; border-radius: 8px; background: rgba(200,138,30,.09); color: #ffd27a; font-size: 14.5px; line-height: 1.4; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .wantbox span { flex: 1 1 240px; }
+  .offnote { margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; background: rgba(255,120,80,.08); border: 1px solid #6a3a2a; color: #ffb39e; font-size: 14px; line-height: 1.4; }
+  .multibox { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line2); }
+  .multibox .setrow input { flex: 0 0 76px; text-align: center; min-width: 0; }
+  .multibox .setrow { flex-wrap: wrap; align-items: center; }
+  .multibox .setrow .btn { flex: 1; }
+  .multibox .xpre { align-self: center; font: 800 24px/1 var(--font); color: var(--amber); }
+  .sw.locked { cursor: not-allowed; }
+  .sw.locked .track { opacity: .55; }
+  .swt { min-width: 26px; text-align: left; }
+
+  /* ---------- Chatbefehle ---------- */
+  .cmd { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line2); }
+  .cmd:last-child { border-bottom: 0; }
+  .cmd code { justify-self: start; font-size: 15.5px; }
+  .cmd .d { grid-column: 1; color: var(--muted); font-size: 14px; }
+  .cmd .btn { grid-column: 2; grid-row: 1 / span 2; min-width: 112px; }
+
+  /* ---------- Einrichtung ---------- */
+  .setup { max-width: 760px; margin: 10px auto 0; }
+  .setup .row { margin-top: 16px; }
+  .setup .relayinfo { margin-top: 14px; }
+
+  /* ---------- Einrichtung & Technik (unten, über die ganze Breite, alles zugeklappt) ---------- */
+  .adminzone { grid-column: 1 / -1; min-width: 0; margin-top: 10px; padding-top: 18px; border-top: 2px dashed var(--line); }
+  .zoneh { color: var(--muted); margin-bottom: 14px; }
+  .admingrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto auto 1fr; gap: 22px; align-items: start; }
+  .admingrid > #cfgPanel { grid-column: 1; grid-row: 1 / span 4; }   /* breit: Anzeige links, rechts untereinander die drei anderen (Aufklappen schiebt nichts weg) */
+  @media (max-width: 900px) { .admingrid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; } .admingrid > #cfgPanel { grid-column: auto; grid-row: auto; } }
+  @media (max-width: 600px) { .admingrid { gap: 14px; } }
+  /* Mod-Modus (Mod-Code statt Hauptcode): was das Rad den Mods ohnehin verweigert, wird gar nicht erst angezeigt */
+  body.modmode #adminZone, body.modmode .stopbox, body.modmode #gShow, body.modmode #btnSpin, body.modmode #btnAdd1, body.modmode #btnAdd5, body.modmode .multibox, body.modmode #goBox { display: none !important; }
+  .codepill.mod { border-color: #5fa81a; color: #b6ff3a; }
+  details.fold > summary { display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 2px 12px; min-height: 44px; list-style: none; cursor: pointer; user-select: none; }
+  details.fold > summary::-webkit-details-marker { display: none; }
+  details.fold > summary::before { content: ""; flex: none; align-self: center; width: 0; height: 0; margin: 0 2px;   /* Pfeil ▸ als Dreieck, dreht sich beim Öffnen */
+                                   border-left: 11px solid var(--amber); border-top: 7px solid transparent; border-bottom: 7px solid transparent; transition: transform .15s; }
+  .panel:has(> details.fold:not([open])) { padding-top: 14px; padding-bottom: 14px; }   /* zugeklappt: schmale Leiste ohne leeren Streifen */
+  details.fold[open] > summary::before { transform: rotate(90deg); }
+  details.fold > summary h2 { margin: 0; }
+  details.fold > summary .sum { flex: 1 1 200px; color: var(--muted); font-size: 14px; }
+  details.fold[open] > summary { margin-bottom: 14px; }
+  details.fold > summary:hover h2 { color: var(--amber-hi); }
+  details.fold > summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 4px; border-radius: 6px; }
+  #fixPanel .setbox:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
+  #dangerPanel { border-color: #5a2a1c; }
+  #dangerPanel summary h2 { color: #ffb39e; }
+  #dangerPanel .resetbox { margin-top: 0; padding-top: 0; border-top: 0; }
+  #dangerPanel .resetbox p b { color: #ffd2c4; }
+
+  /* ---------- Rückmeldungen (unten) ---------- */
+  .dock { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); width: min(660px, calc(100% - 20px));
+          display: flex; flex-direction: column; gap: 8px; z-index: 50; pointer-events: none; }
+  .toast { pointer-events: auto; padding: 8px 8px 10px 14px; border-radius: 10px; background: linear-gradient(#24261c, #121309);
+           border: 1px solid #4b4836; border-left: 6px solid var(--warn); box-shadow: 0 0 0 2px #000, 0 10px 26px rgba(0,0,0,.75); animation: up .18s ease-out; }
+  .toast.done { border-left-color: var(--ok); }
+  .toast.timeout, .toast.limit, .toast.fail { border-left-color: var(--bad); }
+  .toast.info { border-left-color: var(--amber); }
+  .toast .th { display: flex; align-items: center; gap: 10px; }
+  .toast .th b { font: 700 15.5px/1.2 var(--font); letter-spacing: 1px; color: var(--amber-hi); }
+  .toast .x { margin-left: auto; flex: none; width: 44px; height: 44px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--muted); font-size: 24px; line-height: 1; cursor: pointer; }
+  .toast .x:hover { border-color: var(--line); color: var(--amber); }
+  .toast .tb { padding-right: 8px; font-size: 15px; color: var(--text); }
+  .toast.done .tb { color: var(--ok); }
+  .toast.timeout .tb, .toast.limit .tb, .toast.fail .tb { color: #ffc9b8; }
+  .toast.refused .tb { color: var(--warn); }   /* Rad hat geantwortet, den Befehl aber nicht ausgeführt (z. B. „Nichts offen“) */
+  .toast .cmdrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
+  .toast .cmdrow code { font-size: 16px; }
+  .wheel { display: inline-block; width: 13px; height: 13px; margin-right: 8px; vertical-align: -1px; border-radius: 50%; border: 2px solid var(--amber); border-right-color: transparent; animation: spin .8s linear infinite; }
+
+  @keyframes blink { 50% { opacity: .35; } }
+  @keyframes pulse { 50% { filter: brightness(1.25); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes up { from { transform: translateY(10px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+
+  /* ---------- Handy ---------- */
+  @media (max-width: 600px) {
+    body { font-size: 15.5px; }
+    .top { padding: 12px 12px; }
+    .logo { width: 40px; height: 40px; font-size: 23px; }
+    .title { font-size: 20px; letter-spacing: 2px; }
+    .title small { display: block; margin: 4px 0 0; font-size: 12.5px; }
+    .brand p { display: none; }
+    .topr { margin-left: 0; width: 100%; flex-wrap: nowrap; }
+    .topr .pill:first-child { flex: 1; min-width: 0; }
+    .codepill { display: none !important; }
+    .wrap { padding: 12px 10px 190px; }
+    .layout, .col { gap: 14px; }
+    .panel { padding: 18px 14px 18px; }
+    .big { font-size: 48px; }
+    .big .u { font-size: 18px; }
+    .cmd { gap: 6px 10px; }
+    .cmd .btn { grid-row: 1; min-width: 0; }
+    .cmd .d { grid-column: 1 / -1; }
+    .screen { width: 200px; height: 113px; }
+    .screen .c { width: 60px; }
+  }
+  /* ---------- Sicherung: Warnung „Speicher verloren?“ (oben) und Wiederherstellen (Gefahrenzone) ---------- */
+  .snapalarm { grid-column: 1 / -1; min-width: 0; padding: 14px 16px; border-radius: 12px; border: 2px solid var(--red); background: linear-gradient(rgba(255,59,31,.24), rgba(110,18,6,.34)); color: #ffd2c4; box-shadow: 0 0 22px rgba(255,59,31,.35); }
+  .snapalarm .snaphead { font: 700 20px/1.2 var(--font); letter-spacing: 1px; color: #fff; }
+  .snapalarm .snapline { margin-top: 6px; font-size: 15.5px; line-height: 1.4; color: #ffe6dc; overflow-wrap: anywhere; }
+  .snapalarm .snapnow { margin-top: 2px; font-size: 14px; color: #ffb39e; }
+  .snapbtns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .snapbtns .btn { white-space: normal; line-height: 1.15; }
+  .snapforce { margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--bad); border-radius: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--warn); font-size: 14.5px; }
+  .snapforce span { flex: 1 1 220px; }
+  .snapalarm .snaphint { margin: 8px 0 0; font-size: 13px; color: #ffb39e; }
+  .snapbox { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line2); }
+  .snapbox > .btn { width: 100%; white-space: normal; line-height: 1.15; }
+  .snapbox p { margin: 6px 0 0; font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
+  .snapbox #snapDangerTxt { color: var(--muted); }
+  body.modmode #snapAlarm, body.modmode #snapBox { display: none !important; }
+  /* ---------- Marathon-Bilanz (Abspann im Rad): Knopf nur mit Hauptcode, Zahlen im Status ---------- */
+  .bilanzbox { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line2); }
+  .bilanzbox .btn { width: 100%; white-space: normal; line-height: 1.15; }
+  body.modmode #bilanzBox { display: none !important; }
+  .bzchips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .bzline { margin-top: 8px; font-size: 14.5px; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }
+  .bzline b { color: var(--amber-hi); }
+  .bzpart { margin-top: 8px; font-size: 13.5px; color: var(--warn); }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">M</div>
+    <div>
+      <div class="title">☢ METRO-ROULETTE <small id="pageName">FERNBEDIENUNG</small></div>
+      <p>Live-Steuerung fürs Rad.</p>
+    </div>
+  </div>
+  <div class="topr" id="topRight" hidden>
+    <span class="pill bad" id="relayPill"><span class="dot"></span><span id="relayTxt">Relay: nicht verbunden</span></span>
+    <span class="pill codepill" id="codePill" title="Dein gespeicherter Geheimcode (gekürzt)"></span>
+    <button type="button" class="btn" id="btnChange">Code ändern</button>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- =================== EINRICHTUNG =================== -->
+  <section class="panel setup" id="setup" hidden>
+    <h2>Einrichtung</h2>
+    <p class="lead" id="setupLead">Geheimcode aus dem OBS-Link eingeben, oder einfach den ganzen Link einfügen.</p>
+    <label class="lbl" for="code" id="codeLbl">Geheimcode oder OBS-Link</label>
+    <input type="text" id="code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="z. B. k7mxq2r9… oder der komplette Link mit remote=…">
+    <div class="hint" id="codeHint">Steht im Link als <code>remote=…</code> (20 Zeichen). Mods haben eine eigene Seite. Bleibt nur in diesem Browser gespeichert. Nur den Namen ändern: Code-Feld leer lassen.</div>
+    <div class="msg" id="codeMsg"></div>
+    <label class="lbl" for="myName">Dein Name (optional)</label>
+    <input type="text" id="myName" maxlength="24" autocomplete="nickname" spellcheck="false" placeholder="z. B. dein Twitch-Name">
+    <div class="hint">Steht im Protokoll des Rads bei allem, was du drückst.</div>
+    <div class="row">
+      <button type="button" class="btn big primary" id="btnSave">Speichern &amp; verbinden</button>
+      <button type="button" class="btn big" id="btnCancel" hidden>Abbrechen</button>
+    </div>
+    <div class="hint relayinfo" id="relayInfo"></div>
+  </section>
+
+  <!-- =================== HAUPTANSICHT =================== -->
+  <!-- Oben links: was gerade läuft (lesen). Oben rechts: Steuerung + Felder (live tippen). Unten: Einrichtung & Technik (selten, zugeklappt). -->
+  <main class="layout" id="main" hidden>
+    <div class="snapalarm" id="snapAlarm" role="alert" hidden>
+      <div class="snaphead">⚠ Rad hat seinen Speicher verloren?</div>
+      <div class="snapline" id="snapAlarmTxt"></div>
+      <div class="snapnow" id="snapAlarmNow"></div>
+      <div class="snapbtns">
+        <button type="button" class="btn big primary" id="btnSnapAlarm">↩ Stand wiederherstellen</button>
+        <button type="button" class="btn big" id="btnSnapHide">Ausblenden</button>
+      </div>
+      <div class="snapforce" id="snapForceA" hidden><span>Das Rad hat schon einen Stand. Trotzdem mit der Sicherung überschreiben?</span><button type="button" class="btn danger" id="btnSnapForceA">Trotzdem überschreiben</button></div>
+      <p class="snaphint">Zweimal tippen. Danach steht das Rad auf Pause: „Weiter“ drücken, wenn's losgeht. Ausblenden = der jetzige Stand gilt, die Sicherung bleibt unten in der Gefahrenzone.</p>
+    </div>
+    <div class="col">
+
+      <section class="panel" id="statusPanel">
+        <div class="phead"><h2>Status</h2><button type="button" class="btn" id="btnStatus">↻ Status holen</button></div>
+        <div class="seen" id="seen">Noch keine Meldung vom Rad.</div>
+        <div class="stale" id="stale" hidden>Keine Rückmeldung vom Rad. Läuft OBS? „↻ Status holen“ drücken oder kurz warten.</div>
+        <div class="empty" id="noStatus">Zähler, Timer und Verbindungen kommen mit der ersten Meldung vom Rad.</div>
+        <div id="statusBody" hidden>
+          <div class="subs">
+            <div class="big" aria-label="Subs bis zum nächsten Dreh"><span id="prog">0</span><span class="sep">/</span><span class="of" id="every">50</span><span class="u">Subs</span></div>
+            <span class="mult" id="mult" hidden title="Multiplikator: jeder Sub zählt gerade mehrfach">×2</span>
+          </div>
+          <div class="pbar"><i id="bar"></i></div>
+          <div class="togo" id="toGo"></div>
+          <div class="chips">
+            <span class="chip" id="chipGo" hidden></span>
+            <span class="chip" id="chipQueue"></span>
+            <span class="chip" id="chipBusy"></span>
+            <span class="chip" id="chipPause"></span>
+          </div>
+          <div class="sect">
+            <span class="lbl">Laufende Timer und Aufgaben <small class="lblhint">– jede einzeln mit ✔ abhaken</small></span>
+            <div id="timers"></div>
+          </div>
+          <div class="sect">
+            <span class="lbl">Letztes Ergebnis</span>
+            <div class="lastres" id="last"></div>
+          </div>
+          <div class="sect" id="radSect" hidden>
+            <span class="lbl">Gerade auf dem Rad <small class="lblhint" id="radCount"></small></span>
+            <div class="onrad" id="onRad"></div>
+            <p class="onradhint" id="radHint"></p>
+            <button type="button" class="btn wheelauto" id="btnWheelAuto" hidden>🎲 Zufällig neu mischen</button>
+          </div>
+          <div class="sect" id="connSect">
+            <span class="lbl">Sub-Zählung im Rad</span>
+            <div class="conns" id="conns"></div>
+            <div class="connmsg" id="connMsg"></div>
+          </div>
+          <div class="sect" id="goalSect">
+            <span class="lbl">Aktive Subs <small class="sub">„Kittns: …“ unten rechts im Bild</small></span>
+            <div class="empty" id="goalEmpty">Sobald das Rad sich meldet, steht hier die Zahl der aktiven Subs.</div>
+            <div id="goalBody" hidden>
+              <div class="gline">
+                <div class="big mid" aria-label="Aktive Subs"><span id="gNow">–</span><span class="u">aktive Subs</span></div>
+                <button type="button" class="btn" id="gShow">Im Bild ausblenden</button>
+              </div>
+              <div class="togo" id="gSrc"></div>
+            </div>
+          </div>
+          <div class="sect" id="bzSect" hidden>
+            <span class="lbl">Marathon-Bilanz <small class="sub" id="bzSince"></small></span>
+            <div class="bzchips" id="bzChips"></div>
+            <div class="bzline" id="bzTop"></div>
+            <div class="bzpart" id="bzPart" hidden></div>
+          </div>
+          <div class="connmsg warn" id="skewWarn" hidden></div>
+          <div class="extra" id="extra"></div>
+        </div>
+      </section>
+
+    </div>
+    <div class="col">
+
+      <section class="panel" id="ctlPanel">
+        <h2>Steuerung</h2>
+        <div class="limitbar" id="limitBanner" hidden>Tageslimit von ntfy.sh (Reserve) erreicht. Solange oben „MQTT“ steht, geht trotzdem alles.</div>
+        <div class="gobox" id="goBox" hidden>
+          <button type="button" class="btn big primary" id="btnGo">▶ Rad starten</button>
+          <p>Erst drücken, wenn Metro losgeht. Bis dahin ist das Rad unsichtbar, dreht nicht und zählt nicht. Nur „Kittns: …“ läuft schon mit.</p>
+        </div>
+        <div class="phasebox" id="phaseBox" hidden>
+          <span id="phaseTxt"></span>
+          <button type="button" class="btn" id="btnProlog">Startphase beenden</button>
+        </div>
+        <div class="btns">
+          <button type="button" class="btn big primary wide" id="btnSpin">⟳ Jetzt drehen</button>
+          <button type="button" class="btn big" id="btnAdd1">+1 Sub</button>
+          <button type="button" class="btn big" id="btnAdd5">+5 Subs</button>
+          <button type="button" class="btn big two wide" id="btnPause"><span id="pauseMain">⏸ Pause</span><small id="pauseSub">Drehs + Timer, z. B. Klopause</small></button>
+        </div>
+        <div class="multibox">
+          <label class="lbl" for="multiN">Subs-Multiplikator starten (×N und Minuten selbst wählen)</label>
+          <div class="setrow">
+            <span class="xpre" aria-hidden="true">×</span>
+            <input type="number" id="multiN" inputmode="numeric" min="2" max="10" step="1" value="2" aria-describedby="multiHint">
+            <input type="number" id="multiMin" inputmode="numeric" min="1" max="120" step="1" value="5" aria-label="Minuten" title="Minuten (1 bis 120)">
+            <span class="xpre" aria-hidden="true">Min</span>
+            <button type="button" class="btn big" id="btnMulti">×2 für 5 Min starten</button>
+          </div>
+          <div class="hint" id="multiHint">×2 bis ×10, 1 bis 120 Minuten. Immer nur einer gleichzeitig. Kommt nicht mehr vom Rad, nur von hier.</div>
+          <div class="msg" id="multiMsg"></div>
+        </div>
+        <div class="bilanzbox" id="bilanzBox" hidden>
+          <button type="button" class="btn big" id="btnBilanz" disabled>🎬 Bilanz zeigen</button>
+          <div class="hint" id="bilanzHint">Marathon-Bilanz als großer Abspann über den ganzen Bildschirm (60 bis 90 s). Drehs warten so lange, Subs zählen weiter.</div>
+        </div>
+        <div class="stopbox">
+          <button type="button" class="btn danger" id="btnStop">✖ Timer + Aufgaben löschen</button>
+          <p class="stophint" id="stopHint">Löscht <b>ALLE</b> Timer und Aufgaben auf einmal (zweimal tippen). Einzelne lieber in der Liste mit ✔ abhaken.</p>
+        </div>
+      </section>
+
+      <section class="panel" id="fieldsPanel">
+        <h2>Felder <span class="tag" id="fieldsCount"></span></h2>
+        <p class="lead" id="fieldsLead">Schalte Felder live an oder aus. Mindestens 2 müssen an bleiben.</p>
+        <div class="msg" id="fieldMsg"></div>
+        <div class="pinbar" id="pinBar" hidden><span id="pinTxt"></span><button type="button" class="btn" id="btnPinStd" hidden>📌 Pins auf Standard</button></div>
+        <div class="offnote" id="fieldOff" hidden></div>
+        <div class="wantbox" id="wantBox" hidden><span id="wantTxt"></span><button type="button" class="btn" id="btnWantDrop">Vormerkungen verwerfen</button></div>
+        <div class="flist" id="fields"></div>
+        <div class="empty" id="fieldsEmpty">Die Felder kommen mit dem ersten Status vom Rad.</div>
+      </section>
+
+    </div>
+
+    <!-- =================== EINRICHTUNG & TECHNIK (selten gebraucht, alles zugeklappt) =================== -->
+    <section class="adminzone" id="adminZone">
+      <h2 class="zoneh">Einrichtung &amp; Technik <span class="tag">selten gebraucht · zum Öffnen antippen</span></h2>
+      <div class="admingrid">
+
+        <section class="panel" id="cfgPanel">
+          <details class="fold">
+            <summary><h2>Anzeige</h2><span class="sum">Rad-Layout, Zeiten, Zähler-Ecke, Ton, Gift-Bombe</span></summary>
+            <p class="lead">Gilt sofort und bleibt gespeichert, auch nach OBS-Neustart.</p>
+            <div class="cfgnote" id="cfgNote">Die aktuellen Werte kommen mit dem ersten Status vom Rad.</div>
+            <fieldset class="cfgset" id="cfgSet" disabled>
+              <div class="cfgrow">
+                <div class="cfgh"><span class="lbl" id="lblLayout">Rad-Layout</span><span class="own" id="ownLayout"></span></div>
+                <div class="row layrow" role="group" aria-labelledby="lblLayout">
+                  <button type="button" class="btn off-btn" data-l="alt">🎡 Alt: 13 Felder mit Namen</button>
+                  <button type="button" class="btn off-btn" data-l="kat">🔣 Neu: Kategorien mit Zeichen</button>
+                </div>
+                <div class="hint" id="hintLayout"></div>
+              </div>
+              <div class="cfgrow">
+                <div class="cfgh"><label class="lbl" for="cfgHold">Ergebnis stehen lassen</label><span class="own" id="ownHold"></span></div>
+                <div class="stepper">
+                  <button type="button" class="btn big step" id="decHold" aria-label="1 Sekunde weniger">−</button>
+                  <div class="stepval"><input type="number" id="cfgHold" inputmode="numeric" min="2" max="120" step="1"><span class="u">s</span></div>
+                  <button type="button" class="btn big step" id="incHold" aria-label="1 Sekunde mehr">+</button>
+                  <button type="button" class="btn big apply" id="applyHold">Übernehmen</button>
+                </div>
+                <div class="hint" id="hintHold"></div>
+                <div class="msg" id="msgHold"></div>
+              </div>
+              <div class="cfgrow">
+                <div class="cfgh"><label class="lbl" for="cfgSpin">Drehdauer</label><span class="own" id="ownSpin"></span></div>
+                <div class="stepper">
+                  <button type="button" class="btn big step" id="decSpin" aria-label="1 Sekunde weniger">−</button>
+                  <div class="stepval"><input type="number" id="cfgSpin" inputmode="numeric" min="3" max="30" step="1"><span class="u">s</span></div>
+                  <button type="button" class="btn big step" id="incSpin" aria-label="1 Sekunde mehr">+</button>
+                  <button type="button" class="btn big apply" id="applySpin">Übernehmen</button>
+                </div>
+                <div class="hint" id="hintSpin"></div>
+                <div class="msg" id="msgSpin"></div>
+              </div>
+              <div class="cfgrow">
+                <div class="cfgh"><span class="lbl" id="lblWidget">Zähler-Ecke</span><span class="own" id="ownWidget"></span></div>
+                <div class="corner" role="group" aria-labelledby="lblWidget">
+                  <div class="screen" id="screen">
+                    <button type="button" class="c tl" data-w="tl" aria-label="Zähler oben links"></button>
+                    <button type="button" class="c tr" data-w="tr" aria-label="Zähler oben rechts"></button>
+                    <button type="button" class="c bl" data-w="bl" aria-label="Zähler unten links"></button>
+                    <button type="button" class="c br" data-w="br" aria-label="Zähler unten rechts"></button>
+                  </div>
+                  <div class="corner-side">
+                    <div class="corner-now" id="cornerNow">–</div>
+                    <button type="button" class="btn off-btn" data-w="off" id="btnWidgetOff">⦸ Zähler aus</button>
+                  </div>
+                </div>
+                <div class="hint">Ecke antippen, der Zähler springt sofort hin.</div>
+              </div>
+              <div class="cfgrow">
+                <div class="cfgh"><label class="lbl" for="cfgVol">Ton vom Rad</label><span class="own" id="ownVol"></span></div>
+                <div class="volrow" id="volRow">
+                  <button type="button" class="btn big" id="btnMute">🔇 Stumm</button>
+                  <input type="range" id="cfgVol" min="0" max="100" step="5" value="80" aria-label="Lautstärke vom Rad">
+                  <span class="volval" id="volNow">–</span>
+                </div>
+                <div class="volrow" style="margin-top:10px"><button type="button" class="btn" id="btnSubTone">🔔 Hochzähl-Ton: an</button><span class="own" id="ownSubTone"></span></div>
+                <div class="hint" id="hintVol">Geht erst beim Loslassen raus. Gilt für alle Rad-Sounds in Kittns OBS.</div>
+              </div>
+              <div class="cfgrow">
+                <div class="cfgh"><span class="lbl">Gift-Bombe</span><span class="own" id="ownBomb"></span></div>
+                <div class="row"><button type="button" class="btn" id="btnBomb">💣 Gift-Bomben-Show: an</button></div>
+                <div class="hint" id="hintBomb">Viele Gifts auf einmal: eigene Show mit Blitz, Tafel und Knall. Aus = Gifts zählen normal, ohne Show.</div>
+              </div>
+              <div class="row cfgfoot">
+                <p class="hint">Alles hier bleibt fest, bis du es hier änderst. OBS-Link und Live-Einstellungen ändern daran nichts.</p>
+              </div>
+            </fieldset>
+          </details>
+        </section>
+
+        <section class="panel" id="fixPanel">
+          <details class="fold">
+            <summary><h2>Zähler korrigieren</h2><span class="sum">Rad-Zähler oder aktive Subs von Hand setzen</span></summary>
+            <div class="setbox">
+              <label class="lbl" for="setN">Zähler setzen</label>
+              <div class="setrow">
+                <input type="number" id="setN" inputmode="numeric" min="0" max="49" step="1" placeholder="z. B. 30">
+                <button type="button" class="btn big" id="btnSet">Setzen</button>
+              </div>
+              <div class="hint" id="setHint">0 bis 49. Löst nie einen Dreh aus.</div>
+              <div class="msg" id="setMsg"></div>
+            </div>
+            <div class="setbox" id="gSetBox" hidden>
+              <label class="lbl" for="gSet">Aktive Subs von Hand setzen</label>
+              <div class="setrow">
+                <input type="number" id="gSet" inputmode="numeric" min="0" step="1" placeholder="z. B. 1234">
+                <button type="button" class="btn big" id="gSetBtn">Setzen</button>
+              </div>
+              <div class="hint">Nur nötig, wenn bei Aktive Subs „Kein Abgleich mit Twitch“ steht. Neue Subs und Gifts zählt das Rad selbst dazu.</div>
+              <div class="msg" id="gSetMsg"></div>
+            </div>
+          </details>
+        </section>
+
+        <section class="panel" id="obsPanel">
+          <details class="fold">
+            <summary><h2>OBS-Link &amp; Verbindung</h2><span class="sum">Link für Kittns OBS, ntfy-Reserve</span></summary>
+            <p class="lead">Für Kittns OBS als Browserquelle: „Lokale Datei“ aus, Link ins URL-Feld, 1920 × 1080. Enthält den Geheimcode, nicht im Stream zeigen.</p>
+            <label class="lbl" for="obsLink">Link fürs Rad</label>
+            <input type="text" id="obsLink" readonly spellcheck="false" aria-describedby="obsWhere">
+            <div class="obsrow">
+              <button type="button" class="btn primary" id="btnObsCopy">Link kopieren</button>
+              <label class="chk"><input type="checkbox" id="obsTest"> mit Testmodus (<code>&amp;test=1</code>)</label>
+            </div>
+            <p class="hint" id="obsWhere"></p>
+            <p class="hint" id="sentInfo"></p>
+          </details>
+        </section>
+
+        <section class="panel" id="modPanel" hidden>
+          <details class="fold">
+            <summary><h2>Mod-Zugang</h2><span class="sum">Code für Mods, die von zu Hause steuern</span></summary>
+            <p class="lead">Die Mods bekommen ihre eigene Seite und diesen Code, nie deinen Hauptcode. Damit können sie Aufgaben abhaken, Sekunden-Aufgaben starten, optionale Felder schalten, Pause/Weiter und die Startphase. Nicht: drehen, ×2/×5, Subs nachtragen, Rad starten, Anzeige, Zähler, Timer löschen, Zurücksetzen. Nicht im Stream zeigen, nur per Privatnachricht.</p>
+            <label class="lbl" for="modUrl">Seite für die Mods</label>
+            <input type="text" id="modUrl" readonly spellcheck="false">
+            <label class="lbl" for="modCode">Mod-Code</label>
+            <input type="text" id="modCode" readonly spellcheck="false" aria-describedby="modWhere">
+            <div class="obsrow"><button type="button" class="btn primary" id="btnModBoth">Link + Code kopieren</button> <button type="button" class="btn" id="btnModCopy">Nur Code kopieren</button></div>
+            <p class="hint" id="modWhere"></p>
+          </details>
+        </section>
+
+        <section class="panel" id="dangerPanel">
+          <details class="fold">
+            <summary><h2>Gefahrenzone</h2><span class="sum">Alles auf Anfang · Letzten Stand wiederherstellen</span></summary>
+            <div class="resetbox">
+              <button type="button" class="btn danger" id="btnReset">⟲ Alles auf Anfang (vor dem Stream)</button>
+              <p>Zähler 0, Drehs 0, Timer und Warteschlange leer, optionale Felder aus, Startphase an. Das Rad wartet dann wieder auf „Rad starten“. Deine übrige Feld-Auswahl und die aktiven Subs bleiben. Zweimal tippen. <b>Nur vor dem ersten Stream-Tag, an Tag 2 nie.</b></p>
+              <p class="hint">Neuer Geheimcode nur im Notfall: oben rechts „Code ändern“.</p>
+            </div>
+            <div class="snapbox" id="snapBox">
+              <button type="button" class="btn" id="btnSnapDanger" disabled>↩ Letzten Stand wiederherstellen</button>
+              <p id="snapDangerTxt">Noch keine Sicherung: Die Fernbedienung merkt sich den Stand, sobald sich das Rad meldet.</p>
+              <div class="snapforce" id="snapForceD" hidden><span>Das Rad hat schon einen Stand. Trotzdem mit der Sicherung überschreiben?</span><button type="button" class="btn danger" id="btnSnapForceD">Trotzdem überschreiben</button></div>
+              <p>Für den Notfall: Kittns OBS hat den Speicher verloren oder „Alles auf Anfang“ war ein Versehen. Spielt Zähler, Drehs, Felder, offene Aufgaben und Timer zurück, danach steht das Rad auf Pause. Zweimal tippen.</p>
+            </div>
+          </details>
+        </section>
+
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="dock" id="dock" aria-live="polite"></div>
+
+<script>
+"use strict";
+// ---------- Fernsteuerung: SHA-256 / HMAC ohne crypto.subtle (läuft auch in OBS „Lokale Datei“ und file://) ----------
+const SHA_K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+function sha256(msg) {                                            // msg: Uint8Array → Uint8Array(32)
+  const l = msg.length, nb = ((l + 9 + 63) >> 6) << 6, m = new Uint8Array(nb);
+  m.set(msg); m[l] = 0x80;
+  const dv = new DataView(m.buffer);
+  dv.setUint32(nb - 4, (l * 8) >>> 0); dv.setUint32(nb - 8, Math.floor(l / 0x20000000));
+  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19], W = new Uint32Array(64);
+  const r = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let o = 0; o < nb; o += 64) {
+    for (let i = 0; i < 16; i++) W[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) { const a = W[i - 15], b = W[i - 2]; W[i] = (W[i - 16] + (r(a, 7) ^ r(a, 18) ^ (a >>> 3)) + W[i - 7] + (r(b, 17) ^ r(b, 19) ^ (b >>> 10))) >>> 0; }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + SHA_K[i] + W[i]) >>> 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+    H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+  }
+  const out = new Uint8Array(32), od = new DataView(out.buffer); H.forEach((v, i) => od.setUint32(i * 4, v)); return out;
+}
+const utf8 = (s) => new TextEncoder().encode(s);
+const hexOf = (b) => Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+function hmacHex(key, msg) {                                       // HMAC-SHA256(key, msg) als Hex
+  let k = utf8(key); if (k.length > 64) k = sha256(k);
+  const ip = new Uint8Array(64), op = new Uint8Array(64); ip.set(k); op.set(k);
+  for (let i = 0; i < 64; i++) { ip[i] ^= 0x36; op[i] ^= 0x5c; }
+  const mb = utf8(msg), inner = new Uint8Array(64 + mb.length); inner.set(ip); inner.set(mb, 64);
+  const ih = sha256(inner), outer = new Uint8Array(96); outer.set(op); outer.set(ih, 64);
+  return hexOf(sha256(outer));
+}
+const rcTopic = (secret) => "mr-" + hexOf(sha256(utf8("metro-rad|" + secret))).slice(0, 24);   // + "-cmd" / "-st"
+// Mod-Code (12.12.): „mod-<Kanal>-<Schlüssel>“. Kanal = rcTopic(Hauptcode) ohne „mr-“, Schlüssel = HMAC(Hauptcode, "metro-rad-mod|1"), 32 Zeichen.
+// Damit signiert die Mod-Fernbedienung; das Rad (ab 12.12. 09:00) erkennt das und lässt Admin-Befehle nicht zu. Status prüft sie über s2.
+const MOD_RE = /^mod-([0-9a-f]{24})-([0-9a-f]{32})$/;
+const isModCode = (c) => MOD_RE.test(String(c || ""));
+const modCodeFor = (main) => "mod-" + rcTopic(main).slice(3) + "-" + hmacHex(main, "metro-rad-mod|1").slice(0, 32);
+const topicFor = (c) => isModCode(c) ? "mr-" + MOD_RE.exec(c)[1] : rcTopic(c);
+const keyFor = (c) => isModCode(c) ? MOD_RE.exec(c)[2] : c;
+const sigOk = (c, env) => isModCode(c) ? typeof env.s2 === "string" && hmacHex(keyFor(c), env.p) === env.s2 : hmacHex(c, env.p) === env.s;
+
+// ---------- Grundlagen ----------
+const $ = (id) => document.getElementById(id);
+const PAGE = "mod";                                         // "mod" = Mod-Seite (GitHub …/mods/, wird aus dieser Datei gebaut): nur Mod-Codes, eigener Speicher
+const MOD_URL = "https://m00ri.github.io/streamwidgets/metro-rad/mods/";   // Seite für die Mods
+const LS_KEY = PAGE === "mod" ? "metroRadModFernbedienung" : "metroRadFernbedienung";
+const DEFAULT_RELAY = "https://ntfy.sh";
+const ALPHA = "abcdefghjkmnpqrstuvwxyz23456789";
+const REPLY_TIMEOUT = 15000;          // so lange warten wir auf die Antwort vom Rad
+const HELLO_GAP = 60000;              // hello frühestens 1 Min nach dem letzten Kontakt
+const HELLO_EVERY = 15 * 60000;       // solange sichtbar: alle 15 Min melden (Rad merkt sich die Fernbedienung 20 Min)
+const STALE_AFTER = 20 * 60000;       // älter = „Keine Rückmeldung vom Rad“
+const WATCHDOG = 120000;              // 120 s gar nichts vom Relay (auch kein keepalive) → neu verbinden
+const qs = new URLSearchParams(location.search);
+
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  if (props) for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k === "text") e.textContent = v;
+    else if (k.startsWith("on") && typeof v === "function") e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? "" : String(v));
+  }
+  for (const c of kids.flat(3)) if (c != null && c !== false && c !== "") e.append(c instanceof Node ? c : String(c));
+  return e;
+}
+function msgLine(id, kind, text) { const box = $(id); box.replaceChildren(text ? h("div", { class: kind, text }) : ""); }
+
+// ---------- Speicher ----------
+let store = {};
+try { store = JSON.parse(localStorage.getItem(LS_KEY) || "{}"); } catch (e) { store = {}; }
+if (!store || typeof store !== "object" || Array.isArray(store)) store = {};
+function saveStore() { try { localStorage.setItem(LS_KEY, JSON.stringify(store)); return true; } catch (e) { return false; } }
+
+// ---------- MQTT (Hauptweg, kein Tageslimit). Client: tools/mqtt/mqtt-mini.js ----------
+/* mqtt-mini.js – winziger MQTT-3.1.1-Client für den Browser über WebSocket (Subprotokoll "mqtt").
+ * Senden nur mit QoS 0, Abos mit QoS 0, Clean Session, kein Login. Keine Module, nur EINE globale Funktion.
+ *
+ *   const l = mqttLink("wss://broker.example:8884/mqtt", {
+ *     onMessage(topic, text, retained) {}, onState(s) {} // s = "connecting" | "open" | "closed"
+ *   });
+ *   l.subscribe("a/b");  l.publish("a/b", "hallo", true);  l.state;  l.url;  l.close();
+ */
+function mqttLink(url, { onMessage, onState, keepalive = 30 } = {}) {
+  const enc = new TextEncoder(), dec = new TextDecoder("utf-8", { ignoreBOM: true }); // BOM nicht schlucken
+  const ka = Math.min(65535, Math.max(1, Math.round(+keepalive) || 30)); // Keepalive in Sekunden (u16)
+  const subs = new Set();                    // gemerkte Topics → nach jedem (Re-)Connect neu abonnieren
+  let cid = "mr-";                           // zufällige Client-ID: "mr-" + 10 Zeichen (13 ≤ 23)
+  for (let i = 0; i < 10; i++) cid += "abcdefghijklmnopqrstuvwxyz0123456789"[Math.random() * 36 | 0];
+
+  let ws = null, state = "closed", ready = false, ended = false;
+  let rx = new Uint8Array(0);                // Eingangspuffer für unvollständige Pakete
+  let backoff = 1000, retryT = 0, tick = 0, lastRx = 0, lastPing = 0, pid = 0;
+
+  // Zustand melden – nur bei Änderung, Fehler im Callback bleiben drinnen
+  function setState(s) {
+    if (s === state) return;
+    state = s;
+    try { onState && onState(s); } catch (e) { console.error("mqttLink onState:", e); }
+  }
+
+  // ---------- Paketbau ----------
+  const u16 = (n) => Uint8Array.of(n >> 8 & 255, n & 255);
+  function str(s) {                          // UTF-8-String mit 2-Byte-Längenpräfix
+    const b = enc.encode(s);
+    if (b.length > 65535) throw new Error("zu lang");
+    const o = new Uint8Array(b.length + 2); o.set(u16(b.length)); o.set(b, 2); return o;
+  }
+  function pkt(head, ...parts) {             // fester Header + Remaining Length (Varint, 1–4 Byte) + Teile
+    let n = 0; for (const p of parts) n += p.length;
+    const h = [head];
+    let r = n; do { h.push(r > 127 ? (r & 127) | 128 : r); r = Math.floor(r / 128); } while (r > 0);
+    const out = new Uint8Array(h.length + n); out.set(h);
+    let o = h.length; for (const p of parts) { out.set(p, o); o += p.length; }
+    return out;
+  }
+  function send(bytes) {                     // true, wenn an einen offenen Socket übergeben
+    try { if (ws && ws.readyState === 1) { ws.send(bytes); return true; } } catch (e) {}
+    return false;
+  }
+  function sendSubs(topics) {                // EIN SUBSCRIBE mit allen Topics, jeweils QoS 0
+    if (!topics.length) return;
+    pid = pid % 65535 + 1;                   // Packet-ID 1…65535
+    const parts = []; for (const t of topics) parts.push(str(t), Uint8Array.of(0));
+    send(pkt(0x82, u16(pid), ...parts));
+  }
+
+  // ---------- Verbindung ----------
+  function connect() {
+    if (ended) return;
+    retryT = 0; ready = false; rx = new Uint8Array(0); lastRx = lastPing = Date.now();
+    setState("connecting");
+    let s;
+    try { s = new WebSocket(url, "mqtt"); s.binaryType = "arraybuffer"; } catch (e) { return drop(null); }
+    ws = s;
+    // CONNECT: "MQTT", Level 4, Flags 0x02 (Clean Session), Keepalive, Client-ID
+    s.onopen = () => { if (s === ws) send(pkt(0x10, str("MQTT"), Uint8Array.of(4, 2), u16(ka), str(cid))); };
+    s.onmessage = (e) => {
+      if (s !== ws || !(e.data instanceof ArrayBuffer)) return;
+      lastRx = Date.now();                   // jedes eingehende Byte zählt als Lebenszeichen
+      try { onData(new Uint8Array(e.data)); } catch (err) { drop(s); }
+    };
+    s.onclose = s.onerror = () => drop(s);
+    clearInterval(tick);                     // Wächter läuft ab Verbindungsversuch (fängt auch hängende Connects)
+    tick = setInterval(() => {
+      const now = Date.now();
+      if (now - lastRx > 2000 * ka) return drop(ws);                     // 2× Keepalive Funkstille → neu
+      if (ready && now - lastPing >= 800 * ka) { lastPing = now; send(Uint8Array.of(0xc0, 0)); } // PINGREQ
+    }, Math.min(1000, 200 * ka));
+  }
+
+  // Verbindung verwerfen; wenn nicht endgültig geschlossen: Neuversuch mit Backoff 1, 2, 4 … 30 s
+  function drop(s) {
+    if (s !== ws) return;                    // Ereignis eines alten Sockets → ignorieren
+    ws = null; ready = false; clearInterval(tick);
+    if (s) { s.onopen = s.onmessage = s.onclose = s.onerror = null; try { s.close(); } catch (e) {} }
+    setState("closed");
+    if (!ended && !retryT) { retryT = setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 30000); }
+  }
+
+  // Eingangspuffer: Bytes sammeln und in ganze MQTT-Pakete zerlegen
+  // (mehrere Pakete in einem WS-Frame UND ein Paket über mehrere Frames verteilt)
+  function onData(d) {
+    if (rx.length) { const t = new Uint8Array(rx.length + d.length); t.set(rx); t.set(d, rx.length); d = t; }
+    const s = ws; let o = 0;
+    while (s === ws && d.length - o >= 2) {
+      let len = 0, mul = 1, i = o + 1, c = 128;
+      while (c & 128 && i < d.length && i - o <= 4) { c = d[i++]; len += (c & 127) * mul; mul *= 128; }
+      if (c & 128) { if (i - o > 4) return drop(s); break; } // Länge kaputt (>4 Byte) bzw. noch unvollständig
+      if (d.length < i + len) break;                          // Rest des Pakets kommt mit späteren Frames
+      handle(d[o], d.subarray(i, i + len));
+      o = i + len;
+    }
+    if (s === ws) rx = o ? d.slice(o) : d;
+  }
+
+  function handle(h, p) {
+    const type = h >> 4;
+    if (type === 2) {                        // CONNACK: Byte 2 = Returncode, ≠ 0 → Fehler, Reconnect
+      if (p.length < 2 || p[1] !== 0) return drop(ws);
+      ready = true; backoff = 1000;
+      sendSubs([...subs]);                   // erst neu abonnieren, dann "open" melden
+      setState("open");
+    } else if (type === 3) {                 // PUBLISH: Topic, bei QoS 1/2 Packet-ID überspringen
+      const qos = h >> 1 & 3, tl = p[0] << 8 | p[1];
+      let o = 2 + tl;
+      const topic = dec.decode(p.subarray(2, o));
+      if (qos) { send(pkt(qos === 1 ? 0x40 : 0x50, p.subarray(o, o + 2))); o += 2; } // PUBACK bzw. PUBREC
+      try { onMessage && onMessage(topic, dec.decode(p.subarray(o)), (h & 1) === 1); }
+      catch (e) { console.error("mqttLink onMessage:", e); }
+    } else if (type === 6) {                 // PUBREL (QoS 2) → PUBCOMP
+      send(pkt(0x70, p.subarray(0, 2)));
+    }                                        // SUBACK/PINGRESP: nichts zu tun (lastRx ist schon gesetzt)
+  }
+
+  setTimeout(connect, 0);                    // erst nach der Rückgabe verbinden (Callbacks kennen das Objekt)
+
+  return {
+    // QoS 0; false, wenn gerade nicht verbunden (es wird nichts zwischengespeichert)
+    publish(topic, text, retain = false) {
+      if (!ready) return false;
+      try { return send(pkt(retain ? 0x31 : 0x30, str(String(topic)), enc.encode(String(text ?? "")))); }
+      catch (e) { return false; }
+    },
+    // Topic merken; sofort abonnieren, falls verbunden, sonst beim nächsten Connect
+    subscribe(topic) {
+      try {
+        topic = String(topic); str(topic);
+        if (!subs.has(topic)) { subs.add(topic); if (ready) sendSubs([topic]); }
+      } catch (e) {}
+    },
+    // endgültig beenden: DISCONNECT, Socket zu, kein Reconnect mehr
+    close() {
+      ended = true; clearTimeout(retryT); retryT = 0;
+      if (ws) { send(Uint8Array.of(0xe0, 0)); drop(ws); } else setState("closed");
+    },
+    get state() { return state; },
+    get url() { return url; },
+  };
+}
+const MQ_URLS = (() => {                                           // MQTT-Broker (öffentlich, kostenlos, ohne Tageslimit), beide gleichzeitig
+  const v = location.protocol === "https:" ? null : new URLSearchParams(location.search).get("mqtt");   // im Netz (GitHub) nie aus der Adresse: sonst gingen Befehle an fremde Server     // ?mqtt=aus = nur ntfy.sh · ?mqtt=wss://a|wss://b = eigene Broker (Test)
+  if (v === "aus" || v === "off") return [];
+  if (v) return v.split("|").filter(u => /^wss?:\/\/[^\s]+$/i.test(u)).slice(0, 4);
+  return ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"];
+})();
+const MQ_TIMEOUT = 6000;              // keine Antwort über MQTT → derselbe Befehl nochmal über ntfy.sh
+let mq = [], mqC = "", mqS = "";
+const mqOpen = () => mq.some(l => l.state === "open");
+function mqStop() { mq.forEach(l => l.close()); mq = []; }
+function mqStart(T) {
+  mqStop(); mqC = "metrorad/" + T + "/c"; mqS = "metrorad/" + T + "/s";
+  mq = MQ_URLS.map(u => {
+    const l = mqttLink(u, { onMessage: (tp, text, ret) => { if (tp === mqS) onMqMessage(text, ret); },
+                            onState: (s) => { renderRelay(); if (s === "open") helloIfDue(HELLO_GAP); } });
+    l.subscribe(mqS); return l;
+  });
+}
+function onMqMessage(text, retained) {
+  let env, p;
+  try { env = JSON.parse(text); } catch (e) { return; }
+  if (!env || typeof env.p !== "string" || typeof env.s !== "string" || !sigOk(secret, env)) return;   // nicht von unserem Rad
+  try { p = JSON.parse(env.p); } catch (e) { return; }
+  if (!p || p.c !== "status" || !p.a || typeof p.a !== "object") return;
+  takeStatus(p, retained && Number.isFinite(Number(p.a.at)) ? { time: Number(p.a.at) / 1000 } : {});   // gespeicherter Stand: Alter vom Rad nehmen
+}
+function mqSend(e, body) {
+  if (!mqOpen() || (cur && cur.a && cur.a.mq === 0)) return false;   // Rad ohne MQTT-Verbindung → gleich ntfy.sh
+  let ok = false; for (const l of mq) ok = l.publish(mqC, body) || ok;
+  if (!ok) return false;
+  lastContact = Date.now(); store.lastContact = lastContact;
+  e.via = "mqtt"; e.state = "wait"; showEntry(e);
+  e.timer = setTimeout(() => {
+    if (e.state !== "wait") return;
+    e.state = "sending"; showEntry(e); post(e, body, secret);      // Rückfall: über ntfy.sh nochmal (das Rad erkennt doppelte)
+  }, MQ_TIMEOUT);
+  return true;
+}
+
+// ---------- Relay ----------
+function cleanRelay(r) {
+  r = String(r || "").trim().replace(/\/+$/, "");
+  return /^https?:\/\/[^\s\/?#]+(\/[^\s?#]*)?$/i.test(r) ? r : null;
+}
+const urlRelay = location.protocol === "https:" ? null : cleanRelay(qs.get("relay"));                      // ?relay=… in der Adresse (zum Testen) hat Vorrang
+const relay = () => urlRelay || cleanRelay(store.relay) || DEFAULT_RELAY;
+const wsRelay = () => relay().replace(/^http/i, "ws");
+function relayWhere() {
+  if (urlRelay) return `${urlRelay} (aus ?relay= in der Adresse)`;
+  if (cleanRelay(store.relay)) return `${cleanRelay(store.relay)} (aus dem eingefügten Link)`;
+  return `${DEFAULT_RELAY} (Standard)`;
+}
+
+// ---------- Code aus Eingabe oder OBS-Link ----------
+function safeDecode(s) { try { return decodeURIComponent(s.replace(/\+/g, " ")); } catch (e) { return s; } }
+function parseCode(raw) {
+  const txt = String(raw || "").trim();
+  if (!txt) return { err: "Da steht noch nichts drin." };
+  const mc = txt.replace(/\s+/g, "").toLowerCase(), mf = /mod-[0-9a-f]{24}-[0-9a-f]{32}(?![0-9a-f])/.exec(mc);
+  if (mf) return PAGE === "mod" ? { code: mf[0], relay: null, warn: null }   // Mod-Code von m00ri (auch mit Text drumherum)
+    : { err: "Das ist ein Mod-Code. Mods haben ihre eigene Seite: " + MOD_URL };
+  if (/(^|[^a-z])mod-[0-9a-f]/.test(mc)) return { err: "Der Mod-Code ist unvollständig. Kopier ihn nochmal komplett (fängt mit mod- an, rund 60 Zeichen)." };
+  if (PAGE === "mod") return { err: "Hier nur den Mod-Code von m00ri eintragen (fängt mit mod- an, rund 60 Zeichen)." };
+  let code = txt, rel = null;
+  const m = /[?&#]remote=([^&#\s]*)/i.exec(txt);
+  if (m) {
+    code = safeDecode(m[1]);
+    const r = /[?&#]relay=([^&#\s]*)/i.exec(txt);
+    if (r) rel = safeDecode(r[1]);
+  } else if (/^[a-z]+:\/\//i.test(txt) || /[?&][a-z]+=/i.test(txt)) {
+    return { err: "In dem Link steht kein remote=…, dann ist die Fernsteuerung im Rad noch aus. Schalte sie in einstellungen.html an und kopier den neuen Link." };
+  }
+  code = code.replace(/\s+/g, "").toLowerCase();
+  if (!code) return { err: "remote= ist in dem Link leer." };
+  if (!/^[a-z0-9]+$/.test(code)) return { err: "Im Code sind Zeichen, die da nicht reingehören. Erlaubt sind nur Buchstaben und Ziffern." };
+  if (code.length < 12) return { err: `Der Code ist zu kurz (${code.length} Zeichen, normal sind 20).` };
+  if (code.length > 64) return { err: "Der Code ist zu lang. Kopier am besten nochmal den ganzen OBS-Link." };
+  let warn = null;
+  if (code.length !== 20 || [...code].some(ch => !ALPHA.includes(ch))) warn = "Der Code sieht ungewöhnlich aus (normal: 20 Zeichen, ohne i, l, o, 0 und 1). Kommt kein Status, prüf ihn nochmal.";
+  if (rel != null) { const c = cleanRelay(rel); if (!c) { warn = "relay= im Link ist ungültig, ich nehm ntfy.sh."; rel = null; } else rel = c; }
+  return { code, relay: rel, warn };
+}
+
+// ---------- Zustand ----------
+let secret = null, topicCmd = "", topicSt = "";
+let cur = null;                       // neuester gültiger Status: { a, t, ref, skew }
+const pending = new Map();            // nonce → Eintrag
+let fieldPend = Object.create(null);  // label → { on, n }
+let wheelPend = Object.create(null);  // 13.12. 11:30: label (oder "§auto") → { op, n } (Rad-Bestückung unterwegs)
+let pinPend = Object.create(null);    // label → { v, n } (📌 unterwegs ans Rad)
+const LIVE_MS = 150000;               // Status jünger = Rad erreichbar (über MQTT meldet es sich mindestens alle 2 Min)
+const wheelUp = () => !!cur && Date.now() - cur.ref < LIVE_MS;
+const want = () => store.want && typeof store.want === "object" && !Array.isArray(store.want) ? store.want : (store.want = {});   // vorgemerkte Felder: label → an/aus
+let wantSent = null;                  // { n, list }: Sammelbefehl unterwegs
+let fieldAsk = { fh: "", n: 0, at: 0 };   // 13.12. 12:00: Nachfragen wegen veralteter Feldliste (je neuer Liste höchstens 2, still per hello)
+function askFields(have, fh) {
+  if (!secret) return;
+  if (fieldAsk.fh !== fh) fieldAsk = { fh, n: 0, at: 0 };
+  if (fieldAsk.n >= 2 || Date.now() - fieldAsk.at < 60000) return;
+  fieldAsk.n++; fieldAsk.at = Date.now();
+  setTimeout(() => { if (!asking()) send("hello", { fh: have }); }, 0);   // das Rad sieht am fh, dass die Liste alt ist, und schickt sie mit
+}
+let fcache;                           // letzter bekannter Felder-Stand (localStorage), solange kein Status da ist
+let upShown = null, lastWantHello = 0;
+let pausePend = null;                 // { on, n }
+let cfgPend = Object.create(null);    // hold/spin/widget/reset → { v, n }
+let cfgDraft = { hold: null, spin: null };   // getippter, noch nicht übernommener Wert (String) oder null
+let askFailed = false;                // letzte Statusabfrage blieb ohne Antwort
+let limitHit = false;
+let lastContact = Number(store.lastContact) || 0;   // letzter erfolgreich gesendeter Befehl (auch hello)
+let lastHelloTry = 0, helloOnOpenDone = false;
+let timerViews = [], timerSig = "";
+let pressOn = null, pressAt = 0, pressLater = false;                // Finger/Maus gerade auf einem Knopf der Liste: nicht neu aufbauen, sonst geht der Klick verloren
+const pressing = (id) => pressOn === id && Date.now() - pressAt < 3000;
+
+// ---------- Senden ----------
+function nonce() { const r = new Uint32Array(10); crypto.getRandomValues(r); return Array.from(r, x => ALPHA[x % ALPHA.length]).join(""); }
+function describe(c, a) {
+  switch (c) {
+    case "spin":   return { title: "Jetzt drehen" };
+    case "add":    return { title: `+${a.n} ${a.n === 1 ? "Sub" : "Subs"} nachtragen` };
+    case "set":    return { title: `Zähler auf ${a.n} setzen` };
+    case "stop":   return { title: "Timer und Aufgaben löschen" };
+    case "goal":
+      if (a.op === "now")  return { title: `Aktive Subs auf ${a.n} setzen` };
+      return { title: a.v ? "Kittns-Anzeige im Bild zeigen" : "Kittns-Anzeige ausblenden" };
+    case "done":   return { title: `${a.label || "Aufgabe"} abgehakt` };
+    case "taskgo": return { title: `${a.label || "Aufgabe"} gestartet` };
+    case "go":     return { title: "Rad starten" };
+    case "prolog": return { title: a.on ? "Startphase wieder an" : "Startphase beenden" };
+    case "reset":  return { title: "Alles auf Anfang" };
+    case "field":  return { title: `Feld ${a.label} ${a.on ? "an" : "aus"}` };
+    case "fields": return { title: `Vorgemerkte Felder ans Rad (${(a.list || []).length})` };
+    case "wheel":  return { title: a.op === "auto" ? "Rad neu mischen" : `${a.label} ${a.op === "add" ? "aufs Rad" : "vom Rad"}` };
+    case "pin":    return { title: a.all ? "Pins auf Standard" : `📌 ${a.label} ${a.v ? "anpinnen" : "lösen"}` };
+    case "multi":  return { title: `SUBS ×${a.n} für ${a.min || 5} Min` };
+    case "pause":  return { title: a.on ? "Pause (Drehs + Timer)" : "Weiter (Drehs + Timer)" };
+    case "cfg":
+      if (a.k === "hold")   return { title: `Ergebnis ${a.v} s stehen lassen` };
+      if (a.k === "spin")   return { title: `Drehdauer ${a.v} s` };
+      if (a.k === "widget") return { title: a.v === "off" ? "Zähler ausblenden" : `Zähler-Ecke: ${ECKE[a.v]}` };
+      if (a.k === "vol")    return { title: `Lautstärke ${a.v} %` };
+      if (a.k === "mute")   return { title: a.v ? "Ton aus" : "Ton wieder an" };
+      if (a.k === "subton") return { title: a.v ? "Hochzähl-Ton an" : "Hochzähl-Ton aus" };
+      if (a.k === "bomb")   return { title: a.v ? "Gift-Bomben-Show an" : "Gift-Bomben-Show aus" };
+      if (a.k === "layout") return { title: a.v === "alt" ? "Rad: altes Layout (13 Felder)" : "Rad: Kategorien-Layout" };
+      return { title: "Anzeige zurück auf Grundwerte" };
+    case "restore": return { title: a.force ? "Stand trotzdem wiederherstellen" : "Letzten Stand wiederherstellen" };
+    case "bilanz": return { title: a.stop ? "Bilanz stoppen" : "Bilanz zeigen" };
+    case "status": return { title: "Status holen" };
+    default:       return { title: "Hallo ans Rad" };
+  }
+}
+const asking = () => [...pending.values()].some(e => (e.c === "hello" || e.c === "status") && (e.state === "sending" || e.state === "wait"));
+
+function send(c, a = {}) {
+  if (c === "reset" || c === "set") try { snapOwn(c); } catch (x) {}   // Sicherung: eigenes Zurücksetzen ist kein „Speicher verloren“
+  if (!secret) return null;
+  const w = String(store.name || "").trim().slice(0, 24);          // Name fürs Protokoll im Rad (optional)
+  const n = nonce(), p = JSON.stringify({ c, a, t: Date.now() - (Number.isFinite(srvOff) ? srvOff : 0), n, ...(w ? { w } : {}) });   // Serverzeit: falsche Uhr am Gerät stört nicht
+  const e = { n, c, a, ...describe(c, a), state: "sending", silent: c === "hello", el: null, timer: 0, hide: 0 };
+  pending.set(n, e); setTimeout(() => pending.delete(n), 10 * 60000);
+  if (c === "hello" || c === "status") askFailed = false;
+  showEntry(e);
+  const body = JSON.stringify({ p, s: hmacHex(keyFor(secret), p) });
+  if (!mqSend(e, body)) post(e, body, secret);
+  renderSeen();
+  return e;
+}
+async function post(e, body, sec) {
+  let res = null;
+  try { res = await fetch(relay() + "/" + topicCmd, { method: "POST", body, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" }); }
+  catch (err) { res = null; }
+  if (sec !== secret) return;                                    // Code wurde inzwischen geändert
+  if (res && res.ok) { lastContact = Date.now(); store.lastContact = lastContact; countSent(); setLimit(false); }
+  if (e.state === "done") return;                                // Antwort vom Rad war schneller als fetch
+  if (!res) { e.state = "fail"; e.err = "Konnte das Relay nicht erreichen. Internet weg?"; }
+  else if (res.status === 429) { e.state = "limit"; setLimit(true); }
+  else if (!res.ok) { e.state = "fail"; e.err = `Das Relay hat mit Fehler ${res.status} geantwortet.`; }
+  else {
+    e.state = "wait";
+    e.timer = setTimeout(() => { if (e.state === "wait") { e.state = "timeout"; settle(e); } }, REPLY_TIMEOUT);
+    showEntry(e); return;
+  }
+  settle(e);
+}
+function settle(e) {                                              // Befehl ist fertig (Antwort, Zeitüberschreitung oder Fehler)
+  if (e.c === "restore") try { snapSettled(e); } catch (x) {}   // Sicherung: abgelehnt → Knopf „Trotzdem überschreiben“
+  if (e.c === "field" && fieldPend[e.a.label] && fieldPend[e.a.label].n === e.n) {
+    delete fieldPend[e.a.label];
+    if (e.state !== "done") setWant(e.a.label, !!e.a.on);     // kam nicht an: vormerken, geht beim nächsten Lebenszeichen vom Rad raus
+  }
+  if (e.c === "fields" && wantSent && wantSent.n === e.n) {
+    if (e.state === "done") { const w = want(); for (const [l, on] of wantSent.list) if (w[l] === on) delete w[l]; saveStore(); }
+    wantSent = null;
+    if (e.state === "done" && Object.keys(want()).length && wheelUp()) setTimeout(flushWant, 0);   // inzwischen Geschaltetes gleich hinterher
+  }
+  if (e.c === "pin" && !e.a.all && pinPend[e.a.label] && pinPend[e.a.label].n === e.n) delete pinPend[e.a.label];
+  if (e.c === "pin" && e.a.all && pinPend["§alle"] && pinPend["§alle"].n === e.n) delete pinPend["§alle"];
+  if (e.c === "wheel" && wheelPend[e.a.label || "§auto"] && wheelPend[e.a.label || "§auto"].n === e.n) { delete wheelPend[e.a.label || "§auto"]; if (cur) { renderOnRad(); renderFields(); } }
+  if (e.c === "pin" && cur) renderOnRad();                         // 📌-Marken unter „Gerade auf dem Rad“ wieder auf den echten Stand
+  if (e.c === "multi") renderMulti();
+  if (e.c === "bilanz" && bzPend && bzPend.n === e.n) { bzPend = null; renderBilanz(); }
+  if (e.c === "pause" && pausePend && pausePend.n === e.n) pausePend = null;
+  if (e.c === "cfg" && cfgPend[e.a.k] && cfgPend[e.a.k].n === e.n) delete cfgPend[e.a.k];
+  if ((e.c === "hello" || e.c === "status") && e.state !== "done") { askFailed = true; if (cur && !wantSent && Object.keys(want()).length) flushWant(); }   // keine Antwort aufs Nachfragen: Vorgemerktes trotzdem schicken (Rad beantwortet Mod-hellos evtl. nur über MQTT)
+  showEntry(e); renderFields(); renderControls(); renderCfg(); renderSeen();
+}
+function resolveReply(n, msg) {
+  const e = pending.get(n);
+  if (!e || e.state === "done") return;
+  e.late = e.state === "timeout" || e.state === "fail";
+  clearTimeout(e.timer);
+  e.state = "done"; e.msg = typeof msg === "string" ? msg.slice(0, 200) : "";
+  settle(e);
+}
+function helloIfDue(gap) {
+  if (!secret || (wsState !== "open" && !mqOpen()) || asking()) return;
+  const now = Date.now();
+  if (lastContact > now) lastContact = 0;                         // Uhr wurde zurückgestellt
+  if (lastHelloTry > now) lastHelloTry = 0;
+  if (now - lastContact < gap || now - lastHelloTry < gap) return;
+  lastHelloTry = now;
+  send("hello", {});
+}
+function countSent() {
+  const d = new Date().toDateString();
+  if (!store.sent || store.sent.d !== d) store.sent = { d, n: 0 };
+  store.sent.n++; saveStore(); renderSent();
+}
+function renderSent() {
+  const n = store.sent && store.sent.d === new Date().toDateString() ? store.sent.n : 0;
+  $("sentInfo").textContent = `Läuft über MQTT ohne Limit. Über die Reserve ntfy.sh heute gesendet: ${n} von etwa 250.`;
+}
+function setLimit(on) { limitHit = on; $("limitBanner").hidden = !on; }
+
+// ---------- Rückmeldungen unten ----------
+function chatBox(cmd) {
+  return h("span", { class: "cmdrow" }, h("code", { text: cmd }),
+    h("button", { type: "button", class: "btn", text: "Kopieren", title: "Befehl kopieren, dann im Twitch-Chat einfügen.", onclick: (ev) => copyText(cmd, ev.currentTarget) }));
+}
+function dropEntry(e) { clearTimeout(e.hide); if (e.el) e.el.remove(); e.el = null; e.gone = true; }
+function placeToast(el) { const dock = $("dock"); dock.append(el); while (dock.children.length > 3) dock.firstElementChild.remove(); }
+// Antworten, mit denen das Rad einen Befehl ablehnt (Texte aus CMD.* und rcHandle in metro-rad.html): dann „⚠ nicht ausgeführt“ statt „✔ erledigt“
+const REFUSED = /^(Geht nicht:|Keine Bilanz am Laufen|Bilanz ging nicht|Rad hat schon einen Stand|Sicherung (?:ungültig|zu groß)|Das Rad dreht gerade|Nichts umgeschaltet|Läuft schon:|Nichts zum Starten|[\s\S]* läuft schon$|inaktiv$|unbekannt$|keine Zahl|Zahl ungültig|Wert ungültig|Nichts offen|Welches\?|Feld „[\s\S]*“ nicht gefunden|Mindestens 2 |Rad läuft schon|Startphase ist im Link abgeschaltet|Einstellungen zu groß|Konnte die Einstellungen nicht|Höchstens \d+ Felder angepinnt|Pins stehen schon auf Standard|Geht nur mit m00ris Hauptcode|Mods können nur)/;
+const refused = (msg) => typeof msg === "string" && REFUSED.test(msg.trim());
+function showEntry(e) {
+  if (e.silent || e.gone) return;
+  if (!e.el) { e.el = h("div", { role: "status" }); placeToast(e.el); }
+  const no = e.state === "done" && refused(e.msg);
+  let body;
+  switch (e.state) {
+    case "sending": body = [h("span", { class: "wheel" }), "gesendet…"]; break;
+    case "wait":    body = [h("span", { class: "wheel" }), "gesendet… warte auf das Rad"]; break;
+    case "done":    body = [no ? "⚠ nicht ausgeführt" : "✔ erledigt", e.msg ? ": " + e.msg : "", e.late ? " (Antwort kam spät)" : ""]; break;
+    case "timeout": body = ["Keine Antwort vom Rad. Läuft OBS mit dem Rad?"]; break;
+    case "limit":   body = ["Tageslimit von ntfy.sh erreicht und MQTT gerade nicht verbunden. Kurz warten, MQTT verbindet sich von selbst neu."]; break;
+    default:        body = [e.err || "Senden ging schief."];
+  }
+  e.el.className = "toast " + (no ? "refused" : e.state);
+  e.el.replaceChildren(
+    h("div", { class: "th" }, h("b", { text: e.title }), h("button", { type: "button", class: "x", "aria-label": "Meldung schließen", title: "Meldung schließen", text: "×", onclick: () => dropEntry(e) })),
+    h("div", { class: "tb" }, body));
+  clearTimeout(e.hide);
+  if (e.state === "done" && !no) e.hide = setTimeout(() => dropEntry(e), 8000);   // abgelehnt: bleibt stehen, bis man sie wegklickt
+}
+function note(title, text) {
+  const el = h("div", { class: "toast info", role: "status" },
+    h("div", { class: "th" }, h("b", { text: title }), h("button", { type: "button", class: "x", "aria-label": "Meldung schließen", title: "Meldung schließen", text: "×", onclick: () => el.remove() })),
+    h("div", { class: "tb", text }));
+  placeToast(el); setTimeout(() => el.remove(), 10000);
+}
+async function copyText(txt, btn) {
+  let ok = false;
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(txt); ok = true; } } catch (e) {}
+  if (!ok) {
+    const ta = h("textarea", { readonly: true, style: "position:fixed;left:-9999px;top:0;opacity:0" });
+    ta.value = txt; document.body.append(ta); ta.select(); ta.setSelectionRange(0, txt.length);
+    try { ok = document.execCommand("copy"); } catch (e) {}
+    ta.remove();
+  }
+  if (!btn) return;
+  if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+  btn.textContent = ok ? "✔ kopiert" : "Ging nicht, bitte abtippen";
+  btn.classList.toggle("ok", ok);
+  clearTimeout(btn._t); btn._t = setTimeout(() => { btn.textContent = btn.dataset.label; btn.classList.remove("ok"); }, 1800);
+}
+
+// ---------- Verbindung zum Relay (WebSocket auf das Status-Topic) ----------
+let ws = null, wsState = "off", backoff = 1000, retryTimer = 0, retryAt = 0, lastAct = 0, lastId = null;
+let jumpCand = null;                 // Kandidat für „Kittns Uhr wurde zurückgestellt“
+let srvOff = NaN, offNew = Infinity, clkBase = Date.now() - performance.now();  // hiesige Uhr minus Serveruhr (ms), geschätzt aus open/keepalive
+function setWs(s) { wsState = s; renderRelay(); }
+function disconnect() {
+  clearTimeout(retryTimer); retryTimer = 0;
+  if (ws) { const s = ws; ws = null; s.onopen = s.onmessage = s.onclose = s.onerror = null; try { s.close(); } catch (e) {} }
+}
+function scheduleRetry() {
+  clearTimeout(retryTimer);
+  const d = Math.round(backoff * (0.85 + Math.random() * 0.3));
+  backoff = Math.min(30000, backoff * 2);
+  retryAt = Date.now() + d;
+  retryTimer = setTimeout(connect, d);
+  setWs("closed");
+}
+function connect() {
+  disconnect();
+  if (!secret) { setWs("off"); return; }
+  const since = lastId || "15m";                                   // beim ersten Mal die letzten 15 Min nachholen
+  let sock;
+  try { sock = new WebSocket(wsRelay() + "/" + topicSt + "/ws?since=" + encodeURIComponent(since)); }
+  catch (e) { scheduleRetry(); return; }
+  ws = sock; offNew = Infinity; lastAct = Date.now(); setWs("connecting");
+  sock.onopen = () => {
+    if (ws !== sock) return;
+    lastAct = Date.now(); backoff = 1000; setWs("open");
+    if (!helloOnOpenDone) { helloOnOpenDone = true; helloIfDue(HELLO_GAP); }
+  };
+  sock.onmessage = (ev) => { if (ws !== sock) return; lastAct = Date.now(); onWsMessage(ev.data); };
+  sock.onclose = () => { if (ws !== sock) return; ws = null; scheduleRetry(); };
+  sock.onerror = () => {};
+}
+function onWsMessage(data) {
+  let m; try { m = JSON.parse(data); } catch (e) { return; }
+  if (!m || typeof m !== "object") return;
+  if (Number.isFinite(m.time)) { const s = Date.now() - m.time * 1000; if (s < offNew) { offNew = s; srvOff = s; } }
+  if (m.event !== "message" || typeof m.message !== "string") return;
+  if (m.id) lastId = m.id;
+  let env, p;
+  try { env = JSON.parse(m.message); } catch (e) { return; }
+  if (!env || typeof env.p !== "string" || typeof env.s !== "string" || !sigOk(secret, env)) return;   // nicht von unserem Rad
+  try { p = JSON.parse(env.p); } catch (e) { return; }
+  if (!p || p.c !== "status" || !p.a || typeof p.a !== "object") return;
+  takeStatus(p, m);
+}
+const lblHash = (fl) => { let h = 0; for (const ch of fl.map(x => String(Array.isArray(x) ? x[0] : "")).join("|")) h = (Math.imul(h, 31) + ch.codePointAt(0)) | 0; return (h >>> 0).toString(36); };   // gleiche Rechnung wie rcLblHash im Rad
+function takeStatus(p, m) {
+  const a = p.a, recv = Date.now();
+  // Bezugszeit in hiesiger Uhr: normal `at` vom Rad. Gehen die Uhren der beiden PCs auseinander, gilt die ntfy-Serverzeit.
+  let est = Number.isFinite(m.time) ? m.time * 1000 + (Number.isFinite(srvOff) ? srvOff : 0) + 500 : recv;
+  est = Math.min(est, recv);
+  const at = Number(a.at);
+  const ref = Number.isFinite(at) && Math.abs(at - est) < 8000 ? Math.min(at, recv) : est;
+  const skew = Number.isFinite(at) ? ref - at : 0;
+  const pt = Number(p.t) || at || 0, t = pt + skew;                 // in hiesiger Uhr (gleicht eine falsch gehende Uhr bei Kittn aus)
+  if (cur && pt === cur.pt && p.n === cur.n) { if (a.reply != null) resolveReply(String(a.reply), a.msg); return; }   // dieselbe Meldung über den 2. Weg: nichts neu aufbauen
+  if (t > recv + 300000) { if (a.reply != null) resolveReply(String(a.reply), a.msg); return; }   // Zeitstempel weit in der Zukunft: kaputt
+  const prevA = cur ? cur.a : (fsrc() || {}).a, prevRef = cur ? cur.ref : 0;
+  let staleF = null;                                                // 13.12. 12:00: Feldliste veraltet (gekürzter ntfy-Status mit anderer Liste)
+  if (prevA && Number(a.fv) >= 2) {                                 // gekürzter ntfy-Status (zu groß): Weggelassenes vom letzten Stand (oder Feld-Cache) behalten
+    for (const k of Array.isArray(a.cut) ? a.cut.map(String) : ["wheel", "cats", "klang", "source"]) if (!(k in a) && k in prevA) {
+      a[k] = k === "timers" && Array.isArray(prevA.timers)          // Timer: Restzeit bis jetzt weiterrechnen, Abgelaufenes weglassen
+        ? prevA.timers.map(x => x && !x.w && !x.h && !prevA.paused && (!x.o || x.run) ? { ...x, left: Math.round(Number(x.left) - (ref - prevRef) / 1000) } : x).filter(x => !x || x.o || x.w || x.h || x.left > 0)
+        : prevA[k];
+    }
+    if (Array.isArray(a.cut) && a.cut.includes("fields") && typeof a.fo === "string" && Array.isArray(a.fields) && a.fo.length === a.fields.length && (a.fh == null || String(a.fh) === lblHash(a.fields)))
+      a.fields = a.fields.map((x, i) => { if (!Array.isArray(x)) return x; const y = x.slice(); y[1] = a.fo[i] === "1" ? 1 : 0; if (typeof a.fp === "string" && a.fp[i]) { if (a.fp[i] === "-") y.length = Math.min(y.length, 6); else y[6] = Number(a.fp[i]); } return y; });   // an/aus + 📌 aus der Kurzform
+    else if (typeof a.fo === "string") {                          // Kurzform passt nicht (Felder geändert, z. B. eins gelöscht): Liste ist veraltet
+      staleF = { have: Array.isArray(a.fields) ? lblHash(a.fields) : "", fh: String(a.fh || "") };
+      if (!cur) delete a.fields;                                  // lieber leer als alter Stand
+    }  // Kurzform passt nicht zum Cache (Felder geändert): lieber leer als alter Stand
+  }
+  const hatch = !!cur && pt < cur.pt && t > cur.t + 15000;           // ältere Rad-Uhr, aber hier viel neuer: Uhr zurückgestellt ODER verspätete Kopie
+  if (hatch && !(jumpCand && Math.abs(skew - jumpCand.skew) < 2000 && ((jumpCand.n && jumpCand.n === p.n) || recv - jumpCand.recv >= 1000) && recv - jumpCand.recv < 150000)) {
+    jumpCand = { skew, recv, n: Number.isFinite(m.time) ? null : p.n };   // n nur bei Live-MQTT: dieselbe Meldung über den 2. Broker zählt als Bestätigung;                                     // erst glauben, wenn eine 2. Meldung dieselbe neue Uhr zeigt
+    if (a.reply != null) resolveReply(String(a.reply), a.msg);
+    return;
+  }
+  if (!cur || pt >= cur.pt || hatch) {
+    jumpCand = null;
+    cur = { a, t, pt, n: p.n, ref, skew, fields: normFields(a), cats: normCats(a), wheel: new Set(Array.isArray(a.wheel) ? a.wheel.map(String) : []) };
+    if (cur.fields.length) {                                     // Felder merken: so kann man sie auch schalten, wenn das Rad nicht erreichbar ist
+      const c = { fv: a.fv, fields: a.fields, cats: a.cats, cfg: a.cfg && typeof a.cfg === "object" ? { layout: a.cfg.layout } : undefined, wheelSize: a.wheelSize, caps: a.caps, at: ref, T: topicCmd, fd: a.fd && typeof a.fd === "object" ? a.fd : undefined };
+      if (!store.fcache || JSON.stringify(store.fcache) !== JSON.stringify(c)) { store.fcache = c; fcache = undefined; }
+      const w = want(); for (const f of cur.fields) if (f.label in w && !!w[f.label] === f.on) delete w[f.label];   // schon so: nichts mehr zu tun
+      saveStore();
+    }
+    if (staleF) askFields(staleF.have, staleF.fh);                  // nur für Meldungen, die auch übernommen werden
+    try { snapTake(a, t); } catch (x) {}                              // Sicherung: letzten guten Stand merken / warnen (Wunsch m00ri 12.12.)
+    askFailed = false; renderStatus();
+    if (Date.now() - ref < 30000) flushWant();                   // Rad hat sich gerade gemeldet: Vorgemerktes jetzt schicken
+  } else if (cur && Array.isArray(cur.a.cut) && cur.a.cut.includes("wheel") && !cur.wheel.size && Array.isArray(a.wheel) && cur.pt - pt < 120000) {
+    for (const k of ["wheel", "klang", "source"]) if (!(k in cur.a) && k in a) cur.a[k] = a[k];   // ältere volle Meldung: Weggelassenes daraus nachtragen
+    cur.wheel = new Set(a.wheel.map(String)); renderStatus();
+  }
+  if (a.reply != null) resolveReply(String(a.reply), a.msg);
+}
+
+// ---------- Anzeige ----------
+function fmtDur(s) {
+  s = Math.max(0, Math.ceil(s));
+  const hh = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60;
+  return hh ? `${hh}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}` : `${mm}:${String(ss).padStart(2, "0")}`;
+}
+function agoText(ms) {
+  const min = Math.floor(Math.max(0, ms) / 60000);
+  if (min < 1) return "vor weniger als 1 Min";
+  if (min < 120) return `vor ${min} Min`;
+  return `vor ${Math.floor(min / 60)} Std ${min % 60} Min`;
+}
+const clockOf = (ms) => new Date(ms).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr";
+const styleOf = (label) => { const f = fieldList().find(x => x.label === label); return f ? f.style : ""; };
+const CONN_TXT = { ok: "verbunden", verbinde: "verbindet…", getrennt: "getrennt", aus: "aus" };
+const connTxt = (v) => CONN_TXT[v] || (v ? String(v).slice(0, 80) : "unbekannt");
+
+function renderStatus() {
+  $("noStatus").hidden = !!cur; $("statusBody").hidden = !cur;
+  if (cur) {
+    const a = cur.a;
+    const every = Math.max(1, Math.round(Number(a.every)) || 50);
+    const prog = Math.max(0, Math.round(Number(a.progress)) || 0);
+    $("prog").textContent = prog; $("every").textContent = every;
+    $("bar").style.width = Math.min(100, prog / every * 100) + "%";
+    const togo = Math.max(0, every - prog);
+    $("toGo").textContent = togo === 1 ? "Noch 1 Sub bis zum nächsten Dreh." : `Noch ${togo} Subs bis zum nächsten Dreh.`;
+    const mult = Math.round(Number(a.mult)) || 1, mb = $("mult");
+    mb.hidden = mult <= 1; mb.textContent = "×" + mult; mb.className = "mult" + (mult >= 5 ? " x5" : "");
+
+    const q = Math.max(0, Math.round(Number(a.queue)) || 0), cq = $("chipQueue");
+    cq.textContent = q === 0 ? "keine Drehs in der Warteschlange" : q === 1 ? "1 Dreh wartet" : `${q} Drehs warten`;
+    cq.className = "chip" + (q ? " on" : "");
+    const wt = typeof a.wait === "string" ? a.wait.trim().slice(0, 80) : "";   // wait: der nächste Dreh wartet, z. B. „bis SQUATS erledigt ist“
+    const cb = $("chipBusy"); cb.textContent = wt ? `⏳ Rad wartet ${wt}` : a.busy ? "dreht gerade" : "steht still"; cb.className = "chip" + (wt ? " warn" : a.busy ? " hot" : "");
+    const st = a.st && typeof a.st === "object" ? a.st : null, cg = $("chipGo");
+    cg.hidden = !st; if (st) { cg.textContent = st.go ? "Rad gestartet" : "▶ wartet auf Start"; cg.className = "chip" + (st.go ? "" : " warn"); }
+    const cp = $("chipPause"); cp.textContent = a.paused ? "⏸ Pause: Drehs + Timer stehen" : "Pause aus"; cp.className = "chip" + (a.paused ? " warn" : "");
+
+    { const sw = $("skewWarn"), mins = Math.round(Math.abs(Number(cur.skew) || 0) / 60000);
+      sw.hidden = !(Math.abs(Number(cur.skew) || 0) > 90000);
+      if (!sw.hidden) sw.textContent = `⚠ Die Uhr auf Kittns PC und die auf diesem Gerät liegen ca. ${mins} Min auseinander. Ab 3 Min kommen Befehle nicht mehr an: an beiden Geräten die Uhrzeit automatisch stellen (Windows: Einstellungen → Zeit und Sprache → Jetzt synchronisieren).`; }
+    const timers = Array.isArray(a.timers) ? a.timers.filter(x => x && x.label) : [];
+    const tsig = JSON.stringify([!!a.paused, !!q, timers.map(tm => [tm.label, tm.mult, tm.w, tm.h, tm.o, tm.n, tm.sd, tm.sdb, tm.s, tm.run, Number(tm.left) > 0])]);
+    if (tsig === timerSig && timerViews.length === timers.length) timers.forEach((tm, i) => { const tv = timerViews[i]; tv.left = tv.op ? (tv.run ? Number(tm.left) || 0 : 0) : Number(tm.left) || 0; });   // nur die Restzeiten
+    else if (pressing("timers")) pressLater = true;                  // Finger gerade auf einem Knopf: Liste nicht austauschen
+    else { timerSig = tsig;
+    timerViews = [];
+    $("timers").replaceChildren(...[
+      a.paused && timers.length ? h("p", { class: "pausenote", text: "⏸ Pause: Die Timer stehen still, bis jemand „Weiter“ drückt." }) : null,
+      ...(timers.length ? timers.map(tm => {
+        const m = Math.round(Number(tm.mult)) || 0, cd = h("span", { class: "cd" });
+        const wq = !!tm.w, hd = !!tm.h, op = Number(tm.o) || 0;   // w = wartet in der Schlange, h = steht still (Pausen-Feld läuft), o = bis abgehakt (2 = Rad wartet)
+        if (op) {                                                  // Aufgabe ohne Timer: bleibt stehen, bis jemand abhakt
+          const sek = Math.round(Number(tm.s)) || 0, run = !!tm.run;   // Sekunden-Aufgabe (z. B. AUF EINEM BEIN): erst starten, dann hakt sie sich selbst ab
+          cd.textContent = sek ? (run ? "⏱ läuft" : "▶ wartet auf Start") : op === 2 ? (q ? "⏳ Rad wartet" : "📌 bis abgehakt · hält den nächsten Dreh auf") : "📌 bis abgehakt";   // „Rad wartet“ nur, wenn wirklich ein Dreh ansteht
+          if (!sek && Number(tm.sd) > 0) cd.textContent = typeof tm.sdb === "string" && tm.sdb ? `📌 +5 pro Sub bis ${tm.sdb}` : "📌 jetzt abzahlen";   // SPORTSCHULDEN zählt sich selbst hoch
+          const go = sek && !run ? h("button", { type: "button", class: "okbtn gobtn", text: `▶ Starten (${sek} s)`,
+            title: `Startet die ${sek} Sekunden. Solange halten die anderen Timer an (Cam-Filter und ×2/×5 laufen weiter). Danach hakt sich die Aufgabe selbst ab.`,
+            onclick: (ev) => { cool(ev.currentTarget, 2500); send("taskgo", { label: tm.label }); } }) : null;
+          const ok = h("button", { type: "button", class: "okbtn", text: "✔ erledigt", title: sek ? "Ohne Countdown sofort abhaken" : "Aufgabe abhaken",
+            onclick: (ev) => { cool(ev.currentTarget, 2500); send("done", { label: tm.label }); } });
+          const row = h("div", { class: "timer task" + (op === 2 ? " block" : "") }, h("b", { text: tm.label + (Number(tm.n) > 0 ? ` · ${Math.round(Number(tm.n))} Subs` : "") + (Number(tm.sd) > 0 ? ` · ${Math.round(Number(tm.sd))} Squats` : "") }), cd, go, ok);
+          timerViews.push({ row, cd, ok, left: run ? Number(tm.left) || 0 : 0, op, run });
+          return row;
+        }
+        const ok = h("button", { type: "button", class: "okbtn", text: wq ? "✕ streichen" : "✔ fertig", title: wq ? "Aus der Warteschlange nehmen" : "Timer jetzt beenden",
+          onclick: (ev) => { cool(ev.currentTarget, 2500); send("done", { label: tm.label }); } });
+        const row = h("div", { class: "timer" + (wq ? " waitq" : hd ? " held" : "") }, h("b", { text: tm.label }), m > 1 ? h("span", { class: m >= 5 ? "xm x5" : "xm", text: "×" + m }) : null, cd, ok);
+        timerViews.push({ row, cd, ok, left: Number(tm.left) || 0, wq, hd });
+        return row;
+      }) : [h("div", { class: "none", text: "Gerade ist nichts offen." })])].filter(Boolean)); }
+
+    if (a.last) {
+      const at = Number(a.lastAt), st = styleOf(a.last);
+      $("last").replaceChildren(h("b", { class: st ? "st-" + st : null, text: a.last + (Number(a.lastN) > 0 ? ` · ${Math.round(Number(a.lastN))} Subs` : "") }), Number.isFinite(at) && at > 0 ? h("span", { text: clockOf(at + cur.skew) }) : "");
+    } else $("last").replaceChildren(h("span", { class: "none", text: "Noch kein Dreh." }));
+    renderOnRad(); renderModPanel();
+
+    const c = a.conn && typeof a.conn === "object" ? a.conn : null;
+    $("connSect").hidden = !c;
+    if (c) {
+      const pill = (name, v) => h("span", { class: "pill " + (v === "ok" ? "ok" : v === "verbinde" ? "wait" : "bad") }, h("span", { class: "dot" }), `${name}: ${connTxt(v)}`);
+      $("conns").replaceChildren(pill("Twitch-Chat", c.chat), pill("Streamer.bot", c.sb));
+      const chatOk = c.chat === "ok", sbOk = c.sb === "ok", cm = $("connMsg");
+      if (!chatOk && !sbOk) { cm.className = "connmsg bad"; cm.textContent = "⚠ Subs werden gerade NICHT gezählt! Sag Kittn Bescheid. Wenn es wieder läuft, " + (isModCode(secret) ? "setzt m00ri den Zähler." : "unten bei „Zähler korrigieren“ den Zähler setzen."); }
+      else if (!chatOk || !sbOk) {
+        const miss = chatOk ? "Streamer.bot" : "Der Twitch-Chat", other = chatOk ? "den Twitch-Chat" : "Streamer.bot", v = chatOk ? c.sb : c.chat;
+        if (v === "aus") { cm.className = "connmsg info"; cm.textContent = `${miss} ist im Rad abgeschaltet, gezählt wird nur über ${other}.`; }
+        else { cm.className = "connmsg warn"; cm.textContent = `Hinweis: ${miss} fehlt gerade (${connTxt(v)}). Gezählt wird trotzdem, über ${other}.`; }
+      } else { cm.className = "connmsg ok"; cm.textContent = "Beide Quellen verbunden, alles gut."; }
+    }
+    const extra = [];
+    if (Number.isFinite(Number(a.spins)) && a.spins != null) extra.push(`Drehs bisher: ${Number(a.spins)}`);
+    if (typeof a.ver === "string" && a.ver) extra.push(`Rad-Version: ${a.ver.slice(0, 20)}`);
+    if (a.source) extra.push(`Quelle: ${a.source}`);
+    if (a.klang) extra.push(`Klang: ${a.klang}`);
+    $("extra").textContent = extra.join(" · ");
+
+    $("setN").max = every - 1;
+    $("setHint").textContent = `0 bis ${every - 1}. Löst nie einen Dreh aus.`;
+  }
+  renderGoals(); renderControls(); renderFields(); renderCfg(); renderStart(); tick();
+}
+// ---------- Aktive Subs (klein unten rechts im Bild) ----------
+const fmtN = (n) => Number(n).toLocaleString("de-DE");
+function renderGoals() {
+  const sg = cur && cur.a && cur.a.sg && typeof cur.a.sg === "object" ? cur.a.sg : null;
+  $("goalEmpty").hidden = !!sg; $("goalBody").hidden = !sg; $("gSetBox").hidden = !sg;   // von Hand setzen nur, wenn das Rad die Sub-Anzeige kennt
+  if (!sg) { $("goalEmpty").textContent = cur ? "Das Rad hat noch eine alte Version ohne Sub-Anzeige (OBS-Quelle neu laden)." : "Sobald das Rad sich meldet, steht hier die Zahl der aktiven Subs."; return; }
+  const now = sg.now == null || !Number.isFinite(Number(sg.now)) ? null : Math.round(Number(sg.now)), api = sg.api == null ? null : Number(sg.api);
+  $("gNow").textContent = now == null ? "–" : fmtN(now);
+  $("gSrc").textContent = now == null ? "Noch keine Zahl: Die Streamer.bot-Aktion „Rad: Subzahl“ fehlt oder hat noch nicht geantwortet, im Bild bis dahin ausgeblendet." + (isModCode(secret) ? "" : " Notfalls unten bei „Zähler korrigieren“ setzen.")
+    : api == null ? "Kein Abgleich mit Twitch: von Hand gesetzt, neue Subs zählt das Rad selbst dazu."
+    : api <= 1 ? "✔ Mit Twitch abgeglichen (gerade eben), neue Subs kommen sofort dazu." : `Letzter Abgleich mit Twitch vor ${api} Min.${api > 5 ? " Streamer.bot prüfen!" : ""}`;
+  $("gShow").textContent = sg.show ? "Im Bild ausblenden" : "Im Bild zeigen";
+  $("gShow").title = sg.show ? "Blendet die Anzeige „Kittns: …“ unten rechts im Stream aus." : "Zeigt die Anzeige „Kittns: …“ unten rechts im Stream wieder an.";
+}
+function doGoalSet() {
+  const raw = $("gSet").value.trim(), n = Math.round(Number(raw));
+  if (!raw || !(n >= 0 && n < 1e6)) { $("gSet").classList.add("bad"); msgLine("gSetMsg", "b", "Bitte die Zahl der aktiven Subs eingeben."); return; }
+  cool($("gSetBtn")); send("goal", { op: "now", n }); $("gSet").value = ""; msgLine("gSetMsg", "", "");
+}
+$("gSetBtn").onclick = doGoalSet;
+$("gSet").addEventListener("keydown", (e) => { if (e.key === "Enter") doGoalSet(); });
+$("gSet").addEventListener("input", () => { $("gSet").classList.remove("bad"); msgLine("gSetMsg", "", ""); });
+$("gShow").onclick = (ev) => { const sg = cur && cur.a && cur.a.sg; cool(ev.currentTarget); send("goal", { op: "show", v: !(sg && sg.show) }); };
+function renderStart() {                                           // Start-Knopf und Startphase (Rad ab Version 11.12. 20:00)
+  const st = cur && cur.a.st && typeof cur.a.st === "object" ? cur.a.st : null;
+  $("goBox").hidden = !st || !!st.go;
+  const min = st ? Math.round(Number(st.min)) || 0 : 0, n = st ? Math.round(Number(st.n)) || 0 : 0;
+  $("phaseBox").hidden = !st || min <= 0;
+  if (!st || min <= 0) return;
+  $("phaseBox").classList.toggle("quiet", !st.on);                 // vorbei: Box bleibt (für „Wieder an“), aber klein
+  const bp = $("btnProlog");
+  if (st.on) {
+    let left = Number(st.left);
+    if (st.go && Number.isFinite(left) && st.left != null) left = Math.max(0, Math.ceil(left - (cur.a.paused ? 0 : (Date.now() - cur.ref) / 60000)));
+    $("phaseTxt").innerHTML = st.go
+      ? `<b>Startphase läuft</b> (Prolog bis Ende Riga): ${n} Kampf- und Waffenfelder noch draußen, vorbei in ca. <b>${Number.isFinite(left) ? left : min} Min</b>.`
+      : `<b>Startphase:</b> ${min} Min ab „Rad starten“ (oder bis du sie beendest).`;
+    bp.textContent = "Startphase beenden"; bp.dataset.on = "0"; bp.hidden = !st.go; bp.title = "Beendet die Startphase jetzt: Felder mit „Startphase: noch nicht“ (Kampf, Waffen) kommen ab dem nächsten Dreh mit aufs Rad.";
+  } else {
+    $("phaseTxt").innerHTML = `<b>Startphase vorbei:</b> ${cur.cats.length ? "alle Felder sind wieder in ihrer Kategorie." : "alle Felder sind im Topf."}`;
+    bp.textContent = "Wieder an"; bp.dataset.on = "1"; bp.hidden = false; bp.title = "Schaltet die Startphase wieder an, ihre Uhr läuft von vorn.";
+  }
+}
+function renderControls() {
+  const paused = !!(cur && cur.a.paused), bp = $("btnPause");
+  if (pausePend) { $("pauseMain").textContent = pausePend.on ? "⏸ Pause …" : "▶ Weiter …"; bp.disabled = true; }
+  else { $("pauseMain").textContent = paused ? "▶ Weiter" : "⏸ Pause"; bp.disabled = false; }
+  $("pauseSub").textContent = paused ? "Drehs + Timer laufen wieder" : "Drehs + Timer, z. B. Klopause";
+  bp.classList.toggle("paused", paused && !pausePend);
+  bp.setAttribute("aria-pressed", String(paused));
+  bp.setAttribute("aria-label", paused ? "Weiter (Drehs + Timer)" : "Pause (Drehs + Timer)");
+  bp.title = paused ? "Drehs und Timer sind angehalten. Tippen = alles läuft weiter" : "Hält neue Drehs UND alle laufenden Timer an, z. B. für eine Klopause";
+}
+
+// Felder: altes Format (Objekte), fv 2 ([label, on, kind, min, style]) und mit Kategorie ([label, on, kind, min, style, kat]) lesen
+const STYLES = ["gold", "rad", "duel", "miau"];
+function normFields(a) {
+  if (!Array.isArray(a.fields)) return [];
+  const v2 = Number(a.fv) >= 2, out = [];
+  for (const x of a.fields) {
+    let f = null;
+    if (Array.isArray(x)) f = { label: x[0], on: x[1] === true || Number(x[1]) === 1, kind: x[2], min: x[3], style: x[4], kat: x[5], pinx: x[6] === 1 || x[6] === 0 ? !!x[6] : null };
+    else if (x && typeof x === "object") f = { label: x.label, on: !!x.on, kind: "kind" in x ? x.kind : x.optional ? "o" : v2 ? "" : "f", min: x.min, style: x.style, kat: x.kat };
+    if (!f || typeof f.label !== "string" || !f.label) continue;
+    f.kind = f.kind === "f" || f.kind === "o" ? f.kind : "";       // altes Format: alles außer optional steht immer drauf (mit Kategorien: "f" = "")
+    f.min = Math.max(0, Number(f.min) || 0);
+    f.style = STYLES.includes(f.style) ? f.style : "";
+    f.kat = typeof f.kat === "string" ? f.kat : "";                // Kategorie-Schlüssel, z. B. "kampf" ("" = keine)
+    if (typeof f.pinx !== "boolean") f.pinx = null;                 // null = Standard (fix + optionale), sonst von m00ri angepinnt/gelöst
+    if (a.fd && typeof a.fd === "object") f.desc = typeof a.fd[f.label] === "string" ? a.fd[f.label].slice(0, 160) : "";   // Beschreibung (Rad ab 13.12. 11:00); "" = Feld ohne Text
+    out.push(f);
+  }
+  return out;
+}
+// Kategorien vom Rad: [[key, name, emoji, farbe], …] in Rad-Reihenfolge. Fehlen sie (altes Rad), bleibt die Ansicht fix/optional/Topf.
+function normCats(a) {
+  if (!Array.isArray(a.cats)) return [];
+  const out = [], str = (v) => typeof v === "string" ? v.trim() : "";
+  for (const x of a.cats.slice(0, 12)) {
+    if (!Array.isArray(x)) continue;
+    const key = str(x[0]), color = str(x[3]);
+    if (!key || out.some(c => c.key === key)) continue;
+    out.push({ key, name: [...str(x[1])].slice(0, 24).join("") || key, emoji: [...str(x[2])].slice(0, 4).join(""),
+               color: /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color) ? color : "" });
+  }
+  return out;
+}
+function loadFcache() {
+  const c = store.fcache;
+  if (!c || typeof c !== "object" || c.T !== topicCmd) return null;
+  const a = { fv: c.fv, fields: c.fields, cats: c.cats, cfg: c.cfg, wheelSize: c.wheelSize, caps: c.caps, fd: c.fd }, fields = normFields(a);
+  return fields.length ? { a, fields, cats: normCats(a), wheel: new Set(), ref: Number(c.at) || 0, cached: true } : null;
+}
+const fsrc = () => cur || (fcache === undefined ? (fcache = loadFcache()) : fcache);
+const fieldList = () => { const s = fsrc(); return s ? s.fields : []; };
+const fieldOn = (f) => fieldPend[f.label] ? fieldPend[f.label].on : f.label in want() ? !!want()[f.label] : !!f.on;
+function setWant(label, on) {                                        // vormerken; zurück auf den Stand vom Rad = Vormerkung weg
+  const w = want(), f = fieldList().find(x => x.label === label);
+  if (f && f.on === on) delete w[label]; else w[label] = on;
+  saveStore();
+}
+function flushWant() {                                               // Vorgemerktes ans Rad (ein Sammelbefehl; altes Rad: einzeln)
+  const w = want(), list = Object.entries(w).filter(([l]) => !fieldPend[l]).map(([l, on]) => [l, !!on]);
+  if (!list.length || !secret || wantSent) return;
+  if (cur && !String(cur.a.caps || "").split(",").includes("fields")) {
+    for (const [label, on] of list) { const e = send("field", { label, on }); if (e) { fieldPend[label] = { on, n: e.n }; delete w[label]; } }
+    saveStore(); renderFields(); return;
+  }
+  const e = send("fields", { list });
+  if (e) wantSent = { n: e.n, list };
+  renderFields();
+}
+// Gerade auf dem Rad (Wunsch m00ri 12.12.): die Felder, die das Rad jetzt zeigt. 📌 = steht bei jedem Dreh drauf.
+// 13.12. 14:00 (caps "keep"): Im alten Layout bleibt das Rad stehen, nach jedem Dreh wird nur das getroffene Feld ersetzt (angepinnte bleiben).
+function renderOnRad() {
+  const wl = cur && cur.wheel ? [...cur.wheel] : [];
+  $("radSect").hidden = !wl.length; if (!wl.length) return;
+  const alt = altLay(), fm = new Map((cur.fields || []).map(f => [f.label, f]));
+  const pin = alt ? wl.filter(l => { const f = fm.get(l); return !!f && pinEff(f); }) : [], rest = wl.filter(l => !pin.includes(l));
+  const ed = wheelUi(), hand = alt && Number(cur.a.wh) === 1, max = Number(cur.a.wheelSize) || 13, keep = keepCap();
+  const chip = (l, fx) => {
+    const wp = wheelPend[l], fd = fm.get(l);
+    return h("span", { class: (fx ? "fx" : "") + (ed ? " hasx" : "") + (wp ? " pend" : ""), title: (fd ? fieldTip(fd) + "\n\n" : "") + (fx ? "📌 Steht bei jedem Dreh drauf" : alt && keep ? "Bleibt drauf, bis es drankommt" : hand ? "Von dir bestückt" : alt ? "Diesmal zufällig dabei" : "Diesmal für seine Kategorie gezogen") },
+      (fx ? "📌 " : "") + l,
+      ed ? h("button", { type: "button", class: "wx", text: wp ? "…" : "✕", "aria-label": `${l} vom Rad werfen`, title: `${l} vom Rad werfen: kommt nicht als Ersatz zurück, bis du neu mischst oder es selbst wieder draufpackst`, onclick: () => wheelCmd("drop", l) }) : null);
+  };
+  $("onRad").replaceChildren(...pin.map(l => chip(l, true)), ...rest.map(l => chip(l, false)));
+  $("radCount").textContent = alt ? `– ${wl.length} von ${max} Feldern${hand ? " · von Hand bestückt" : ""}` : `– ${wl.length} Felder`;
+  const stay = "Das Rad bleibt stehen: Nach jedem Dreh fliegt nur das getroffene Feld runter und bekommt an seiner Stelle einen zufälligen Ersatz (📌 angepinnte bleiben drauf). Was gerade gesperrt ist (z. B. gleiche Gruppe läuft noch), setzt so lange aus.";
+  $("radHint").textContent = !alt ? "Je Kategorie eins, auf dem Rad verdeckt. Wird vor jedem Dreh neu gezogen."
+    : keep ? (hand ? `Von dir bestückt${wl.length < max ? `, ${max - wl.length} ${max - wl.length === 1 ? "Platz" : "Plätze"} frei (unten bei den Feldern „＋ aufs Rad“)` : ""}. ` : `📌 = immer dabei${isModCode(secret) ? "" : " (anpinnen unten bei den Feldern)"}. `) + stay + (ed ? " ✕ = vom Rad werfen, „＋ aufs Rad“ unten bei den Feldern." : "")
+    : hand ? `Von dir bestückt: Der nächste Dreh nimmt genau diese Felder${wl.length < max ? `, ${max - wl.length} ${max - wl.length === 1 ? "Platz" : "Plätze"} frei (unten bei den Feldern „＋ aufs Rad“)` : ""}. Danach wird wieder gemischt.`
+    : `📌 = immer dabei${isModCode(secret) ? "" : " (anpinnen unten bei den Feldern)"}. Die anderen ${rest.length} werden vor jedem Dreh neu aus den angeschalteten gezogen.${ed ? " ✕ = vom Rad werfen, dann unten bei den Feldern „＋ aufs Rad“: So bleibt es für den nächsten Dreh, wie du es baust." : ""}`;
+  const ba = $("btnWheelAuto"); ba.hidden = !(ed && (hand || keep)); ba.disabled = !!wheelPend["§auto"]; ba.textContent = wheelPend["§auto"] ? "🎲 wird gemischt…" : "🎲 Zufällig neu mischen";
+}
+// 📌 (10:30): angepinnt = steht im alten Layout bei jedem Dreh drauf (solange an). Standard: feste (f) und optionale (o), sonst wie m00ri es gesetzt hat.
+const pinEff = (f) => pinPend[f.label] ? !!pinPend[f.label].v : f.pinx !== null && f.pinx !== undefined ? !!f.pinx : f.kind === "f" || f.kind === "o";
+const pinCap = () => !!cur && String(cur.a.caps || "").split(",").includes("pin");
+const wheelCap = () => !!cur && String(cur.a.caps || "").split(",").includes("wheel");
+const keepCap = () => !!cur && String(cur.a.caps || "").split(",").includes("keep");   // 14:00: Rad bleibt stehen (altes Layout)
+const wheelUi = () => !isModCode(secret) && altLay() && wheelCap();  // 13.12. 11:30: Rad von Hand bestücken (nur m00ri, nur altes Layout)
+function wheelCmd(op, label) {
+  const k = label || "§auto";
+  if (!wheelUi() || wheelPend[k]) return;
+  if (!wheelUp()) { if (secret && !asking()) send("status", {}); fieldNote("w", "Frage das Rad, ob es da ist… gleich nochmal tippen."); return; }
+  const e = send("wheel", { op, label: label || "" });
+  if (e) { wheelPend[k] = { op, n: e.n }; renderOnRad(); renderFields(); }
+}
+const pinUi = () => !isModCode(secret) && altLay() && pinCap();      // Mods pinnen nicht (das Rad lehnt es auch ab)
+const altLay = () => { const s = fsrc(); return !!(s && s.a && s.a.cfg && s.a.cfg.layout === "alt"); };   // Rad zeigt das alte 13er-Layout
+const STYLE_TAG = { gold: ["Joker", "Goldenes Feld"], rad: ["Jackpot", "Grünes Feld"], duel: ["Duell", "Chat-Duell: Der Chat stimmt ab"], miau: ["Chat-Alarm", "Der Chat muss zusammen 100× MEOW oder GO KITTN (das Rad entscheidet 50/50) schreiben, geschafft = Bonus-Dreh"] };
+function fieldTip(f) {                                               // 13.12. (Wunsch m00ri): beim Drüberfahren steht, was das Feld macht
+  if (typeof f.desc !== "string") return `${f.label}: Die Beschreibung schickt das Rad ab Version 13.12. 11:00 mit (über MQTT).`;
+  if (!f.desc.trim()) return `${f.label}: ohne Beschreibung`;
+  let d = f.desc.replace(/\{subs\}/g, "(Namen der letzten 5 Subber)").replace(/\{ziel\}/g, "(jemand aus dem Chat)");
+  if (f.label === "KITTN GIFTET") d = /\d+(?=\s*Subs)/.test(d) ? d.replace(/\d+(?=\s*Subs)/, "5, 10 oder 25") : d + " (5, 10 oder 25 Subs)";   // das Rad lost die Zahl aus (giftDesc)
+  return `${f.label}: ${d}`;
+}
+function fieldRow(f, active, wheel, kat) {                           // kat: Rad mit Kategorien
+  const on = fieldOn(f), pend = !!fieldPend[f.label] || !!(wantSent && wantSent.list.some(([l]) => l === f.label)), modLock = isModCode(secret) && f.kind !== "o", locked = modLock || (on && active <= 2), onWheel = wheel.has(f.label);
+  const tags = [];
+  if (f.label in want()) tags.push(h("span", { class: "ft q", text: "vorgemerkt", title: `Wird ans Rad geschickt, sobald es erreichbar ist (dort gerade: ${f.on ? "an" : "aus"})` }));
+  if (onWheel) tags.push(h("span", { class: "ft wh", text: "auf dem Rad", title: "Steht gerade auf dem Rad" }));
+  if (f.style) tags.push(h("span", { class: "ft " + f.style, text: STYLE_TAG[f.style][0], title: STYLE_TAG[f.style][1] }));
+  if (kat && f.kind === "o") tags.push(h("span", { class: "ft opt", text: "optional", title: altLay() ? (pinEff(f) ? "Startet aus. Angeschaltet steht es fest auf dem Rad" : "Startet aus. Von m00ri gelöst: kommt angeschaltet nur zufällig aufs Rad") : "Startet aus. Angeschaltet kommt es in seiner Kategorie dreifach so oft" }));
+  if (f.min > 0) tags.push(h("span", { class: "ft", text: `${f.min} Min`, title: `Gilt ${f.min} Minuten (läuft als Timer im Zähler-Kasten)` }));
+  if (f.label === "KITTN GIFTET") tags.push(h("span", { class: "ft", text: "5 / 10 / 25 Subs", title: "Das Rad lost bei der Landung aus: 5 (30 %), 10 (50 %) oder 25 Subs (20 %)" }));
+  const tip = modLock ? "Mods schalten nur optionale Felder. Den Rest schaltet m00ri." : locked ? "Mindestens 2 Felder müssen an bleiben"
+    : kat ? (on ? (altLay() && pinCap() ? "Ausschalten: kommt sofort vom Rad (läuft gerade ein Dreh: danach)" : "Ausschalten") : altLay() ? (pinEff(f) ? "Anschalten: steht dann fest auf dem Rad" : "Anschalten") : f.kind === "o" ? "Anschalten: kommt dann in seiner Kategorie dreifach so oft" : "Anschalten")
+    : f.kind === "" ? (on ? "Aus dem Topf nehmen" : "Zurück in den Topf legen")
+    : f.kind === "o" ? (on ? "Ausschalten" : "Anschalten: steht dann fest auf dem Rad")
+    : (on ? "Ausschalten" : "Anschalten");
+  const pinned = pinEff(f), ppend = !!pinPend[f.label] || !!pinPend["§alle"];
+  const pinBtn = pinUi() ? h("button", { type: "button", class: "pinb" + (pinned ? " on" : "") + (ppend ? " pend" : ""), "aria-pressed": String(pinned), "aria-label": `${f.label} anpinnen`, "data-label": "§pin:" + f.label,
+      title: pinned ? (on ? "Angepinnt: steht bei jedem Dreh auf dem Rad. Antippen = lösen (kommt dann nur noch zufällig)" : "Angepinnt: steht bei jedem Dreh auf dem Rad, sobald es an ist. Antippen = lösen")
+        : on ? "Anpinnen: steht dann bei jedem Dreh auf dem Rad" : "Anpinnen: wird angeschaltet und steht dann bei jedem Dreh auf dem Rad", onclick: () => togglePin(f.label), text: "📌" }) : null;
+  let wb = null;                                                      // 13.12. 11:30: Rad von Hand bestücken
+  if (wheelUi()) {
+    const wp = wheelPend[f.label], full = wheel.size >= (Number(cur.a.wheelSize) || 13), why = cur.a.wx && typeof cur.a.wx === "object" ? cur.a.wx[f.label] : "";
+    if (onWheel) wb = h("button", { type: "button", class: "wb drop" + (wp ? " pend" : ""), text: wp ? "…" : "✕ runter", title: `${f.label} ${keepCap() ? "vom Rad werfen: kommt nicht als Ersatz zurück, bis du neu mischst oder es selbst wieder draufpackst" : "vom Rad werfen: steht beim nächsten Dreh nicht drauf (danach wird wieder gemischt)"}`, onclick: () => wheelCmd("drop", f.label) });
+    else if (!full) wb = h("button", { type: "button", class: "wb add" + (wp ? " pend" : ""), text: wp ? "…" : "＋ aufs Rad", disabled: !on || !!why,
+      title: !on ? `${f.label} ist aus: erst anschalten, dann aufs Rad packen` : why ? `Geht gerade nicht: ${f.label} ${why}` : `${f.label} aufs Rad packen: ${keepCap() ? "bleibt drauf, bis es drankommt" : "steht beim nächsten Dreh drauf"}`, onclick: () => wheelCmd("add", f.label) });
+  }
+  return h("div", { class: "frow" + (on ? "" : " off") + (f.style ? " st-" + f.style : "") + (onWheel ? " onwheel" : "") },
+    h("div", { class: "fl", title: fieldTip(f) }, h("b", { text: f.label }), tags.length ? h("div", { class: "ftags" }, tags) : null),
+    wb, pinBtn,
+    h("button", { type: "button", role: "switch", "aria-checked": String(on), "aria-label": f.label, "data-label": f.label,
+        class: "sw" + (on ? " on" : "") + (pend ? " pend" : "") + (locked ? " locked" : ""), title: tip, onclick: () => toggleField(f.label) },
+      h("span", { class: "track" }, h("span", { class: "knob" })), h("span", { class: "swt", text: pend ? "…" : on ? "an" : "aus" })));
+}
+function renderFields() {
+  if (pressing("fields")) { pressLater = true; return; }
+  const src = fsrc(), list = fieldList(), active = list.filter(fieldOn).length, wheel = src ? src.wheel : new Set();
+  const ae = document.activeElement, focused = ae && ae.dataset ? ae.dataset.label : null;
+  const size = src ? Math.round(Number(src.a.wheelSize)) || 13 : 13, hasPot = list.some(f => f.kind === "");
+  const cats = src && src.cats.length ? src.cats : null;           // Rad mit Kategorien; ohne (altes Rad) bleibt die Ansicht fix/optional/Topf
+  $("fieldsEmpty").hidden = list.length > 0;
+  const up = wheelUp(), wl = Object.keys(want()); upShown = up;
+  $("fieldOff").hidden = up || !list.length;
+  if (!up && list.length) $("fieldOff").textContent = (cur || src.cached ? `Rad nicht erreichbar (Stand ${clockOf(src.ref)}). ` : "") + "Schalten geht trotzdem: wird vorgemerkt und geht ans Rad, sobald es wieder da ist.";
+  $("wantBox").hidden = !wl.length;
+  if (wl.length) $("wantTxt").textContent = `⏳ Vorgemerkt: ${wl.map(l => l + " " + (want()[l] ? "an" : "aus")).join(", ")}. ` + (wantSent ? "Wird gerade ans Rad geschickt…" : up ? "Geht gleich ans Rad." : "Geht ans Rad, sobald es erreichbar ist (OBS mit dem Rad läuft).");
+  $("fieldsCount").textContent = list.length ? `${active} von ${list.length} an` : "";
+  const lead = cats && altLay()                                      // [kurzer Text, ausführlich als Tooltip]
+    ? [`Altes Layout: ${size} Felder (📌 angepinnte + Rest zufällig)${keepCap() ? ", das Rad bleibt stehen: nach jedem Dreh wird nur das getroffene Feld ersetzt" : ""}, breiter = kommt öfter. Aus = ${pinCap() ? "kommt sofort vom Rad" : "kommt ab dem nächsten Dreh nicht mehr aufs Rad"}. Mindestens 2 bleiben an.`,
+       `Pro Dreh stehen ${size} Felder mit Namen auf dem Rad, unterschiedlich breit (breiter = kommt öfter): die angepinnten (Standard: KITTN GIFTET, CHAT-DUELL und angeschaltete optionale) und der Rest zufällig.${keepCap() ? " Das Rad bleibt stehen: Nach jedem Dreh fliegt nur das getroffene Feld runter (angepinnte bleiben) und bekommt an seiner Stelle einen zufälligen Ersatz." : ""}`]
+    : cats
+    ? ["Pro Dreh ein Feld je Kategorie, verdeckt. Aus = kommt nicht aufs Rad. Optionale starten aus, an = in ihrer Kategorie 3× so oft. Mindestens 2 bleiben an.",
+       "Auf dem Rad steht nur das Zeichen der Kategorie, jede ist ein gleich großes Stück. Das Feld dahinter wird verdeckt gezogen."]
+    : hasPot
+    ? [`${size} Felder pro Dreh: feste, angeschaltete optionale, Rest zufällig aus dem Topf. Mindestens 2 bleiben an.`, ""]
+    : ["Schalte Felder live an oder aus. Mindestens 2 müssen an bleiben.", ""];
+  $("fieldsLead").textContent = lead[0]; $("fieldsLead").title = lead[1];
+  { // 📌-Leiste (nur m00ri, altes Layout): wie viele angepinnt, Standard wiederherstellen
+    const pb = $("pinBar"), show = !isModCode(secret) && !!cats && altLay() && list.length > 0;
+    pb.hidden = !show;
+    if (show) {
+      const n = list.filter(f => fieldOn(f) && pinEff(f)).length, own = list.some(f => f.pinx !== null), big = n > size;
+      pb.classList.toggle("warn", !pinCap() || big);
+      $("pinTxt").textContent = !pinCap() ? "📌 Anpinnen geht, sobald Kittn das Rad neu geladen hat (OBS: an der Rad-Quelle „Cache der aktuellen Seite aktualisieren“)."
+        : `📌 ${n} angepinnt (stehen bei jedem Dreh drauf)` + (n > 24 ? `: mehr als 24, pro Dreh kommen nur 24 davon drauf.` : big ? `: mehr als ${size}, das Rad wird dafür größer. Höchstens 24.` : `, ${size - n} Plätze zufällig.`) + " Tippe 📌 bei einem Feld zum Anpinnen oder Lösen.";
+      $("btnPinStd").hidden = !pinCap() || !own;
+    }
+  }
+  const cnt = (arr) => `${arr.length} ${arr.length === 1 ? "Feld" : "Felder"}, ${arr.filter(fieldOn).length} an`;
+  const groups = cats ? catGroups(list, cats, active, wheel, cnt) : [];
+  const fix = cats ? [] : list.filter(f => f.kind === "f"), opt = cats ? [] : list.filter(f => f.kind === "o"), pot = cats ? [] : list.filter(f => f.kind === "");
+  if (fix.length) groups.push(h("section", { class: "fgroup" },
+    h("div", { class: "fgh" }, h("b", { text: "Immer auf dem Rad" }), h("span", { text: cnt(fix) })),
+    h("p", { class: "fgd", text: hasPot ? "Stehen bei jedem Dreh drauf." : "Stehen alle auf dem Rad, solange sie an sind." }),
+    h("div", { class: "flist" }, fix.map(f => fieldRow(f, active, wheel)))));
+  if (opt.length) groups.push(h("section", { class: "fgroup" },
+    h("div", { class: "fgh" }, h("b", { text: "Optional (Kapitel)" }), h("span", { text: cnt(opt) })),
+    h("p", { class: "fgd", text: "Starten aus. Angeschaltet stehen sie fest auf dem Rad, z. B. passend zum Kapitel." }),
+    h("div", { class: "flist" }, opt.map(f => fieldRow(f, active, wheel)))));
+  if (pot.length) {
+    const onWheel = pot.filter(f => wheel.has(f.label)).length;
+    const d = h("details", { class: "fgroup", open: !!store.potOpen },
+      h("summary", { "data-label": "§topf" }, h("b", { text: "Im Topf" }),
+        h("span", { text: `${pot.length} im Topf, ${pot.filter(fieldOn).length} an` + (wheel.size ? ` · ${onWheel} gerade auf dem Rad` : "") })),
+      h("p", { class: "fgd", text: (keepCap() ? "Daraus kommt der zufällige Ersatz, wenn ein Feld vom Rad drankommt." : "Daraus wird das Rad bei jedem Dreh zufällig aufgefüllt.") + " Aus = fliegt aus dem Topf und kommt nicht mehr aufs Rad." + (wheel.size ? "" : " Noch kein Dreh, deshalb ist noch nichts markiert.") }),
+      h("div", { class: "flist" }, pot.map(f => fieldRow(f, active, wheel))));
+    d.addEventListener("toggle", () => { if (!!store.potOpen !== d.open) { store.potOpen = d.open; saveStore(); } });
+    groups.push(d);
+  }
+  $("fields").replaceChildren(...groups);
+  if (focused != null) { const b = [...$("fields").querySelectorAll("[data-label]")].find(x => x.dataset.label === focused); if (b) b.focus({ preventScroll: true }); }
+}
+// Kategorien: je ein aufklappbarer Abschnitt (Farbstreifen, Zähler, was gerade auf dem Rad steht), Felder ohne bekannte Kategorie unter „Sonstige“.
+// Welche Abschnitte offen sind, merkt sich store.catOpen (Schlüssel → true).
+const catOpen = () => store.catOpen && typeof store.catOpen === "object" && !Array.isArray(store.catOpen) ? store.catOpen : (store.catOpen = {});
+const tint = (hex, al) => { const x = hex.length === 4 ? [...hex.slice(1)].map(c => c + c).join("") : hex.slice(1), n = parseInt(x, 16);
+  return `rgba(${n >> 16 & 255}, ${n >> 8 & 255}, ${n & 255}, ${al})`; };
+function catGroups(list, cats, active, wheel, cnt) {
+  const known = new Set(cats.map(c => c.key)), rest = list.filter(f => !known.has(f.kat));
+  const parts = cats.map(c => ({ id: c.key, name: c.name, emoji: c.emoji, color: c.color, fields: list.filter(f => f.kat === c.key) }));
+  if (rest.length) parts.push({ id: "§sonstige", name: "Sonstige", emoji: "", color: "", fields: rest });
+  return parts.filter(c => c.fields.length).map(c => {
+    const onWheel = c.fields.filter(f => wheel.has(f.label)).map(f => f.label);
+    const d = h("details", { class: "fgroup fcat", open: catOpen()[c.id] === true, style: c.color ? `--kc: ${c.color}; --kt: ${tint(c.color, .32)}` : null },
+      h("summary", { "data-label": "§kat:" + c.id, title: `${c.name}: antippen zum Auf- oder Zuklappen` }, h("b", { text: (c.emoji ? c.emoji + " " : "") + c.name }),
+        h("span", { class: "fcnt", text: cnt(c.fields) }),
+        onWheel.length ? h("span", { class: "fonw", text: "auf dem Rad: " + onWheel.join(", ") }) : null),
+      h("div", { class: "flist" }, c.fields.map(f => fieldRow(f, active, wheel, true))));
+    d.addEventListener("toggle", () => {
+      const o = catOpen();
+      if ((o[c.id] === true) === d.open) return;
+      if (d.open) o[c.id] = true; else delete o[c.id];
+      saveStore();
+    });
+    return d;
+  });
+}
+
+// Anzeige-Einstellungen (cfg): Ergebnis-Dauer, Drehdauer, Zähler-Ecke
+const ECKE = { br: "unten rechts", bl: "unten links", tr: "oben rechts", tl: "oben links", off: "aus" };
+const WIDGETS = ["br", "bl", "tr", "tl", "off"];
+const CFG_NUM = {
+  hold: { id: "Hold", lo: 2, hi: 120, what: "Ergebnis-Dauer", hint: "So lange bleibt die Ergebnis-Tafel nach dem Dreh stehen." },
+  spin: { id: "Spin", lo: 3, hi: 30, what: "Drehdauer", hint: "So lange dreht das Rad." },
+};
+const HINT_VOL = $("hintVol").textContent;
+// 13.12. (Wunsch m00ri): Jede Aktion zeigt beim Drüberfahren, was sie tut. Knöpfe mit wechselnder Aufschrift setzen ihren Text beim Zeichnen selbst
+// (Pause, Startphase, Im Bild, Stumm, Hochzähl-Ton, Gift-Bombe, Bilanz); hier nur, wo noch kein title steht. Felder: Beschreibung vom Rad (fd).
+const TIPS = {
+  btnChange: "Geheimcode oder deinen Namen ändern.",
+  btnSave: "Speichert Code und Namen in diesem Browser und verbindet mit dem Rad.",
+  btnCancel: "Nichts ändern, zurück zur Fernbedienung.",
+  btnSnapAlarm: "Spielt die letzte Sicherung zurück: Zähler, Drehs, Felder, offene Aufgaben und Timer. Zweimal tippen, danach steht das Rad auf Pause.",
+  btnSnapHide: "Meldung ausblenden: Der jetzige Stand gilt, die Sicherung bleibt unten in der Gefahrenzone.",
+  btnSnapForceA: "Überschreibt den Stand, den das Rad gerade hat, mit der Sicherung.",
+  btnSnapForceD: "Überschreibt den Stand, den das Rad gerade hat, mit der Sicherung.",
+  btnStatus: "Fragt das Rad sofort nach seinem aktuellen Stand.",
+  btnGo: "Startet das Rad: Ab jetzt ist es sichtbar, zählt Subs und dreht. Erst drücken, wenn Metro losgeht.",
+  btnSpin: "Dreht das Rad zusätzlich, der Sub-Zähler bleibt, wie er ist. Ist gerade Pause oder läuft noch etwas, kommt der Dreh danach.",
+  btnAdd1: "Trägt 1 Sub nach, der nicht von selbst angekommen ist: zählt im Rad-Zähler (mit laufendem ×N mehrfach) und bei den aktiven Subs. SPORTSCHULDEN zählt dabei nicht hoch.",
+  btnAdd5: "Trägt 5 Subs nach, die nicht von selbst angekommen sind: zählen im Rad-Zähler (mit laufendem ×N mehrfach) und bei den aktiven Subs. SPORTSCHULDEN zählt dabei nicht hoch.",
+  btnMulti: "Startet das Sub-Event: Für die gewählten Minuten zählt jeder Sub ×N. Immer nur eins gleichzeitig, vorzeitig beenden beim Timer mit „✔ fertig“.",
+  btnBilanz: "Zeigt die Marathon-Bilanz als großen Abspann über den ganzen Bildschirm (60 bis 90 s). Drehs warten so lange, Subs zählen weiter.",
+  btnStop: "Löscht ALLE laufenden und wartenden Timer und alle offenen Aufgaben auf einmal. Zweimal tippen. Einzelne lieber in der Liste abhaken.",
+  btnWheelAuto: "Verwirft deine Bestückung von Hand: Das Rad wird wieder zufällig bestückt (angepinnte + Rest zufällig).",
+  btnPinStd: "Alle Pins zurück auf Standard: Was hier angepinnt oder gelöst wurde, gilt wieder wie in der Feldliste.",
+  btnWantDrop: "Vergisst die Feld-Schaltungen, die hier vorgemerkt sind, weil das Rad gerade nicht erreichbar war.",
+  decHold: "1 Sekunde weniger. Gilt erst nach „Übernehmen“.",
+  incHold: "1 Sekunde mehr. Gilt erst nach „Übernehmen“.",
+  applyHold: "Schickt die neue Ergebnis-Zeit ans Rad: So lange bleibt das Ergebnis stehen.",
+  decSpin: "1 Sekunde weniger. Gilt erst nach „Übernehmen“.",
+  incSpin: "1 Sekunde mehr. Gilt erst nach „Übernehmen“.",
+  applySpin: "Schickt die neue Drehdauer ans Rad: So lange dreht es sich.",
+  btnWidgetOff: "Blendet den Zähler im Stream aus. Eine Ecke antippen = wieder an.",
+  cfgVol: "Lautstärke aller Rad-Sounds in Kittns OBS. Geht erst beim Loslassen raus.",
+  btnSet: "Setzt den Rad-Zähler auf die eingetragene Zahl: die schon gezählten Subs (bei 37/50 also 37), nicht die, die noch fehlen. Löst nie einen Dreh aus.",
+  gSetBtn: "Setzt die aktiven Subs („Kittns: …“) auf die eingetragene Zahl. Nur nötig ohne Abgleich mit Twitch.",
+  btnObsCopy: "Kopiert den Link fürs Rad in Kittns OBS. Enthält den Geheimcode, nicht im Stream zeigen.",
+  obsTest: "Hängt den Testmodus (&test=1) an den kopierten Link.",
+  btnModBoth: "Kopiert Mod-Seite und Mod-Code zusammen. Nur privat an den Mod schicken, nie in den Chat.",
+  btnModCopy: "Kopiert nur den Mod-Code. Nur privat weitergeben, nie in den Chat.",
+  btnReset: "Alles auf Anfang: Zähler und Drehs 0, Timer und Warteschlange leer, optionale Felder aus, Startphase an. Zweimal tippen. Nur vor dem Stream, an Tag 2 nie.",
+  btnSnapDanger: "Spielt die letzte Sicherung zurück: Zähler, Drehs, Felder, offene Aufgaben und Timer. Zweimal tippen, danach steht das Rad auf Pause.",
+  // Starttexte, bis das Rad sich meldet (danach setzt das Zeichnen den passenden Text)
+  gShow: "Blendet die Anzeige „Kittns: …“ unten rechts im Stream aus oder wieder ein.",
+  btnProlog: "Beendet die Startphase jetzt bzw. schaltet sie wieder an.",
+  btnPause: "Hält neue Drehs UND alle laufenden Timer an, z. B. für eine Klopause",
+  btnMute: "Schaltet alle Rad-Sounds in Kittns OBS stumm.",
+  btnSubTone: "Das Pling, wenn der Sub-Balken hochzählt. Der Ton, wenn der Balken voll ist, bleibt immer.",
+  btnBomb: "Viele Gifts auf einmal: eigene Show mit Blitz, Tafel und Knall. Aus = Gifts zählen normal, ohne Show.",
+};
+const TIPS_SEL = {
+  '[data-l="alt"]': "Altes Layout: 13 Felder mit Namen auf dem Rad. Läuft gerade ein Dreh, wechselt es danach.",
+  '[data-l="kat"]': "Neues Layout: Kategorien mit Zeichen, das Feld dahinter wird verdeckt gezogen. Läuft gerade ein Dreh, wechselt es danach.",
+  '[data-w="tl"]': "Zähler nach oben links, springt sofort hin.",
+  '[data-w="tr"]': "Zähler nach oben rechts, springt sofort hin.",
+  '[data-w="bl"]': "Zähler nach unten links, springt sofort hin.",
+  '[data-w="br"]': "Zähler nach unten rechts, springt sofort hin.",
+};
+for (const [id, tip] of Object.entries(TIPS)) {
+  const el = $(id); if (!el) continue;
+  if (!el.title) el.title = tip;
+  const lab = el.type === "checkbox" ? el.closest("label") : null; if (lab && !lab.title) lab.title = tip;   // Häkchen: auch über dem Text
+}
+for (const [sel, tip] of Object.entries(TIPS_SEL)) document.querySelectorAll(sel).forEach((el) => { if (!el.title) el.title = tip; });                         // Standard-Hinweis unter „Ton vom Rad“
+function curCfg() {                                                // null = Status ohne cfg (altes Overlay) oder noch kein Status
+  const c = cur && cur.a.cfg;
+  if (!c || typeof c !== "object") return null;
+  const num = (v) => { const x = Number(v); return v != null && v !== "" && Number.isFinite(x) ? x : null; };
+  return { hold: num(c.hold), spin: num(c.spin), widget: WIDGETS.includes(c.widget) ? c.widget : null,
+           vol: num(c.vol), mute: c.mute == null ? null : (+c.mute ? 1 : 0), subton: c.subton == null ? null : (+c.subton ? 1 : 0),
+           bomb: c.bomb == null ? null : (+c.bomb ? 1 : 0), bombAt: num(c.bombAt),
+           sound: c.sound == null ? null : (+c.sound ? 1 : 0),     // 0 = sound=0 im Link bzw. in den Einstellungen: Ton ganz aus (null = altes Overlay, unbekannt)
+           layout: c.layout === "alt" || c.layout === "kat" ? c.layout : null,   // null = altes Overlay ohne Umschalter
+           own: Array.isArray(c.own) ? c.own.map(String).filter(k => ["hold", "spin", "widget", "vol", "mute", "subton", "bomb", "layout"].includes(k)) : [] };
+}
+const cfgShown = (k, c) => cfgPend[k] ? cfgPend[k].v : c ? c[k] : null;   // was gerade gilt bzw. gleich gelten soll
+const fmtS = (v) => v == null ? "?" : String(Math.round(v * 10) / 10).replace(".", ",");
+const draftNum = (k) => { const d = cfgDraft[k]; return d != null && String(d).trim() !== "" && Number.isFinite(Number(d)) ? Number(d) : null; };
+// Live-Einstellungen: einstellungen.html hat dem Rad Einstellungen geschickt (Status: conf = { n, at }). Dann ist das die Grundlage statt des OBS-Links.
+const liveConf = () => !!(cur && cur.a.conf && typeof cur.a.conf === "object");
+function confTip() {
+  const at = cur && cur.a.conf ? Number(cur.a.conf.at) : NaN;
+  return "Kommt aus den Live-Einstellungen (einstellungen.html" + (Number.isFinite(at) && at > 0 ? ", geschickt um " + clockOf(at + cur.skew) : "") + "), nicht mehr aus dem OBS-Link.";
+}
+function ownTag(el, k, c) {                                         // k: ein Schlüssel oder mehrere (Ton = vol + mute)
+  const ks = [].concat(k);
+  if (ks.some(x => cfgPend[x]) || cfgPend.reset) { el.className = "own pend"; el.textContent = "wird übernommen…"; el.title = ""; el.hidden = false; return; }
+  el.className = "own"; el.textContent = ""; el.title = ""; el.hidden = true;   // 13.12. (Wunsch m00ri): Marker „per Fernbedienung“ / „wie in den Einstellungen“ weg
+}
+function renderCfg() {
+  const c = curCfg(), noteEl = $("cfgNote");
+  $("cfgSet").disabled = !c;
+  if (!cur) { noteEl.hidden = false; noteEl.className = "cfgnote"; noteEl.textContent = "Die aktuellen Werte kommen mit dem ersten Status vom Rad."; }
+  else if (!c) { noteEl.hidden = false; noteEl.className = "cfgnote old"; noteEl.textContent = "Overlay zu alt, bitte neu laden. Diese Version vom Rad kennt die Anzeige-Einstellungen noch nicht."; }
+  else noteEl.hidden = true;
+
+  for (const k of ["hold", "spin"]) {
+    const N = CFG_NUM[k], inp = $("cfg" + N.id), shown = cfgShown(k, c), pend = !!(cfgPend[k] || cfgPend.reset);
+    const want = cfgDraft[k] != null ? String(cfgDraft[k]) : shown == null ? "" : String(shown);
+    if (inp.value !== want && !(document.activeElement === inp && cfgDraft[k] != null)) inp.value = want;
+    const d = draftNum(k), base = d != null ? d : shown;
+    const dirty = !!c && cfgDraft[k] != null && String(cfgDraft[k]).trim() !== "" && d !== shown;
+    $("dec" + N.id).disabled = !c || base == null || base <= N.lo;
+    $("inc" + N.id).disabled = !c || base == null || base >= N.hi;
+    const ap = $("apply" + N.id);
+    ap.disabled = !dirty || pend;
+    ap.classList.toggle("primary", dirty && !pend);
+    ownTag($("own" + N.id), k, c);
+    $("hint" + N.id).textContent = dirty && c && c[k] != null
+      ? `Noch nicht übernommen, im Rad gilt gerade ${fmtS(c[k])} s. ${N.lo} bis ${N.hi} s.`
+      : `${N.lo} bis ${N.hi} s. ${N.hint}`;
+  }
+
+  const lay = cfgShown("layout", c), lp = cfgPend.layout ? cfgPend.layout.v : null;   // Rad-Layout alt/kat
+  for (const b of document.querySelectorAll("#cfgSet [data-l]")) {
+    const on = b.dataset.l === lay && !lp, pend = b.dataset.l === lp;
+    b.className = "btn off-btn" + (on ? " on" : "") + (pend ? " pend" : "");
+    b.setAttribute("aria-pressed", String(b.dataset.l === lay));
+    b.disabled = !c || c.layout == null;
+  }
+  $("hintLayout").textContent = c && c.layout == null ? "Das Rad bei Kittn ist noch eine ältere Version: in OBS an der Rad-Quelle „Cache der aktuellen Seite aktualisieren“."
+    : "Alt: 13 Felder mit Namen, breiter = kommt öfter. Neu: 6 Kategorien mit Zeichen, Feld verdeckt gezogen. Wechselt sofort (während eines Drehs danach).";
+  if (c && c.layout == null) $("ownLayout").hidden = true; else ownTag($("ownLayout"), "layout", c);
+  const w = cfgShown("widget", c), wp = cfgPend.widget ? cfgPend.widget.v : null;
+  for (const b of $("screen").querySelectorAll(".c")) {
+    const on = b.dataset.w === w && !wp, pend = b.dataset.w === wp;
+    b.className = "c " + b.dataset.w + (on ? " on" : "") + (pend ? " pend" : "");
+    b.textContent = on ? "Zähler" : pend ? "…" : "";
+    b.setAttribute("aria-pressed", String(b.dataset.w === w));
+  }
+  const ob = $("btnWidgetOff");
+  ob.className = "btn off-btn" + (w === "off" && !wp ? " on" : "") + (wp === "off" ? " pend" : "");
+  ob.setAttribute("aria-pressed", String(w === "off"));
+  $("cornerNow").textContent = w == null ? "–" : (w === "off" ? "Zähler ausgeblendet" : ECKE[w]) + (wp ? " …" : "");
+  ownTag($("ownWidget"), "widget", c);
+
+  const vEl = $("cfgVol"), vol = cfgShown("vol", c), mu = cfgShown("mute", c), hasVol = !!c && c.vol != null;   // Ton
+  const noSound = !!c && c.sound === 0;                              // sound=0: Ton im Rad ganz aus, Lautstärke/Stumm/Hochzähl-Ton wirken nicht
+  vEl.disabled = !hasVol || noSound; $("btnMute").disabled = !hasVol || noSound;
+  if (!volDrag && vol != null && document.activeElement !== vEl) vEl.value = String(vol);
+  $("volNow").textContent = volDrag ? vEl.value + " %" : vol == null ? "–" : vol + " %" + (cfgPend.vol ? " …" : "");
+  const mb = $("btnMute"); mb.textContent = mu ? "🔊 Ton wieder an" : "🔇 Stumm"; mb.title = mu ? "Schaltet den Ton vom Rad wieder an." : "Schaltet alle Rad-Sounds in Kittns OBS stumm."; mb.classList.toggle("on", !!mu); mb.classList.toggle("pend", !!cfgPend.mute);
+  $("volRow").classList.toggle("muted", !!mu || noSound);
+  ownTag($("ownVol"), ["vol", "mute"], c);
+  const stb = $("btnSubTone"), st = cfgShown("subton", c);           // Pling beim Hochzählen (Balken-voll-Ton bleibt immer)
+  stb.disabled = !c || c.subton == null || noSound; stb.textContent = c && c.subton == null ? "🔔 Hochzähl-Ton (Overlay zu alt)" : (st === 0 ? "🔕 Hochzähl-Ton: aus" : "🔔 Hochzähl-Ton: an") + (cfgPend.subton ? " …" : "");
+  stb.classList.toggle("on", st === 0); stb.title = noSound ? "Ton ist im Rad ganz aus (sound=0), der Knopf wirkt nicht." : "Das Pling, wenn der Sub-Balken hochzählt. Der Ton, wenn der Balken voll ist, bleibt immer.";
+  $("hintVol").textContent = noSound ? "Ton ist im Rad ganz aus (sound=0) und bleibt so. Diese Regler wirken nicht."
+    : c && !hasVol ? "Das Rad in OBS ist noch eine ältere Fassung ohne Ton-Regler. Neue Dateien auf Kittns PC, dann Cache leeren." : HINT_VOL;
+  $("hintVol").classList.toggle("warnhint", noSound);
+  const bb = $("btnBomb"), bo = cfgShown("bomb", c), bAt = c && c.bombAt > 0 ? Math.round(c.bombAt) : null;   // Gift-Bombe: eigene Show ab bombAt Gifts auf einmal
+  bb.disabled = !c || c.bomb == null;
+  bb.textContent = c && c.bomb == null ? "💣 Gift-Bomben-Show (Overlay zu alt)"
+    : (bo === 0 ? "💣 Gift-Bomben-Show: aus" : "💣 Gift-Bomben-Show: an" + (bAt ? ` (ab ${bAt} Gifts)` : "")) + (cfgPend.bomb ? " …" : "");
+  bb.setAttribute("aria-pressed", String(bo === 1));
+  bb.title = $("hintBomb").textContent = `Viele Gifts auf einmal${bAt ? ` (ab ${bAt})` : ""}: eigene Show mit Blitz, Tafel und Knall. Aus = Gifts zählen normal, ohne Show.`;
+  if (c && c.subton == null) $("ownSubTone").hidden = true; else ownTag($("ownSubTone"), "subton", c);
+  if (c && c.bomb == null) $("ownBomb").hidden = true; else ownTag($("ownBomb"), "bomb", c);
+
+}
+function renderSeen() {
+  const now = Date.now(), ask = asking(), seen = $("seen");
+  let stale;
+  if (cur) {
+    const ago = now - cur.ref;
+    seen.textContent = "Letzte Meldung vom Rad: " + agoText(ago) + (ask ? " · frag gerade nach…" : "");
+    seen.className = "seen" + (ago < STALE_AFTER ? " fresh" : "");
+    stale = ago > STALE_AFTER && !ask;
+  } else {
+    seen.textContent = ask ? "Noch keine Meldung vom Rad. Ich frag gerade nach…" : "Noch keine Meldung vom Rad.";
+    seen.className = "seen";
+    stale = askFailed && !ask;
+  }
+  $("stale").hidden = !stale;
+  $("statusBody").classList.toggle("old", !!cur && now - cur.ref > STALE_AFTER);
+}
+function renderRelay() {
+  const pill = $("relayPill"), txt = $("relayTxt"), mo = mq.filter(l => l.state === "open").length;
+  pill.className = "pill " + (mo || wsState === "open" ? "ok" : wsState === "connecting" || mq.some(l => l.state === "connecting") ? "wait" : "bad");
+  pill.title = "MQTT: " + (MQ_URLS.join(", ") || "aus") + " · Reserve: " + relay();
+  if (mo) { txt.textContent = `Verbunden (MQTT ${mo}/${mq.length}${wsState === "open" ? " + ntfy" : ""})`; return; }
+  if (wsState === "open") txt.textContent = "Nur ntfy.sh verbunden (Limit 250/Tag)";
+  else if (wsState === "connecting") txt.textContent = "Relay: verbinde…";
+  else if (retryTimer) txt.textContent = `Relay nicht verbunden · neuer Versuch in ${Math.max(1, Math.ceil((retryAt - Date.now()) / 1000))} s`;
+  else txt.textContent = "Relay nicht verbunden";
+}
+function tick() {
+  const now = Date.now();
+  { const cb = now - performance.now(); if (Math.abs(cb - clkBase) > 5000) { offNew = Infinity; srvOff = NaN; } clkBase = cb; }   // Uhr am Gerät verstellt: Serverzeit neu schätzen
+  if (cur) for (const tv of timerViews) {
+    if (tv.op) {                                                   // Aufgabe ohne Timer: kein Countdown (außer gestartete Sekunden-Aufgabe)
+      if (tv.run) { const r = cur.a.paused ? tv.left : tv.left - (now - cur.ref) / 1000; tv.cd.textContent = r > 0 ? (cur.a.paused ? "⏸ " : "⏱ ") + fmtDur(r) + " · hakt sich selbst ab" : "⏱ gleich erledigt"; }
+      continue;
+    }
+    const frozen = !!cur.a.paused || tv.hd || tv.wq;               // Pause / angehalten / wartet: left ist die eingefrorene Restzeit
+    const rest = frozen ? tv.left : tv.left - (now - cur.ref) / 1000;
+    tv.cd.textContent = tv.wq ? "wartet · " + fmtDur(rest) : rest > 0 ? (frozen ? "⏸ " : "") + fmtDur(rest) : "abgelaufen";
+    tv.row.classList.toggle("over", rest <= 0);
+    tv.row.classList.toggle("frozen", frozen && rest > 0);
+    if (rest > 0 && tv.ok.dataset.over === "1") { delete tv.ok.dataset.over; tv.ok.disabled = false; tv.ok.title = "Timer jetzt beenden"; }
+    if (rest <= 0 && !tv.wq && tv.ok.dataset.over !== "1") {      // abgelaufen: nichts mehr zu beenden (wartende Timer kann man weiter streichen)
+      tv.ok.dataset.over = "1"; tv.ok.disabled = true; tv.ok.title = "Schon abgelaufen, nichts mehr abzuhaken";
+    }
+  }
+  if (ws && now - lastAct > WATCHDOG) { disconnect(); scheduleRetry(); }      // Wächter
+  if (document.visibilityState === "visible") helloIfDue(HELLO_EVERY);        // alle 15 Min melden, solange sichtbar
+  try { renderBilanz(); } catch (e) {}                              // Marathon-Bilanz: Zahlen + Knopf (Restzeit)
+  renderSeen();
+  if (upShown !== null && upShown !== wheelUp()) renderFields();   // Rad erreichbar ↔ nicht: Hinweis bei den Feldern anpassen
+  renderMulti();
+  if (cur && cur.a.st && cur.a.st.on && cur.a.st.go) renderStart();
+  if (wsState === "closed") renderRelay();
+}
+
+// ---------- Knöpfe ----------
+function cool(btn, ms = 1200) { btn.disabled = true; setTimeout(() => { btn.disabled = btn.dataset.over === "1"; renderControls(); }, ms); }   // abgelaufener Timer-Knopf bleibt aus
+$("btnSpin").onclick = (ev) => { cool(ev.currentTarget); send("spin", {}); };
+$("btnAdd1").onclick = (ev) => { cool(ev.currentTarget, 600); send("add", { n: 1 }); };
+$("btnAdd5").onclick = (ev) => { cool(ev.currentTarget, 600); send("add", { n: 5 }); };
+$("btnStatus").onclick = (ev) => { cool(ev.currentTarget, 3000); send("status", {}); };
+$("btnPause").onclick = () => {
+  if (pausePend) return;
+  const on = !(cur && cur.a.paused);
+  const e = send("pause", { on });
+  if (e) { pausePend = { on, n: e.n }; renderControls(); }
+};
+$("btnGo").onclick = (ev) => { cool(ev.currentTarget, 3000); send("go", {}); };
+$("btnProlog").onclick = (ev) => { cool(ev.currentTarget, 3000); send("prolog", { on: ev.currentTarget.dataset.on === "1" }); };
+let resetArm = 0;
+$("btnReset").onclick = (ev) => {
+  const b = ev.currentTarget;
+  if (!resetArm) { resetArm = setTimeout(() => { resetArm = 0; b.classList.remove("armed"); b.textContent = "⟲ Alles auf Anfang (vor dem Stream)"; }, 4000); b.classList.add("armed"); b.textContent = "Wirklich alles auf 0? Nochmal tippen"; return; }
+  clearTimeout(resetArm); resetArm = 0; b.classList.remove("armed"); b.textContent = "⟲ Alles auf Anfang (vor dem Stream)";
+  cool(b, 3000); send("reset", {});
+};
+let stopArm = 0;
+function disarmStop() { clearTimeout(stopArm); stopArm = 0; const b = $("btnStop"); b.classList.remove("armed"); b.textContent = "✖ Timer + Aufgaben löschen"; }
+$("btnStop").onclick = (ev) => {
+  const b = ev.currentTarget;
+  if (!stopArm) { stopArm = setTimeout(disarmStop, 4000); b.classList.add("armed"); b.textContent = "Wirklich? Nochmal tippen"; return; }
+  disarmStop(); cool(b); send("stop", {});
+};
+function doSet() {
+  const inp = $("setN"), raw = inp.value.trim(), max = cur ? Math.max(1, Math.round(Number(cur.a.every)) || 50) - 1 : 499;
+  const v = Number(raw);
+  if (raw === "" || !Number.isInteger(v) || v < 0 || v > max) { inp.classList.add("bad"); msgLine("setMsg", "b", `Bitte eine ganze Zahl von 0 bis ${max}.`); return; }
+  inp.classList.remove("bad"); msgLine("setMsg", "", "");
+  cool($("btnSet")); send("set", { n: v });
+}
+$("btnSet").onclick = doSet;
+$("setN").addEventListener("keydown", (e) => { if (e.key === "Enter") doSet(); });
+$("setN").addEventListener("input", () => { $("setN").classList.remove("bad"); msgLine("setMsg", "", ""); });
+
+// ×N von Hand: 5 Min, immer nur einer
+function multiMinV() { const v = Number(String($("multiMin").value).trim().replace(",", ".")); return Number.isInteger(v) && v >= 1 && v <= 120 ? v : null; }
+function multiN() { const v = Number(String($("multiN").value).trim().replace(",", ".")); return Number.isInteger(v) && v >= 2 && v <= 10 ? v : null; }
+function multiRun() {                                               // läuft gerade ein ×? → { label, rest }
+  if (!cur || !Array.isArray(cur.a.timers)) return null;
+  const now = Date.now();
+  for (const x of cur.a.timers) {
+    if (!x || !(Number(x.mult) > 1)) continue;
+    if (x.w) return { label: String(x.label), rest: null };
+    const rest = cur.a.paused || x.h ? Number(x.left) : Number(x.left) - (now - cur.ref) / 1000;
+    if (rest > 0) return { label: String(x.label), rest };
+  }
+  return null;
+}
+let multiBusy = 0;
+function renderMulti() {
+  const b = $("btnMulti"), n = multiN(), run = multiRun(), caps = cur ? String(cur.a.caps || "").split(",") : [];
+  const mm = multiMinV(), oldR = !!cur && caps.includes("multi") && !caps.includes("multimin");
+  b.textContent = `×${n || ""} für ${mm || "?"} Min starten`;
+  let hint = "×2 bis ×10, 1 bis 120 Minuten. Immer nur einer gleichzeitig. Kommt nicht mehr vom Rad, nur von hier.";
+  if (!cur) hint = "Geht, sobald sich das Rad meldet. ×2 bis ×10, 1 bis 120 Minuten.";
+  else if (oldR && mm !== 5) hint = "Das Rad bei Kittn kann noch nur 5 Minuten: in OBS an der Rad-Quelle „Cache der aktuellen Seite aktualisieren“, oder 5 eintragen.";
+  else if (!caps.includes("multi")) hint = "Das Rad bei Kittn ist noch eine ältere Version: in OBS an der Rad-Quelle „Cache der aktuellen Seite aktualisieren“.";
+  else if (run) hint = `Läuft gerade: ${run.label}${run.rest != null ? " · noch " + fmtDur(run.rest) : " (wartet)"}. Immer nur einer: erst bei den Timern mit „✔ fertig“ beenden.`;
+  $("multiHint").textContent = hint;
+  b.disabled = !secret || !cur || !caps.includes("multi") || !!run || Date.now() < multiBusy || !mm || (oldR && mm !== 5);
+}
+function doMulti() {
+  const n = multiN(), inp = $("multiN"), mm = multiMinV();
+  if (!n) { inp.classList.add("bad"); msgLine("multiMsg", "b", "Bitte eine ganze Zahl von 2 bis 10."); return; }
+  if (!mm) { $("multiMin").classList.add("bad"); msgLine("multiMsg", "b", "Minuten: ganze Zahl von 1 bis 120."); return; }
+  inp.classList.remove("bad"); $("multiMin").classList.remove("bad"); msgLine("multiMsg", "", "");
+  if ($("btnMulti").disabled) return;
+  store.multiN = n; store.multiMin = mm; saveStore();
+  multiBusy = Date.now() + 2500; renderMulti();
+  send("multi", mm === 5 ? { n } : { n, min: mm });
+}
+$("btnMulti").onclick = doMulti;
+$("multiN").addEventListener("keydown", (e) => { if (e.key === "Enter") doMulti(); });
+$("multiMin").addEventListener("keydown", (e) => { if (e.key === "Enter") doMulti(); });
+$("multiMin").addEventListener("input", () => { $("multiMin").classList.remove("bad"); msgLine("multiMsg", "", ""); renderMulti(); });
+if (Number.isInteger(store.multiMin) && store.multiMin >= 1 && store.multiMin <= 120) $("multiMin").value = store.multiMin;
+$("multiN").addEventListener("input", () => { $("multiN").classList.remove("bad"); msgLine("multiMsg", "", ""); renderMulti(); });
+if (Number.isInteger(store.multiN) && store.multiN >= 2 && store.multiN <= 10) $("multiN").value = store.multiN;
+$("btnWantDrop").onclick = () => { store.want = {}; saveStore(); renderFields(); };
+
+let fieldMsgT = 0;
+function fieldNote(kind, txt) { msgLine("fieldMsg", kind, txt); clearTimeout(fieldMsgT); fieldMsgT = setTimeout(() => msgLine("fieldMsg", "", ""), 5000); }
+for (const id of ["timers", "fields"]) $(id).addEventListener("pointerdown", () => { pressOn = id; pressAt = Date.now(); }, true);
+{ const pressEnd = () => { if (!pressOn) return; pressOn = null; if (pressLater) setTimeout(() => { if (pressOn || !pressLater) return; pressLater = false; if (cur) renderStatus(); else renderFields(); }, 350); };
+  addEventListener("pointerup", pressEnd, true); addEventListener("pointercancel", pressEnd, true); }
+function togglePin(label) {                                          // 📌 (10:30): nur m00ri, nur live (wird nicht vorgemerkt)
+  const f = fieldList().find(x => x.label === label);
+  if (!f || pinPend[label] || pinPend["§alle"] || !pinUi()) return;
+  if (!wheelUp()) { if (secret && !asking()) send("status", {}); fieldNote("w", "Frage das Rad, ob es da ist… gleich nochmal tippen."); return; }
+  const v = pinEff(f) ? 0 : 1;
+  if (v && fieldList().filter(x => x !== f && fieldOn(x) && pinEff(x)).length >= 24) { fieldNote("w", "Höchstens 24 Felder angepinnt, mehr passt nicht aufs Rad. Erst ein anderes lösen."); return; }
+  const e = send("pin", { label, v });
+  if (e) { pinPend[label] = { v, n: e.n }; renderFields(); }
+}
+$("btnWheelAuto").onclick = () => wheelCmd("auto", "");
+$("btnPinStd").onclick = () => {
+  if (pinPend["§alle"] || !pinUi()) return;
+  if (!wheelUp()) { if (secret && !asking()) send("status", {}); fieldNote("w", "Frage das Rad, ob es da ist… gleich nochmal tippen."); return; }
+  const e = send("pin", { all: true });
+  if (e) { pinPend["§alle"] = { v: null, n: e.n }; renderFields(); }
+};
+function toggleField(label) {
+  const list = fieldList(), f = list.find(x => x.label === label);
+  if (!f || fieldPend[label] || (wantSent && wantSent.list.some(([l]) => l === label))) return;   // gerade unterwegs: erst die Antwort abwarten
+  if (isModCode(secret) && f.kind !== "o") { msgLine("fieldMsg", "w", "Mods schalten nur optionale Felder. Den Rest schaltet m00ri."); clearTimeout(fieldMsgT); fieldMsgT = setTimeout(() => msgLine("fieldMsg", "", ""), 5000); return; }
+  const on = fieldOn(f), active = list.filter(fieldOn).length;
+  if (!on && pinUi() && pinEff(f) && list.filter(x => x !== f && fieldOn(x) && pinEff(x)).length >= 24) { fieldNote("w", `Schon 24 Felder angepinnt und an, ${f.label} ist auch angepinnt. Erst bei einem anderen 📌 lösen.`); return; }
+  if (on && active <= 2) {
+    msgLine("fieldMsg", "w", "Mindestens 2 Felder müssen an bleiben. Schalte erst ein anderes an.");
+    clearTimeout(fieldMsgT); fieldMsgT = setTimeout(() => msgLine("fieldMsg", "", ""), 5000);
+    return;
+  }
+  if (!wheelUp() || wantSent || label in want()) {                 // Rad nicht erreichbar (oder schon Vorgemerktes unterwegs): vormerken statt senden
+    setWant(label, !on); renderFields();
+    if (wheelUp()) { if (!wantSent) flushWant(); return; }          // Rad da: gleich schicken (oder nach dem laufenden Sammelbefehl)
+    if (secret && !asking() && Date.now() - lastWantHello > 30000) { lastWantHello = Date.now(); send("hello", {}); }   // ist es doch da, antwortet es mit Status → wird sofort geschickt
+    return;
+  }
+  const e = send("field", { label, on: !on });
+  if (e) { fieldPend[label] = { on: !on, n: e.n }; renderFields(); }
+}
+
+// Anzeige: − / + ändern nur den Entwurf, erst „Übernehmen“ schickt einen Befehl (ntfy.sh: ~250 Nachrichten am Tag)
+function stepCfg(k, delta) {
+  const c = curCfg(), N = CFG_NUM[k];
+  if (!c) return;
+  const d = draftNum(k), shown = cfgShown(k, c), base = d != null ? d : shown;
+  if (base == null) return;
+  const v = Math.min(N.hi, Math.max(N.lo, (delta > 0 ? Math.floor(base) : Math.ceil(base)) + delta));   // 7,5 → + 8 / − 7
+  cfgDraft[k] = v === shown ? null : String(v);
+  $("cfg" + N.id).classList.remove("bad"); msgLine("msg" + N.id, "", "");
+  renderCfg();
+}
+function applyCfgNum(k) {
+  const c = curCfg(), N = CFG_NUM[k], inp = $("cfg" + N.id);
+  if (!c || cfgPend[k] || cfgPend.reset || cfgDraft[k] == null) return;
+  const raw = String(cfgDraft[k]).trim().replace(",", "."), v = Number(raw);
+  if (raw === "" || !Number.isInteger(v) || v < N.lo || v > N.hi) {
+    inp.classList.add("bad"); msgLine("msg" + N.id, "b", `Bitte eine ganze Zahl von ${N.lo} bis ${N.hi}.`); return;
+  }
+  inp.classList.remove("bad"); msgLine("msg" + N.id, "", "");
+  cfgDraft[k] = null;
+  if (v !== cfgShown(k, c)) { const e = send("cfg", { k, v }); if (e) cfgPend[k] = { v, n: e.n }; }
+  renderCfg();
+}
+for (const k of ["hold", "spin"]) {
+  const N = CFG_NUM[k], inp = $("cfg" + N.id);
+  $("dec" + N.id).onclick = () => stepCfg(k, -1);
+  $("inc" + N.id).onclick = () => stepCfg(k, +1);
+  $("apply" + N.id).onclick = () => applyCfgNum(k);
+  inp.addEventListener("input", () => { cfgDraft[k] = inp.value; inp.classList.remove("bad"); msgLine("msg" + N.id, "", ""); renderCfg(); });
+  inp.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); applyCfgNum(k); }
+    else if (e.key === "Escape") { cfgDraft[k] = null; inp.classList.remove("bad"); msgLine("msg" + N.id, "", ""); renderCfg(); }
+  });
+  inp.addEventListener("blur", () => {
+    const c = curCfg();
+    if (cfgDraft[k] != null && (String(cfgDraft[k]).trim() === "" || draftNum(k) === cfgShown(k, c))) { cfgDraft[k] = null; renderCfg(); }
+  });
+}
+function pickCorner(w) {
+  const c = curCfg();
+  if (!c || cfgPend.reset || w === cfgShown("widget", c)) return;
+  const e = send("cfg", { k: "widget", v: w });
+  if (e) { cfgPend.widget = { v: w, n: e.n }; renderCfg(); }
+}
+for (const b of document.querySelectorAll("#cfgSet [data-w]")) b.onclick = () => pickCorner(b.dataset.w);
+for (const b of document.querySelectorAll("#cfgSet [data-l]")) b.onclick = () => {   // Rad-Layout umschalten
+  const c = curCfg(), v = b.dataset.l;
+  if (!c || c.layout == null || cfgPend.reset || cfgPend.layout || v === cfgShown("layout", c)) return;
+  const e = send("cfg", { k: "layout", v });
+  if (e) { cfgPend.layout = { v, n: e.n }; renderCfg(); }
+};
+let volDrag = false;                                               // Lautstärke: erst beim Loslassen senden
+$("cfgVol").addEventListener("input", () => { volDrag = true; $("volNow").textContent = $("cfgVol").value + " %"; });
+$("cfgVol").addEventListener("change", () => {
+  volDrag = false;
+  const c = curCfg(), v = Math.round(Number($("cfgVol").value));
+  if (c && c.sound !== 0 && !cfgPend.reset && Number.isFinite(v) && v !== cfgShown("vol", c)) { const e = send("cfg", { k: "vol", v }); if (e) cfgPend.vol = { v, n: e.n }; }
+  renderCfg();
+});
+$("btnMute").onclick = () => {
+  const c = curCfg();
+  if (!c || c.vol == null || c.sound === 0 || cfgPend.mute || cfgPend.reset) return;
+  const v = cfgShown("mute", c) ? 0 : 1, e = send("cfg", { k: "mute", v });
+  if (e) { cfgPend.mute = { v, n: e.n }; renderCfg(); }
+};
+$("btnSubTone").onclick = () => {
+  const c = curCfg();
+  if (!c || c.subton == null || c.sound === 0 || cfgPend.subton || cfgPend.reset) return;
+  const v = cfgShown("subton", c) === 0 ? 1 : 0, e = send("cfg", { k: "subton", v });
+  if (e) { cfgPend.subton = { v, n: e.n }; renderCfg(); }
+};
+$("btnBomb").onclick = () => {
+  const c = curCfg();
+  if (!c || c.bomb == null || cfgPend.bomb || cfgPend.reset) return;
+  const v = cfgShown("bomb", c) === 0 ? 1 : 0, e = send("cfg", { k: "bomb", v });
+  if (e) { cfgPend.bomb = { v, n: e.n }; renderCfg(); }
+};
+
+
+// ---------- Sicherung: letzter guter Stand (Wunsch m00ri 12.12.) ----------
+// Nur mit Hauptcode (nicht auf der Mod-Seite): Bei jedem vollständigen Status merkt sich diese Fernbedienung den Stand (store.snap).
+// Fallen Drehs oder Zähler plötzlich oder springt „Rad gestartet“ zurück, ohne dass jemand gewollt zurückgesetzt hat, hat Kittns OBS
+// vermutlich den Speicher verloren: Der Status wird dann NICHT als Sicherung übernommen, oben steht eine rote Warnung mit
+// „↩ Stand wiederherstellen“ (zweimal tippen). Gewollt = „Alles auf Anfang“ oder „Zähler setzen“ von hier (1 Min) oder laut Rad
+// (rs = Zeit des letzten gewollten Rücksprungs: Alles auf Anfang, Zähler setzen, Wiederherstellen; dazu der Antworttext). Der Stand davor bleibt als store.snapPrev für die Gefahrenzone.
+// store.snapBase = zuletzt übernommene Eckdaten (Vergleich), store.snap = zuletzt übernommener vollständiger Stand (zum Zurückspielen).
+const SNAP_OWN_MS = 60000;                                          // so lange nach eigenem reset/set gilt ein Rücksprung als gewollt (Rad ohne rs)
+let snapAlarm = null, snapForce = null, snapPend = null, snapOwnAt = 0, snapOwnSet = 0, snapForceT = 0;
+const snapArm = { alarm: 0, danger: 0 };
+const snapOn = () => PAGE !== "mod" && !!secret && !isModCode(secret);
+const snapCap = () => !!cur && String(cur.a.caps || "").split(",").includes("restore");
+const snapOk = (s) => !!s && typeof s === "object" && s.T === topicCmd && !!s.d && typeof s.d === "object" && ["f", "pin", "o", "tm"].every(k => Array.isArray(s.d[k]));
+const snapWorth = (s) => s.d.n > 0 || s.d.p > 0 || s.d.o.length > 0 || s.d.tm.length > 0;
+function snapOwn(c) { if (c === "set") snapOwnSet = Date.now(); else snapOwnAt = Date.now(); }
+function snapNum(v) { return v === null || v === undefined || v === "" || typeof v === "boolean" || !Number.isFinite(Number(v)) ? null : Math.round(Number(v)); }
+function snapCore(a) {                                                // Eckdaten zum Vergleichen
+  const st = a.st && typeof a.st === "object" ? a.st : null;
+  return { p: snapNum(a.progress), e: snapNum(a.every), n: snapNum(a.spins), go: st ? (st.go ? 1 : 0) : null, q: Math.max(0, snapNum(a.queue) || 0), b: a.busy ? 1 : 0, rs: Math.max(0, snapNum(a.rs) || 0) };
+}
+function snapFits(d) {                                                // muss als Befehl auch über ntfy.sh gehen (höchstens 4096 Bytes)
+  return utf8(JSON.stringify({ p: JSON.stringify({ c: "restore", a: { d, force: true }, t: 1e13, n: "x".repeat(10), w: "ü".repeat(24) }), s: "x".repeat(64) })).length <= 3900;
+}
+function snapOf(a, t) {                                               // vollständiger Status → kompakte Sicherung (null = unvollständig)
+  if (!Array.isArray(a.fields) || !a.fields.length || !Array.isArray(a.timers) || !a.st || typeof a.st !== "object") return null;
+  if (Array.isArray(a.cut) && a.cut.some(k => k === "fields" || k === "timers")) return null;   // gekürzter ntfy-Status
+  const c = snapCore(a); if (c.p === null || c.e === null || c.n === null) return null;
+  const ok = (l) => typeof l === "string" && l.length > 0 && l.length <= 40, int = (v) => Math.max(0, snapNum(v) || 0);
+  const at = snapNum(a.at), sg = a.sg && typeof a.sg === "object" ? snapNum(a.sg.now) : null;
+  const d = { v: 1, at: at !== null ? at : Date.now(), p: c.p, e: c.e, n: c.n, go: c.go, so: a.st.on ? 1 : 0, sl: snapNum(a.st.left), f: [], pin: [], o: [], tm: [], sg, q: int(a.queue) };   // q = wartende Drehs
+  for (const f of normFields(a)) {
+    if (!ok(f.label)) continue;
+    if (f.on !== (f.kind !== "o")) d.f.push([f.label, f.on ? 1 : 0]);   // nur Abweichungen vom Standard (optionale starten aus)
+    if (f.pinx !== null) d.pin.push([f.label, f.pinx ? 1 : 0]);     // nur von Hand angepinnt/gelöst
+  }
+  for (const x of a.timers) {
+    if (!x || typeof x !== "object" || !ok(x.label)) continue;
+    const op = Number(x.o) || 0;
+    if (op === 1 || op === 2) {                                       // offene Aufgabe (Sekunden-Aufgabe kommt ungestartet zurück)
+      const sd = int(x.sd != null ? x.sd : x.debt);                    // SPORTSCHULDEN: Squats und „bis HH:MM“
+      d.o.push([x.label, op, int(x.n), int(x.s), ...(sd > 0 ? [sd, typeof x.sdb === "string" ? x.sdb.slice(0, 5) : 0] : [])]);
+    } else if (int(x.left) > 0) d.tm.push([x.label, int(x.left), int(x.mult), x.h ? 1 : 0, x.w ? 1 : 0]);
+  }
+  while (!snapFits(d)) { const k = ["pin", "f", "tm", "o"].find(k => d[k].length); if (!k) break; d[k].pop(); }
+  return { T: topicCmd, t, d };
+}
+function snapTake(a, t) {                                             // bei jedem neuen Status (aus takeStatus)
+  if (!snapOn()) { snapAlarm = null; renderSnap(); return; }
+  const c = snapCore(a);
+  if (c.p === null || c.e === null || c.n === null || c.go === null) { renderSnap(); return; }
+  const base = store.snapBase && typeof store.snapBase === "object" && store.snapBase.T === topicCmd ? store.snapBase : null;
+  if (base && !(t > base.t)) { renderSnap(); return; }              // älter als der zuletzt übernommene Stand (z. B. nachgeholte ntfy-Meldung)
+  const msg = typeof a.msg === "string" ? a.msg : "", now = Date.now();
+  const wantAll = now - snapOwnAt < SNAP_OWN_MS || (!!base && c.rs > (Number(base.rs) || 0)) || /^(Alles auf Anfang|Stand (von .{4,14} )?wiederhergestellt)/.test(msg);
+  const wantSmall = wantAll || now - snapOwnSet < SNAP_OWN_MS || /^Zähler auf \d/.test(msg);
+  const big = !!base && (c.n < base.n || (base.go === 1 && c.go === 0));
+  const small = !!base && !big && c.p < base.p && c.e === base.e && c.n + c.q + c.b <= base.n + (Number(base.q) || 0);   // gefallen, ohne dass ein Dreh dazukam (busy zählt nur beim neuen Stand: der laufende Dreh steht nicht mehr in queue)
+  if ((big && !wantAll) || (small && !wantSmall)) { snapAlarm = { c, t, cand: snapOf(a, t) }; renderSnap(); return; }   // Sicherung behalten, warnen
+  const old = snapOk(store.snap) ? store.snap : null;
+  if (big && old && snapWorth(old)) store.snapPrev = old;            // Stand vor „Alles auf Anfang“ aufheben
+  store.snapBase = { T: topicCmd, t, ...c };
+  const s = snapOf(a, t); if (s) store.snap = s;
+  snapAlarm = null; saveStore(); renderSnap();
+}
+function snapWhen(t) {
+  const d = new Date(t), hm = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === new Date().toDateString() ? hm : `${d.getDate()}.${d.getMonth() + 1}. ${hm}`;
+}
+function snapSum(d) {                                                 // „37/50, 14× gedreht, offen: …, aus: …“
+  const names = (l) => l.length > 5 ? l.slice(0, 5).join(", ") + ` +${l.length - 5}` : l.join(", ");
+  const parts = [`${d.p}/${d.e}`, `${d.n}× gedreht`];
+  if (d.go === 0) parts.push("Rad noch nicht gestartet");
+  if (d.o.length) parts.push("offen: " + names(d.o.map(x => x[0])));
+  if (d.tm.length) parts.push("Timer: " + names(d.tm.map(x => x[0])));
+  const off = d.f.filter(x => !x[1]).map(x => x[0]), on = d.f.filter(x => x[1]).map(x => x[0]);
+  if (off.length) parts.push("aus: " + names(off));
+  if (on.length) parts.push("an: " + names(on));
+  return parts.join(", ");
+}
+function snapTarget() {                                               // Gefahrenzone: bei Warnung die Sicherung; nach dem Zurücksetzen (noch kein neuer Dreh) den Stand davor; sonst die Sicherung
+  const s = snapOk(store.snap) ? store.snap : null, pv = snapOk(store.snapPrev) ? store.snapPrev : null;
+  if (snapAlarm) return s;
+  if (pv && (!s || (s.d.n === 0 && (pv.d.n > 0 || pv.d.p > s.d.p)))) return pv;
+  return s;
+}
+function renderSnap() {
+  const on = snapOn(), s = on && snapOk(store.snap) ? store.snap : null, cap = snapCap();
+  if (snapForce && Date.now() > snapForce.until) snapForce = null;
+  if (snapPend && Date.now() - snapPend.at > 60000) snapPend = null;
+  const pend = !!snapPend, box = $("snapAlarm");
+  box.hidden = !(on && snapAlarm && s);
+  if (!box.hidden) {
+    const c = snapAlarm.c, b = $("btnSnapAlarm");
+    $("snapAlarmTxt").textContent = `Letzter Stand ${snapWhen(s.t)}: ${snapSum(s.d)}`;
+    $("snapAlarmNow").textContent = `Jetzt im Rad: ${c.p}/${c.e}, ${c.n}× gedreht${c.go === 0 ? ", wartet auf Start" : ""}.` + (cap ? "" : " Das Rad kennt „Wiederherstellen“ noch nicht (Kittn: Browserquelle neu laden).");
+    b.disabled = !cap || pend; b.classList.toggle("armed", !!snapArm.alarm && !b.disabled);
+    b.textContent = pend ? "Wird wiederhergestellt …" : snapArm.alarm ? "Wirklich zurückspielen? Nochmal tippen" : "↩ Stand wiederherstellen";
+  }
+  $("snapForceA").hidden = box.hidden || !(snapForce && snapForce.where === "alarm");
+  const tg = on ? snapTarget() : null, bd = $("btnSnapDanger");
+  bd.disabled = !tg || !cap || pend; bd.classList.toggle("armed", !!snapArm.danger && !bd.disabled);
+  bd.textContent = pend ? "Wird wiederhergestellt …" : snapArm.danger ? "Wirklich zurückspielen? Nochmal tippen" : `↩ Letzten Stand wiederherstellen${tg ? ` (${snapWhen(tg.t)})` : ""}`;
+  $("snapDangerTxt").textContent = !tg ? "Noch keine Sicherung: Die Fernbedienung merkt sich den Stand, sobald sich das Rad meldet."
+    : `Sicherung von ${snapWhen(tg.t)}${tg === store.snapPrev ? " (vor dem letzten Zurücksetzen)" : ""}: ${snapSum(tg.d)}.` + (!cur ? " Geht, sobald sich das Rad meldet." : cap ? "" : " Das Rad bei Kittn kennt das noch nicht (Browserquelle neu laden).");
+  $("snapForceD").hidden = !on || !(snapForce && snapForce.where === "danger");
+}
+function snapSend(d, force, where) {
+  snapForce = null;
+  const e = send("restore", force ? { d, force: true } : { d });
+  if (e) snapPend = { n: e.n, where, at: Date.now() };
+  renderSnap();
+}
+function snapGo(key) {                                                // zweimal tippen
+  const s = key === "alarm" ? (snapOk(store.snap) ? store.snap : null) : snapTarget();
+  if (!snapOn() || !s || !snapCap() || snapPend) return;
+  if (!snapArm[key]) { snapArm[key] = setTimeout(() => { snapArm[key] = 0; renderSnap(); }, 4000); renderSnap(); return; }
+  clearTimeout(snapArm[key]); snapArm[key] = 0;
+  snapSend(s.d, false, key);
+}
+function snapSettled(e) {                                             // Antwort aufs Wiederherstellen (aus settle)
+  if (snapPend && snapPend.n === e.n) {
+    const where = snapPend.where; snapPend = null;
+    if (e.state === "done" && /^Rad hat schon einen Stand/.test(String(e.msg || "").trim()) && e.a && e.a.d) {   // abgelehnt: zweiter Knopf „Trotzdem überschreiben“
+      snapForce = { d: e.a.d, where, until: Date.now() + 120000 };
+      clearTimeout(snapForceT); snapForceT = setTimeout(renderSnap, 120500);
+    }
+  }
+  renderSnap();
+}
+$("btnSnapAlarm").onclick = () => snapGo("alarm");
+$("btnSnapDanger").onclick = () => snapGo("danger");
+$("btnSnapForceA").onclick = $("btnSnapForceD").onclick = () => { if (snapOn() && snapForce && !snapPend) snapSend(snapForce.d, true, snapForce.where); };
+$("btnSnapHide").onclick = () => {                                    // Ausblenden: der jetzige Stand gilt, die alte Sicherung bleibt in der Gefahrenzone
+  if (!snapAlarm) return;
+  const old = snapOk(store.snap) ? store.snap : null;
+  if (old && snapWorth(old)) store.snapPrev = old;
+  store.snapBase = { T: topicCmd, t: snapAlarm.t, ...snapAlarm.c };
+  if (snapAlarm.cand) store.snap = snapAlarm.cand;
+  snapAlarm = null; snapForce = null; saveStore(); renderSnap();
+  note("Warnung ausgeblendet", "Der jetzige Stand im Rad gilt ab jetzt. Die alte Sicherung kannst du unten in der Gefahrenzone zurückspielen.");
+};
+
+// ---------- Marathon-Bilanz (Wunsch m00ri 12.12.): Abspann im Rad starten/stoppen (nur Hauptcode), Zahlen im Status für alle ----------
+// Status vom Rad: bz = { s: Subs, g: davon Gifts, d: Drehs, du: Chat-Duelle, al: [geschafft, gesamt], b: [größte Bombe, von], top: [[Name, Gifts] …],
+// f: [häufigstes Ergebnis, Anzahl], since, from (> 0 = vorher unvollständig), run/end: Abspann läuft bis end (Uhr des Rads) }
+let bzPend = null, bzArm = 0;
+const bzOf = () => cur && cur.a && cur.a.bz && typeof cur.a.bz === "object" && !Array.isArray(cur.a.bz) ? cur.a.bz : null;
+function bzLeft() {                                                 // Abspann läuft gerade? → Restsekunden, sonst 0
+  const bz = bzOf(); if (!bz || !bz.run) return 0;
+  const end = Number(bz.end), at = Number(cur.a.at);
+  if (!Number.isFinite(end) || !Number.isFinite(at)) return 0;
+  return Math.max(0, Math.ceil((end - at) / 1000 - (Date.now() - cur.ref) / 1000));
+}
+function renderBilanz() {
+  const bz = bzOf(), num = (v) => Math.max(0, Math.round(Number(v)) || 0), str = (v, n) => String(v == null ? "" : v).slice(0, n);
+  $("bzSect").hidden = !bz;
+  if (bz) {
+    const sk = Number(cur.skew) || 0, since = Number(bz.since), from = Number(bz.from);
+    const dayOf = (ms) => new Date(ms).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + " Uhr";
+    $("bzSince").textContent = from > 0 ? `– gezählt ab ${clockOf(from + sk)}` : since > 0 ? `– seit ${dayOf(since + sk)}` : "";
+    const s = num(bz.s), g = num(bz.g), d = num(bz.d), du = num(bz.du), al = Array.isArray(bz.al) ? bz.al.map(num) : [0, 0];
+    const b = Array.isArray(bz.b) ? bz.b : null, chip = (t, on) => h("span", { class: "chip" + (on ? " on" : ""), text: t });
+    $("bzChips").replaceChildren(...[                             // null rausfiltern (replaceChildren macht sonst „null“ als Text)
+      chip(`${fmtN(s)} ${s === 1 ? "Sub" : "Subs"}${g ? ` · davon ${fmtN(g)} Gifts` : ""}`, true),
+      chip(`${fmtN(d)} ${d === 1 ? "Dreh" : "Drehs"}`),
+      du ? chip(`${du} ${du === 1 ? "Chat-Duell" : "Chat-Duelle"}`) : null,
+      al[1] ? chip(`CHAT-ALARM ${al[0]} von ${al[1]} geschafft`) : null,
+      b && num(b[0]) ? chip(`💣 größte Bombe ${num(b[0])}${b[1] ? " von " + str(b[1], 20) : ""}`) : null].filter(Boolean));
+    const top = Array.isArray(bz.top) ? bz.top.filter(x => Array.isArray(x) && num(x[1])) : [], f = Array.isArray(bz.f) ? bz.f : null;
+    $("bzTop").replaceChildren(...[
+      top.length ? h("div", {}, "Top-Gifter: ", top.map((x, i) => [i ? " · " : "", h("b", { text: str(x[0], 20) }), ` ${num(x[1])}`])) : null,
+      f && f[0] ? h("div", {}, "Häufigstes Ergebnis: ", h("b", { text: str(f[0], 20) }), ` (${num(f[1])}×)`) : null].filter(Boolean));
+    $("bzPart").hidden = !(from > 0);
+    if (from > 0) $("bzPart").textContent = `Die Bilanz zählt erst seit dem Update vom 12.12. mit. Was vor ${clockOf(from + sk)} war, stand nicht mehr im Protokoll und fehlt (Drehs stimmen trotzdem).`;
+  }
+  const box = $("bilanzBox"), mod = PAGE === "mod" || isModCode(secret);  // nur m00ri: Mods sehen den Knopf nicht (das Rad lehnt es auch ab)
+  box.hidden = mod || !secret;
+  if (box.hidden) return;
+  if (bzPend && (!pending.has(bzPend.n) || Date.now() - bzPend.t > 20000)) bzPend = null;   // Code gewechselt, keine Antwort o. Ä.: nicht hängen bleiben
+  const caps = cur ? String(cur.a.caps || "").split(",") : [], ok = !!cur && caps.includes("bilanz"), left = ok ? bzLeft() : 0, bt = $("btnBilanz");
+  bt.disabled = !ok || !!bzPend;
+  bt.classList.toggle("armed", !!bzArm && !left && !bzPend);
+  bt.classList.toggle("danger", !!left && !bzPend);
+  bt.textContent = bzPend ? "… warte auf das Rad" : left ? "■ Bilanz stoppen" : bzArm ? "🎬 Wirklich zeigen? Nochmal tippen" : "🎬 Bilanz zeigen";
+  bt.title = bzPend ? "Wartet auf die Antwort vom Rad." : left ? "Beendet den Abspann sofort. Danach kommen die wartenden Drehs." : bzArm ? "Nochmal tippen: Die Bilanz läuft dann 60 bis 90 s über den ganzen Bildschirm."
+    : "Zeigt die Marathon-Bilanz als großen Abspann über den ganzen Bildschirm (60 bis 90 s). Zweimal tippen. Drehs warten so lange, Subs zählen weiter.";
+  $("bilanzHint").textContent = !cur ? "Geht, sobald sich das Rad meldet."
+    : !ok ? "Das Rad bei Kittn ist noch eine ältere Version: in OBS an der Rad-Quelle „Cache der aktuellen Seite aktualisieren“."
+    : left ? `Läuft noch ca. ${left} s. Drehs warten so lange, Subs zählen weiter. Stoppen geht sofort.`
+    : "Marathon-Bilanz als großer Abspann über den ganzen Bildschirm (60 bis 90 s). Drehs warten so lange, Subs zählen weiter. Zweimal tippen.";
+}
+$("btnBilanz").onclick = () => {
+  if (bzPend || !cur) return;
+  if (bzLeft() > 0) { clearTimeout(bzArm); bzArm = 0; const e = send("bilanz", { stop: true }); if (e) bzPend = { n: e.n, t: Date.now() }; renderBilanz(); return; }
+  if (!bzArm) { bzArm = setTimeout(() => { bzArm = 0; renderBilanz(); }, 4000); renderBilanz(); return; }   // erst zweimal tippen: nimmt den ganzen Bildschirm ein
+  clearTimeout(bzArm); bzArm = 0;
+  const e = send("bilanz", {}); if (e) bzPend = { n: e.n, t: Date.now() };
+  renderBilanz();
+};
+
+// ---------- Einrichtung ----------
+function showSetup() {
+  $("setup").hidden = false; $("main").hidden = true; $("topRight").hidden = true;
+  $("btnCancel").hidden = !secret;
+  $("code").value = ""; $("code").classList.remove("bad"); msgLine("codeMsg", "", "");
+  $("myName").value = store.name || "";
+  $("relayInfo").textContent = "Relay: " + relayWhere();
+  $("code").focus();
+}
+function start(code) {
+  disconnect();
+  for (const e of pending.values()) { clearTimeout(e.timer); dropEntry(e); }
+  pending.clear(); fieldPend = Object.create(null); pinPend = Object.create(null); wheelPend = Object.create(null); pausePend = null;
+  cfgPend = Object.create(null); cfgDraft = { hold: null, spin: null };
+  secret = code;
+  const T = topicFor(code); topicCmd = T + "-cmd"; topicSt = T + "-st"; mqStart(T);
+  if (store.wantT !== topicCmd) { store.want = {}; store.wantT = topicCmd; saveStore(); }   // anderer Code = anderes Rad: Vormerkungen gelten nicht
+  fcache = undefined; wantSent = null;
+  cur = null; lastId = null; askFailed = false; helloOnOpenDone = false; timerViews = []; timerSig = "";
+  $("setup").hidden = true; $("main").hidden = false; $("topRight").hidden = false;
+  const mod = isModCode(code);
+  document.body.classList.toggle("modmode", mod);
+  $("codePill").textContent = mod ? "Mod-Code" : "Code " + code.slice(0, 4) + "…";
+  $("codePill").classList.toggle("mod", mod);
+  $("codePill").title = mod ? "Mod-Code: abhaken, Sekunden-Aufgaben starten, optionale Felder, Pause und Startphase gehen. Drehen, ×2/×5, Subs nachtragen, Anzeige, Zähler und Zurücksetzen macht m00ri." : "Dein gespeicherter Geheimcode (gekürzt)";
+  $("noStatus").textContent = mod ? "Warte auf die erste Meldung vom Rad. Kommt nach einer Minute nichts, läuft bei Kittn vielleicht noch eine Rad-Version ohne Mod-Codes (älter als 12.12. 09:00): m00ri Bescheid sagen." : "Zähler, Timer und Verbindungen kommen mit der ersten Meldung vom Rad.";
+  renderModPanel();
+  backoff = 1000;
+  snapAlarm = null; snapForce = null; snapPend = null; try { renderSnap(); } catch (x) {}
+  renderStatus(); renderSent(); renderObs(); connect();
+}
+// ---------- OBS-Link ----------
+// Hat m00ri beim Einrichten den ganzen Link eingefügt, zeigen wir genau den. Sonst bauen wir ihn aus dem Ordner dieser Seite
+// (metro-rad.html liegt daneben) plus Code. Testmodus nur als Häkchen, damit man ihn für den Stream nicht vergisst.
+function obsLink() {
+  let base, from;
+  if (store.obsLink && parseCode(store.obsLink).code === secret) { base = store.obsLink; from = "paste"; }
+  else {
+    const here = location.href.split(/[?#]/)[0];
+    const dir = here.slice(0, here.lastIndexOf("/") + 1);
+    base = dir + "metro-rad.html?remote=" + secret;
+    if (relay() !== DEFAULT_RELAY) base += "&relay=" + encodeURIComponent(relay());
+    from = "folder";
+  }
+  base = base.replace(/([?&])test=[^&#]*&?/gi, "$1").replace(/[?&]$/, "");
+  return { link: base + ($("obsTest").checked ? (base.includes("?") ? "&" : "?") + "test=1" : ""), from };
+}
+function renderObs() {
+  if (!secret) return;
+  if (isModCode(secret)) { $("obsLink").value = ""; $("obsWhere").textContent = ""; return; }   // Mods brauchen keinen OBS-Link
+  $("obsTest").checked = !!store.obsTest;
+  const o = obsLink();
+  $("obsLink").value = o.link;
+  const web = o.from !== "paste" && location.protocol !== "file:" && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  if (web) { $("obsLink").value = ""; $("obsWhere").textContent = "Diese Fernbedienung läuft im Netz (z. B. GitHub), daraus lässt sich kein OBS-Link bauen. Den Link für Kittns OBS gibt es in einstellungen.html oder in „0 SO GEHTS.txt“."; return; }
+  $("obsWhere").textContent = o.from === "paste"
+    ? "Der Link, den du beim Einrichten eingefügt hast (mit allen Einstellungen daraus)."
+    : "Aus dem Ordner dieser Seite gebaut (Standard-Werte). Liegt der Ordner bei Kittn woanders (z. B. D:\\Stream\\metro-rad), den Ordner-Teil anpassen. Oder den Link aus einstellungen.html bei „Code ändern“ einfügen.";
+}
+// Mod-Zugang (nur mit Hauptcode sichtbar): Mod-Code zum Weitergeben, und ob das Rad bei Kittn ihn schon kennt
+let modShown = ["", ""];
+function renderModPanel() {
+  const mod = isModCode(secret);
+  $("modPanel").hidden = !secret || mod; if (!secret || mod) return;
+  if (modShown[0] !== secret) modShown = [secret, modCodeFor(secret)];
+  if ($("modCode").value !== modShown[1]) $("modCode").value = modShown[1];
+  if ($("modUrl").value !== MOD_URL) $("modUrl").value = MOD_URL;
+  const caps = cur && cur.a ? String(cur.a.caps || "").split(",") : null;
+  $("modWhere").textContent = !caps ? "Ob das Rad bei Kittn den Mod-Code schon kennt, steht hier nach der ersten Meldung vom Rad."
+    : caps.includes("mod2") ? "✔ Das Rad bei Kittn kennt Mod-Codes und lässt Mods nicht drehen. Schick den Mods Link + Code per Privatnachricht."
+    : caps.includes("mod") ? "⚠ Das Rad bei Kittn ist von 12.12. 09:00: Der Mod-Code geht, aber über ältere Fernbedienungen könnten Mods noch drehen (auf der Mod-Seite sind die Knöpfe weg). Kittn: Cache aktualisieren."
+    : "Das Rad bei Kittn ist noch älter als 12.12. 09:00 und kennt Mod-Codes noch nicht. Der Code geht erst nach dem Rad-Update (Kittn: Cache aktualisieren).";
+}
+$("btnModCopy").onclick = (ev) => copyText($("modCode").value, ev.currentTarget);
+$("btnModBoth").onclick = (ev) => copyText("Mod-Fernbedienung fürs Metro-Rad: " + MOD_URL + "\nMod-Code (nicht weitergeben, nicht im Stream zeigen): " + $("modCode").value, ev.currentTarget);
+$("modUrl").addEventListener("focus", () => $("modUrl").select());
+$("modCode").addEventListener("focus", () => $("modCode").select());
+$("obsTest").addEventListener("change", () => { store.obsTest = $("obsTest").checked; saveStore(); renderObs(); });
+$("btnObsCopy").onclick = (ev) => copyText($("obsLink").value, ev.currentTarget);
+$("obsLink").addEventListener("focus", () => $("obsLink").select());
+function saveCode() {
+  if (!$("code").value.trim() && secret) {                         // nur den Namen geändert: Code bleibt
+    const nm0 = $("myName").value.trim().slice(0, 24); if (nm0) store.name = nm0; else delete store.name; saveStore();
+    $("setup").hidden = true; $("main").hidden = false; $("topRight").hidden = false;
+    note("Name gespeichert", nm0 ? `Im Protokoll des Rads stehst du jetzt als „${nm0}“.` : "Im Protokoll steht jetzt kein Name mehr."); return;
+  }
+  const r = parseCode($("code").value);
+  const prevCode = store.secret;
+  if (r.err) { $("code").classList.add("bad"); msgLine("codeMsg", "b", r.err); return; }
+  if (r.code !== store.secret) { lastContact = 0; delete store.lastContact; }
+  store.secret = r.code;
+  const nm = $("myName").value.trim().slice(0, 24); if (nm) store.name = nm; else delete store.name;
+  if (r.relay) store.relay = r.relay; else delete store.relay;
+  const raw = $("code").value.trim();
+  if (/^(https?|file):\/\//i.test(raw) && /[?&#]remote=/i.test(raw)) store.obsLink = raw;   // ganzen OBS-Link eingefügt → genau den anzeigen
+  else if (store.obsLink && topicFor(parseCode(store.obsLink).code || "") !== topicFor(r.code)) delete store.obsLink;   // gleiches Rad (auch Mod-Code dazu): Link behalten
+  if (isModCode(r.code) && prevCode && !isModCode(prevCode)) note("Achtung: Mod-Code statt Hauptcode", "In diesem Browser gilt jetzt der Mod-Code (weniger Rechte). Zurück: „Code ändern“ und den Hauptcode oder OBS-Link einfügen.");
+  const ok = saveStore();
+  start(r.code);
+  note("Code gespeichert", "Verbinde mit dem Relay und frag das Rad nach seinem Status.");
+  if (!ok) note("Achtung", "Konnte den Code nicht dauerhaft speichern (Browser blockt den Speicher). Er gilt nur, bis du die Seite schließt.");
+  if (r.warn) note("Hinweis zum Code", r.warn);
+  if (urlRelay && r.relay && r.relay !== urlRelay) note("Relay", `Im Link steht relay=${r.relay}, aber ?relay= in der Adresse hat Vorrang.`);
+}
+$("btnSave").onclick = saveCode;
+$("code").addEventListener("keydown", (e) => { if (e.key === "Enter") saveCode(); });
+$("myName").addEventListener("keydown", (e) => { if (e.key === "Enter") saveCode(); });
+$("code").addEventListener("input", () => { $("code").classList.remove("bad"); msgLine("codeMsg", "", ""); });
+$("btnCancel").onclick = () => { $("setup").hidden = true; $("main").hidden = false; $("topRight").hidden = false; };
+$("btnChange").onclick = showSetup;
+
+// ---------- Sichtbarkeit, Netz, Takt ----------
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !secret) return;
+  if (!ws) { backoff = 1000; connect(); }                         // Handy hat die Verbindung evtl. gekappt
+  helloIfDue(HELLO_GAP);
+  tick();
+});
+addEventListener("online", () => { if (secret && !ws) { backoff = 1000; connect(); } });
+setInterval(tick, 1000);
+
+// ---------- Los ----------
+if (PAGE === "mod") {
+  document.title = "Metro-Roulette · Mod-Fernbedienung"; $("pageName").textContent = "MOD-FERNBEDIENUNG";
+  $("setupLead").textContent = "Den Mod-Code von m00ri einfügen und deinen Namen eintragen.";
+  $("codeLbl").textContent = "Mod-Code"; $("code").placeholder = "mod-… (rund 60 Zeichen)";
+  $("codeHint").textContent = "Bekommst du von m00ri per Privatnachricht. Nicht im Stream oder Chat zeigen. Bleibt nur in diesem Browser gespeichert. Nur den Namen ändern: Code-Feld leer lassen.";
+} else if (isModCode(String(store.secret || "")) && location.origin === new URL(MOD_URL).origin) {   // Mod hatte die Hauptseite benutzt (vor 09:30): umziehen
+  try { if (!localStorage.getItem("metroRadModFernbedienung")) localStorage.setItem("metroRadModFernbedienung", JSON.stringify({ secret: store.secret, ...(store.name ? { name: store.name } : {}), ...(store.want ? { want: store.want, wantT: store.wantT } : {}) })); } catch (e) {}
+  delete store.secret; delete store.want; delete store.wantT; saveStore(); location.replace(MOD_URL + location.search);
+}
+const saved = parseCode(store.secret || "");
+if (store.secret && !saved.err) start(saved.code); else { showSetup(); if (store.secret && saved.err) msgLine("codeMsg", "b", saved.err); }
+</script>
+</body>
+</html>
