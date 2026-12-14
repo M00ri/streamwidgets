@@ -15,28 +15,30 @@
   :root { --gold: #ffc93c; --bg: #120f26; --card: #1d1840; --line: #3b3270; --txt: #f3f0ff; --dim: #a9a3c9; --ok: #5bd68a; --warn: #ff9f43; --bad: #ff5d6c; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--txt); font: 16px/1.45 "Segoe UI", system-ui, Arial, sans-serif; }
-  main { max-width: 640px; margin: 0 auto; padding: 18px 14px 40px; }
+  main { max-width: 780px; margin: 0 auto; padding: 18px 14px 40px; }
   h1 { margin: 0 0 4px; font-size: 24px; color: var(--gold); letter-spacing: .5px; }
   .sub { margin: 0 0 14px; color: var(--dim); font-size: 14px; }
   .conn { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 14px; font-size: 14px; color: var(--dim); }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--bad); margin-right: 6px; vertical-align: -1px; }
   .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 14px; }
-  .row { display: flex; align-items: center; gap: 10px; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 8px; border-bottom: 1px solid var(--line); }
   .row:last-child { border-bottom: 0; }
-  .row .t { flex: 1; min-width: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+  .row .t { flex: 1 1 170px; min-width: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
   .row .t b { color: var(--gold); font-size: 1.15em; }
   .row.top { background: rgba(255, 201, 60, .1); border-radius: 10px; }
   .row.top .t { font-size: 21px; }
   .row .pos { flex: none; width: 1.6em; color: var(--dim); font-weight: 700; text-align: right; }
   button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: #2a2360; color: var(--txt); padding: 8px 14px; }
   button:disabled { opacity: .5; cursor: default; }
-  .btns { flex: none; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .btns { flex: 0 1 auto; min-width: 0; max-width: 100%; margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   button.to { background: #a3202d; border-color: #d23a48; font-weight: 800; padding: 10px 12px; min-width: 96px; letter-spacing: .5px; }
   button.to:hover:not(:disabled) { background: #bf2734; }
   button.ni { background: #3a3560; border-color: #5a5490; font-weight: 800; padding: 10px 12px; min-width: 86px; letter-spacing: .5px; }
   button.ni:hover:not(:disabled) { background: #48427a; }
-  button.dn { flex: none; padding: 10px 12px; font-weight: 800; min-width: 44px; margin-right: 6px; }
+  button.dn { flex: none; padding: 10px 12px; font-weight: 800; min-width: 44px; margin-right: 12px; }
+  .cnt { align-self: center; white-space: nowrap; color: var(--dim); font-weight: 700; font-size: 15px; margin-left: 4px; }
+  .cnt b { color: var(--gold); font-size: 24px; margin-right: 3px; }
   .zu { align-self: center; color: var(--dim); font-weight: 700; margin: 0 4px 0 -2px; }
   input.tz { width: 78px; padding: 9px 6px; border-radius: 10px; border: 1px solid #d23a48; background: #2a1420; color: #fff; font: inherit; font-weight: 800; text-align: center; }
   button.al { padding: 10px 10px; font-size: 14px; color: var(--dim); }
@@ -63,7 +65,7 @@
 <body>
 <main>
   <h1>📦 Booster-Liste</h1>
-  <p class="sub">Wer gesubt oder Subs gegiftet hat, der Reihe nach (1 Sub = 1 Booster). Oben = jetzt dran. TIMEOUT oder NICHTS drücken: blinkt im Stream, dann ist der Name weg. ▼ neben TIMEOUT zieht nur einen Booster ab (ohne Anzeige), bei 0 bleibt der Name stehen. Die Minuten vor TIMEOUT blinken mit („TIMEOUT“, darunter „10 min für Name“). Mit Twitch angemeldet (als Mod) wird bei TIMEOUT auch wirklich getimeoutet.</p>
+  <p class="sub">Wer gesubt oder Subs gegiftet hat, der Reihe nach (1 Sub = 1 Booster). Oben = jetzt dran. TIMEOUT oder NICHTS drücken: blinkt im Stream, dann ist der Name weg. Daneben steht die Zahl aus dem Overlay: ▼ zählt sie runter (ohne Anzeige), bei 0 bleibt der Name stehen. Die Minuten vor TIMEOUT blinken mit („TIMEOUT“, darunter „10 min für Name“). Mit Twitch angemeldet (als Mod) wird bei TIMEOUT auch wirklich getimeoutet.</p>
 
   <section id="setup" class="card" hidden>
     <b>Einrichtung</b>
@@ -405,15 +407,16 @@ function render() {
     const dn = mk("dn", "▼", "1 Booster weniger, ohne Anzeige im Stream (bei 0 bleibt der Name stehen)", (b) => act("dec", { id, n: n - pendRes(id) }, b));
     dn.disabled = n <= 0;
     const t = document.createElement("span"); t.className = "t";
-    const b = document.createElement("b"); b.textContent = String(n);
-    t.append(b, ` Booster für ${name}`);
+    t.textContent = name;                                            // v11 (Wunsch m00ri): links nur der Name, die Zahl aus dem Overlay steht daneben beim ▼
+    const cn = document.createElement("span"); cn.className = "cnt"; cn.title = "Zahl aus dem Overlay (Booster)";
+    const cb = document.createElement("b"); cb.textContent = String(n); cn.append(cb, "Booster");
     const bx = document.createElement("span"); bx.className = "btns";
     const z = document.createElement("input"); z.type = "number"; z.className = "tz"; z.min = "1"; z.max = "99999"; z.step = "1";   // v7: Zahl für die TIMEOUT-Anzeige (steht nicht in der Liste im Stream)
     z.value = String(zVals[id] || store.z || 1); z.title = "Minuten für TIMEOUT: blinkt als „TIMEOUT“, darunter „10 min für Name“"; z.setAttribute("aria-label", "Minuten für TIMEOUT");
     z.oninput = () => { const v = zOk(z.value); if (v) { zVals[id] = v; store.z = v; saveStore(); } };
     z.onblur = () => { if (needRender) setTimeout(() => { if (needRender && !inTz()) { needRender = false; render(); } }, 300); };
     const zu = document.createElement("span"); zu.className = "zu"; zu.textContent = "min";
-    bx.append(dn, z, zu,
+    bx.append(cn, dn, z, zu,
       mk("to", "TIMEOUT", "TIMEOUT mit den Minuten davor: blinkt im Stream, dann ist der Name weg", (b) => { const v = zOk(z.value); act("res", { id, r: "t", n: n - pendRes(id), z: v, zt: v ? v + " min" : "" }, b, (m) => { if (/^TIMEOUT\b/.test(m)) twTimeout(tk || "", name, v); }); }),
       mk("ni", "NICHTS", "NICHTS: blinkt im Stream, dann ist der Name weg", (b) => act("res", { id, r: "n", n: n - pendRes(id) }, b)));
     d.append(pos, t, bx);
