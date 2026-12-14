@@ -36,7 +36,7 @@
   button.to:hover:not(:disabled) { background: #bf2734; }
   button.ni { background: #3a3560; border-color: #5a5490; font-weight: 800; padding: 10px 12px; min-width: 86px; letter-spacing: .5px; }
   button.ni:hover:not(:disabled) { background: #48427a; }
-  button.dn { flex: none; padding: 6px 10px; font-weight: 800; min-width: 40px; margin-right: 2px; }
+  button.dn { flex: none; padding: 10px 12px; font-weight: 800; min-width: 44px; margin-right: 6px; }
   .zu { align-self: center; color: var(--dim); font-weight: 700; margin: 0 4px 0 -2px; }
   input.tz { width: 78px; padding: 9px 6px; border-radius: 10px; border: 1px solid #d23a48; background: #2a1420; color: #fff; font: inherit; font-weight: 800; text-align: center; }
   button.al { padding: 10px 10px; font-size: 14px; color: var(--dim); }
@@ -50,13 +50,20 @@
   .msg { min-height: 1.4em; font-size: 14px; color: var(--dim); }
   .msg.b { color: var(--bad); } .msg.g { color: var(--ok); }
   .hint { font-size: 13px; color: var(--dim); }
+  .tw { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: -6px 0 14px; font-size: 14px; color: var(--dim); }
+  .tw .ok { color: var(--ok); font-weight: 700; } .tw .no { color: var(--warn); font-weight: 700; }
+  .tw label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; color: var(--txt); }
+  .tw input[type=checkbox] { width: 18px; height: 18px; padding: 0; margin: 0; accent-color: #9147ff; }
+  .tw button { padding: 6px 12px; font-size: 14px; }
+  .tw button.twb { background: #6441a5; border-color: #9147ff; color: #fff; font-weight: 700; }
+  .tw button.twb:hover { background: #7a52c7; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
   <h1>📦 Booster-Liste</h1>
-  <p class="sub">Wer gesubt oder Subs gegiftet hat, der Reihe nach (1 Sub = 1 Booster). Oben = jetzt dran. Pro offenem Booster TIMEOUT oder NICHTS drücken: blinkt im Stream, die Zahl geht eins runter. ▼ zieht einen ab, ohne Anzeige. Die Minuten vor TIMEOUT blinken mit („TIMEOUT“, darunter „10 min für Name“). Bei 0 ist der Name weg.</p>
+  <p class="sub">Wer gesubt oder Subs gegiftet hat, der Reihe nach (1 Sub = 1 Booster). Oben = jetzt dran. TIMEOUT oder NICHTS drücken: blinkt im Stream, dann ist der Name weg. ▼ neben TIMEOUT zieht nur einen Booster ab (ohne Anzeige), bei 0 bleibt der Name stehen. Die Minuten vor TIMEOUT blinken mit („TIMEOUT“, darunter „10 min für Name“). Mit Twitch angemeldet (als Mod) wird bei TIMEOUT auch wirklich getimeoutet.</p>
 
   <section id="setup" class="card" hidden>
     <b>Einrichtung</b>
@@ -67,11 +74,14 @@
 
   <div id="app" hidden>
     <div class="conn"><span><span class="dot" id="dMq"></span><span id="tMq">verbinde …</span></span><span><span class="dot" id="dW"></span><span id="tW">Widget: noch keine Meldung</span></span></div>
+    <div class="tw" id="tw" hidden></div>
     <section class="card" id="list"><div class="empty">Warte auf das Widget …</div></section>
     <div class="undo" id="undoBox" hidden><button id="undoBtn" type="button">↶ zurückholen</button><span id="undoTxt"></span></div>
     <div class="undo"><button id="catchBtn" type="button">⟲ Gifts der letzten Stunde nachholen</button><span>zählt nichts doppelt</span></div>
     <div class="msg b" id="warn"></div>
+    <div class="msg b" id="oldW"></div>
     <div class="msg" id="msg"></div>
+    <div class="msg" id="twMsg"></div>
     <details>
       <summary>Von Hand eintragen (falls ein Gift fehlt)</summary>
       <div class="form"><input id="addName" class="name" maxlength="25" placeholder="Name"><input id="addN" class="num" type="number" min="1" max="100" value="1" aria-label="Anzahl Booster"><button id="addBtn" type="button">Eintragen</button></div>
@@ -350,11 +360,13 @@ function onStatus(text) {
     const two = live.some((x) => live.some((y) => x !== y && x.f < y.l && y.f < x.l));
     say("warn", "b", two ? "Achtung: Zwei Widgets laufen gleichzeitig mit diesem Code (z. B. ein offener Test-Tab). Eins schließen, sonst springt die Liste." : "");
   }
+  const wv = Number((/v(\d+)/.exec(String(p.a.ver || "")) || [])[1]) || 0;   // v9: alte Widgets ziehen bei TIMEOUT/NICHTS nur 1 ab
+  $("oldW").textContent = wv && wv < 9 ? "Im OBS läuft noch das alte Widget: TIMEOUT/NICHTS ziehen dort nur 1 ab. Kittn muss die Quelle in OBS einmal aktualisieren." : "";
   if (cur && Number(p.t) < cur.t) return;                         // ältere Meldung (vom zweiten Broker)
   const fresh = !cur || Number(p.t) > cur.t;
   cur = { t: Number(p.t) || 0, a: p.a, seen: Date.now() };
   const r = p.a.reply && pend.get(p.a.reply);
-  if (r) { pend.delete(p.a.reply); clearTimeout(r.to); clearTimeout(r.fb); lastSig = ""; if (p.a.msg) say("msg", /^(Steht|Nichts|Name|Chat-Verlauf|Schon)/.test(p.a.msg) ? "b" : "g", p.a.msg); }
+  if (r) { pend.delete(p.a.reply); clearTimeout(r.to); clearTimeout(r.fb); lastSig = ""; if (p.a.msg) say("msg", /^(Steht|Nichts|Name|Chat-Verlauf|Schon)/.test(p.a.msg) ? "b" : "g", p.a.msg); if (r.ok && p.a.msg) { try { r.ok(String(p.a.msg)); } catch (e) {} } }
   else if (p.a.msg && /^(Nachgeholt|Chat-Verlauf)/.test(p.a.msg) && Date.now() - (Number(p.a.at) || 0) < 60000) say("msg", /^Nachgeholt/.test(p.a.msg) ? "g" : "b", p.a.msg);   // Nachholen beim Start
   const sig = JSON.stringify([p.a.q, p.a.more, p.a.d]);
   if (fresh && sig !== lastSig) { lastSig = sig; if (inTz()) needRender = true; else render(); }       // nur neu aufbauen, wenn sich die Liste geändert hat (sonst springen die Knöpfe weg)
@@ -370,10 +382,10 @@ function renderConn() {
   $("dW").className = "dot" + (live ? (cur.a.chat === "ok" ? " ok" : " warn") : "");
   $("tW").textContent = live ? `Widget läuft · Chat: ${cur.a.chat === "ok" ? "verbunden" : cur.a.chat}` : `Widget meldet sich nicht (zuletzt ${ago(age)}). Läuft OBS?`;
 }
-function act(c, a, btn) {
+function act(c, a, btn, ok) {                                     // v10: ok(msg) läuft, wenn das Widget geantwortet hat
   const s = send(c, a), n = s.n;
   if (btn) { btn.disabled = true; btn.textContent = "…"; }
-  pend.set(n, { c, id: a && a.id,
+  pend.set(n, { c, id: a && a.id, ok,
     fb: s.nt ? 0 : setTimeout(() => { if (pend.has(n)) ntPost(s.body); }, 2500),   // keine Antwort über MQTT: nochmal über ntfy
     to: setTimeout(() => { pend.delete(n); say("msg", "b", "Keine Antwort vom Widget. Läuft es in OBS?"); lastSig = ""; render(); }, 12000),
   });
@@ -386,11 +398,12 @@ function render() {
   const box = $("list"), a = cur ? cur.a : null;
   if (!a) return;
   const rows = a.q.map((e, i) => {
-    const [id, name, n] = e;
+    const [id, name, n, tk] = e;                                    // v10: tk = Twitch-ID (leer = von Hand, "-" = anonym)
     const d = document.createElement("div"); d.className = "row" + (i === 0 ? " top" : "");
     const pos = document.createElement("span"); pos.className = "pos"; pos.textContent = (i + 1) + ".";
     const mk = (cls, txt, title, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = txt; b.title = title; b.onclick = () => fn(b); return b; };
-    const dn = mk("dn", "▼", "1 Booster weniger, ohne Anzeige im Stream", (b) => act("dec", { id, n: n - pendRes(id) }, b));
+    const dn = mk("dn", "▼", "1 Booster weniger, ohne Anzeige im Stream (bei 0 bleibt der Name stehen)", (b) => act("dec", { id, n: n - pendRes(id) }, b));
+    dn.disabled = n <= 0;
     const t = document.createElement("span"); t.className = "t";
     const b = document.createElement("b"); b.textContent = String(n);
     t.append(b, ` Booster für ${name}`);
@@ -400,10 +413,10 @@ function render() {
     z.oninput = () => { const v = zOk(z.value); if (v) { zVals[id] = v; store.z = v; saveStore(); } };
     z.onblur = () => { if (needRender) setTimeout(() => { if (needRender && !inTz()) { needRender = false; render(); } }, 300); };
     const zu = document.createElement("span"); zu.className = "zu"; zu.textContent = "min";
-    bx.append(z, zu,
-      mk("to", "TIMEOUT", "1 Booster offen: TIMEOUT mit den Minuten davor (blinkt im Stream)", (b) => { const v = zOk(z.value); act("res", { id, r: "t", n: n - pendRes(id), z: v, zt: v ? v + " min" : "" }, b); }),
-      mk("ni", "NICHTS", "1 Booster offen: NICHTS (blinkt im Stream)", (b) => act("res", { id, r: "n", n: n - pendRes(id) }, b)));
-    d.append(pos, dn, t, bx);
+    bx.append(dn, z, zu,
+      mk("to", "TIMEOUT", "TIMEOUT mit den Minuten davor: blinkt im Stream, dann ist der Name weg", (b) => { const v = zOk(z.value); act("res", { id, r: "t", n: n - pendRes(id), z: v, zt: v ? v + " min" : "" }, b, (m) => { if (/^TIMEOUT\b/.test(m)) twTimeout(tk || "", name, v); }); }),
+      mk("ni", "NICHTS", "NICHTS: blinkt im Stream, dann ist der Name weg", (b) => act("res", { id, r: "n", n: n - pendRes(id) }, b)));
+    d.append(pos, t, bx);
     return d;
   });
   if (a.more > 0) { const m = document.createElement("div"); m.className = "empty"; m.textContent = `+ ${a.more} weitere (erst die oberen abhaken)`; rows.push(m); }
@@ -428,6 +441,110 @@ $("addBtn").onclick = () => {
 };
 $("addName").onkeydown = (e) => { if (e.key === "Enter") $("addBtn").click(); };
 
+// ---------- v10 (Wunsch m00ri): Mit Twitch anmelden, dann timeoutet TIMEOUT die Person auch wirklich ----------
+// Nur wer Mod bei lostkittn ist (oder Kittn selbst). Getimeoutet wird erst, wenn das Widget den Klick bestätigt hat
+// („TIMEOUT …“). Drücken zwei gleichzeitig, kommt bei einem „Schon gedrückt“, dann gibt es nur ein Timeout.
+// Anmeldung über Twitch (Implicit Flow). Der Token bleibt nur in diesem Browser (localStorage „boosterTwitch“), nie über MQTT.
+const TW_ID = "";                                                  // öffentliche Client-ID der Twitch-App (kein Geheimnis); leer = Twitch-Teil aus
+const TW_CH = "lostkittn", TW_LS = "boosterTwitch", TW_SC = "moderator:manage:banned_users user:read:moderated_channels", TW_MAXMIN = 20160;   // Twitch: höchstens 14 Tage
+let tw = {}; try { tw = JSON.parse(localStorage.getItem(TW_LS) || "{}") || {}; } catch (e) { tw = {}; }
+let twNote = null, twBusy = false;
+const twSave = () => { try { if (tw.token) localStorage.setItem(TW_LS, JSON.stringify(tw)); else localStorage.removeItem(TW_LS); } catch (e) {} };
+const twUri = () => location.origin + location.pathname.replace(/index\.html$/, "");
+const twRand = () => { const a = new Uint8Array(16); crypto.getRandomValues(a); return [...a].map((x) => x.toString(16).padStart(2, "0")).join(""); };
+const twGone = (why) => { tw = {}; twSave(); twNote = ["b", why]; };
+function twFromUrl() {                                             // Rückkehr von Twitch: Token aus der Adresszeile holen und sofort entfernen
+  const h = new URLSearchParams(location.hash.replace(/^#/, "")), q = new URLSearchParams(location.search);
+  const tok = h.get("access_token"), err = h.get("error") || q.get("error");
+  if (!tok && !err) return;
+  const st = h.get("state") || q.get("state") || "";
+  let want = ""; try { want = sessionStorage.getItem(TW_LS + ":state") || ""; sessionStorage.removeItem(TW_LS + ":state"); } catch (e) {}
+  ["error", "error_description", "state"].forEach((k) => q.delete(k));
+  const qs = q.toString();
+  try { history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "")); } catch (e) {}
+  if (err) { twNote = ["b", "Twitch-Anmeldung abgebrochen."]; return; }
+  if (!want || st !== want) { twNote = ["b", "Twitch-Anmeldung passte nicht. Bitte nochmal anmelden."]; return; }
+  tw = { token: tok }; twSave();
+}
+function twLogin() {
+  const st = twRand(); try { sessionStorage.setItem(TW_LS + ":state", st); } catch (e) {}
+  location.assign("https://id.twitch.tv/oauth2/authorize?" + new URLSearchParams({ response_type: "token", client_id: TW_ID, redirect_uri: twUri(), scope: TW_SC, state: st }));
+}
+function twLogout() {
+  const t = tw.token; tw = {}; twSave(); twRender(); say("twMsg", "", "Von Twitch abgemeldet.");
+  if (t) fetch("https://id.twitch.tv/oauth2/revoke", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: TW_ID, token: t }) }).catch(() => {});
+}
+async function twApi(path, o) {                                    // Twitch-API mit dem Token dieses Browsers
+  o = o || {};
+  let r; try { r = await fetch("https://api.twitch.tv/helix/" + path, { method: o.method || "GET", headers: { "Client-Id": TW_ID, Authorization: "Bearer " + tw.token, ...(o.body ? { "Content-Type": "application/json" } : {}) }, body: o.body ? JSON.stringify(o.body) : undefined }); }
+  catch (e) { return { ok: false, status: 0, j: null, msg: "keine Verbindung zu Twitch" }; }
+  let j = null; try { j = await r.json(); } catch (e) {}
+  if (r.status === 401) { twGone("Twitch-Anmeldung abgelaufen. Bitte neu anmelden."); twRender(); }
+  return { ok: r.ok, status: r.status, j, msg: (j && j.message) || "Fehler " + r.status };
+}
+async function twCheck() {                                         // Token prüfen (Twitch will das beim Start und stündlich), Mod-Rechte nachsehen
+  if (!TW_ID || !tw.token || twBusy) return;
+  twBusy = true;
+  try {
+    let r; try { r = await fetch("https://id.twitch.tv/oauth2/validate", { headers: { Authorization: "OAuth " + tw.token } }); } catch (e) { return; }   // offline: später nochmal
+    if (r.status === 401) { twGone("Twitch-Anmeldung abgelaufen. Bitte neu anmelden."); return; }
+    if (!r.ok) return;
+    const v = await r.json();
+    if (v.client_id !== TW_ID || !(v.scopes || []).includes("moderator:manage:banned_users")) { twGone("Twitch-Anmeldung passt nicht. Bitte neu anmelden."); return; }
+    tw.login = v.login; tw.uid = v.user_id;
+    if (!tw.bid) { const u = await twApi("users?login=" + TW_CH); const d = u.ok && u.j && u.j.data && u.j.data[0]; if (!d) return; tw.bid = d.id; }
+    if (tw.uid === tw.bid) tw.mod = "owner";
+    else {
+      let after = "", found = false, done = false;
+      for (let i = 0; i < 30 && !found; i++) {
+        const m = await twApi("moderation/channels?user_id=" + tw.uid + "&first=100" + (after ? "&after=" + encodeURIComponent(after) : ""));
+        if (!m.ok || !m.j) break;
+        found = (m.j.data || []).some((c) => c.broadcaster_id === tw.bid);
+        after = (m.j.pagination && m.j.pagination.cursor) || "";
+        if (!after) { done = true; break; }
+      }
+      tw.mod = found ? "mod" : done ? "no" : "";                     // "" = unklar, dann trotzdem versuchen
+    }
+    if (tw.token) twSave();
+  } finally { twBusy = false; twRender(); }
+}
+function twRender() {
+  const el = $("tw");
+  if (!TW_ID) { el.hidden = true; return; }
+  el.hidden = false;
+  const bt = (txt, cls, fn) => { const b = document.createElement("button"); b.type = "button"; if (cls) b.className = cls; b.textContent = txt; b.onclick = fn; return b; };
+  const sp = (cls, txt) => { const s = document.createElement("span"); if (cls) s.className = cls; s.textContent = txt; return s; };
+  if (!tw.token) el.replaceChildren(bt("Mit Twitch anmelden", "twb", twLogin), sp("", "dann timeoutet TIMEOUT die Person auch auf Twitch (nur als Mod)"));
+  else {
+    const st = tw.mod === "owner" ? sp("ok", "Kanal ✓") : tw.mod === "mod" ? sp("ok", "Mod ✓") : tw.mod === "no" ? sp("no", "kein Mod bei " + TW_CH + ": TIMEOUT blinkt nur") : sp("", tw.login ? "Mod-Rechte unklar" : "prüfe …");
+    const lab = document.createElement("label"), cb = document.createElement("input");
+    cb.type = "checkbox"; cb.checked = tw.auto !== false; cb.onchange = () => { tw.auto = cb.checked; twSave(); };
+    lab.append(cb, "TIMEOUT timeoutet auf Twitch");
+    el.replaceChildren(sp("", "Twitch: " + (tw.login || "…")), st, lab, bt("Abmelden", "", twLogout));
+  }
+  if (twNote) { say("twMsg", twNote[0], twNote[1]); twNote = null; }
+}
+async function twTimeout(tk, name, min) {                          // läuft erst nach „TIMEOUT …“ vom Widget
+  if (!TW_ID || !tw.token || tw.auto === false || tw.mod === "no") return;
+  if (tk === "-") { say("twMsg", "b", "Twitch: anonymes Gift, da gibt es niemanden zum Timeouten."); return; }
+  if (!min) { say("twMsg", "b", "Twitch: keine Minuten eingetragen, kein Timeout."); return; }
+  if (!tw.bid || !tw.uid) await twCheck();
+  if (!tw.token) return;
+  if (!tw.bid || !tw.uid) { say("twMsg", "b", "Twitch noch nicht bereit. Timeout bitte von Hand."); return; }
+  let uid = /^\d+$/.test(tk) ? tk : "";
+  if (!uid) {                                                      // von Hand eingetragen: über den Namen suchen
+    const login = /^[A-Za-z0-9_]{1,25}$/.test(tk) ? tk : /^[A-Za-z0-9_]{1,25}$/.test(name) ? name : "";
+    const u = login ? await twApi("users?login=" + encodeURIComponent(login.toLowerCase())) : null;
+    uid = u && u.ok && u.j && u.j.data && u.j.data[0] ? u.j.data[0].id : "";
+    if (!uid) { say("twMsg", "b", `Twitch: ${name} nicht gefunden. Timeout bitte von Hand.`); return; }
+  }
+  const m = Math.min(TW_MAXMIN, min);
+  const r = await twApi(`moderation/bans?broadcaster_id=${tw.bid}&moderator_id=${tw.uid}`, { method: "POST", body: { data: { user_id: uid, duration: m * 60, reason: "TIMEOUT ODER NICHTS" } } });
+  if (r.ok) say("twMsg", "g", `Twitch: ${name} ist ${m} min getimeoutet ✓` + (m < min ? " (Twitch erlaubt höchstens 14 Tage)" : ""));
+  else say("twMsg", "b", `Twitch-Timeout für ${name} ging nicht: ${r.msg}`);
+}
+twFromUrl();
+
 const own = parseCode(store.secret || ""), rc = codeFromRemote(), main = own.code || rc;
 const hm = /[#&]b=([0-9a-f]{48})(?![0-9a-f])/i.exec(location.hash), hl = hm ? hm[1].toLowerCase() : "";
 if (hl && !(main && linkOf(main) === hl)) { store = { link: hl }; saveStore(); }   // Booster-Link geöffnet (z. B. als Mod): merken
@@ -435,6 +552,7 @@ if (store.link && /^[0-9a-f]{48}$/.test(store.link)) start({ link: store.link },
 else if (own.code) start({ code: own.code }, "own");
 else if (rc) start({ code: rc }, "remote");
 else showSetup(store.secret ? own.err : "");
+twRender(); if (TW_ID && tw.token) { twCheck(); setInterval(twCheck, 3600000); }
 </script>
 </body>
 </html>
