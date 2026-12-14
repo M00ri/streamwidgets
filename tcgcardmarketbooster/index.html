@@ -361,7 +361,7 @@ function onStatus(text) {
     say("warn", "b", two ? "Achtung: Zwei Widgets laufen gleichzeitig mit diesem Code (z. B. ein offener Test-Tab). Eins schließen, sonst springt die Liste." : "");
   }
   const wv = Number((/v(\d+)/.exec(String(p.a.ver || "")) || [])[1]) || 0;   // v9: alte Widgets ziehen bei TIMEOUT/NICHTS nur 1 ab
-  $("oldW").textContent = wv && wv < 9 ? "Im OBS läuft noch das alte Widget: TIMEOUT/NICHTS ziehen dort nur 1 ab. Kittn muss die Quelle in OBS einmal aktualisieren." : "";
+  $("oldW").textContent = wv && wv < 10 ? `Im OBS läuft noch ein älteres Widget (v${wv}). Kittn muss die Booster-Quelle in OBS einmal aktualisieren.` : "";
   if (cur && Number(p.t) < cur.t) return;                         // ältere Meldung (vom zweiten Broker)
   const fresh = !cur || Number(p.t) > cur.t;
   cur = { t: Number(p.t) || 0, a: p.a, seen: Date.now() };
