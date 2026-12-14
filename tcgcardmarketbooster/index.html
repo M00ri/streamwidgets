@@ -448,7 +448,7 @@ $("addName").onkeydown = (e) => { if (e.key === "Enter") $("addBtn").click(); };
 // Nur wer Mod bei lostkittn ist (oder Kittn selbst). Getimeoutet wird erst, wenn das Widget den Klick bestätigt hat
 // („TIMEOUT …“). Drücken zwei gleichzeitig, kommt bei einem „Schon gedrückt“, dann gibt es nur ein Timeout.
 // Anmeldung über Twitch (Implicit Flow). Der Token bleibt nur in diesem Browser (localStorage „boosterTwitch“), nie über MQTT.
-const TW_ID = "";                                                  // öffentliche Client-ID der Twitch-App (kein Geheimnis); leer = Twitch-Teil aus
+const TW_ID = "qursz0imgigs8nzo99nwm2m3eemheu";                    // Twitch-App „StreamWidgets Booster“ (Konto M00ri, öffentlicher Client, 14.12.2026); Client-IDs sind öffentlich, kein Geheimnis
 const TW_CH = "lostkittn", TW_LS = "boosterTwitch", TW_SC = "moderator:manage:banned_users user:read:moderated_channels", TW_MAXMIN = 20160;   // Twitch: höchstens 14 Tage
 let tw = {}; try { tw = JSON.parse(localStorage.getItem(TW_LS) || "{}") || {}; } catch (e) { tw = {}; }
 let twNote = null, twBusy = false;
