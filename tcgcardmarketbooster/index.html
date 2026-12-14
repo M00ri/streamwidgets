@@ -59,13 +59,21 @@
   .tw button { padding: 6px 12px; font-size: 14px; }
   .tw button.twb { background: #6441a5; border-color: #9147ff; color: #fff; font-weight: 700; }
   .tw button.twb:hover { background: #7a52c7; }
+  .who { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: -6px 0 14px; font-size: 14px; color: var(--dim); }
+  .who .wl { font-weight: 700; }
+  .who .m { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: #1a1638; color: var(--txt); }
+  .who .m.on { border-color: #2f7a4f; background: rgba(91, 214, 138, .12); }
+  .who .m.off { color: var(--dim); }
+  .who .m i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
+  .who .m.off i { background: transparent; border: 1.5px solid var(--dim); }
+  .who .m small { color: var(--dim); font-size: 12px; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
   <h1>📦 Booster-Liste</h1>
-  <p class="sub">Wer gesubt oder Subs gegiftet hat, der Reihe nach (1 Sub = 1 Booster). Oben = jetzt dran. TIMEOUT oder NICHTS drücken: blinkt im Stream, dann ist der Name weg. Daneben steht die Zahl aus dem Overlay: ▼ zählt sie runter (ohne Anzeige), bei 0 bleibt der Name stehen. Die Minuten vor TIMEOUT blinken mit („TIMEOUT“, darunter „10 min für Name“). Mit Twitch angemeldet (als Mod) wird bei TIMEOUT auch wirklich getimeoutet.</p>
+  <p class="sub">Wer gesubt oder Subs gegiftet hat, der Reihe nach (1 Sub = 1 Booster). Oben = jetzt dran. TIMEOUT oder NICHTS drücken: blinkt im Stream, dann ist der Name weg. Daneben steht die Zahl aus dem Overlay: ▼ zählt sie runter (ohne Anzeige), bei 0 bleibt der Name stehen. Die Minuten vor TIMEOUT blinken mit („TIMEOUT“, darunter „10 min für Name“) und sind für alle Mods gleich. Mit Twitch angemeldet (als Mod) wird bei TIMEOUT auch wirklich getimeoutet.</p>
 
   <section id="setup" class="card" hidden>
     <b>Einrichtung</b>
@@ -76,6 +84,7 @@
 
   <div id="app" hidden>
     <div class="conn"><span><span class="dot" id="dMq"></span><span id="tMq">verbinde …</span></span><span><span class="dot" id="dW"></span><span id="tW">Widget: noch keine Meldung</span></span></div>
+    <div class="who" id="who" title="Grün = in den letzten 30 Sekunden auf der Seite · grau = mit Twitch angemeldet, aber gerade nicht auf der Seite"></div>
     <div class="tw" id="tw" hidden></div>
     <section class="card" id="list"><div class="empty">Warte auf das Widget …</div></section>
     <div class="undo" id="undoBox" hidden><button id="undoBtn" type="button">↶ zurückholen</button><span id="undoTxt"></span></div>
@@ -299,6 +308,7 @@ function codeFromRemote() {                                        // Fernbedien
 }
 
 let MAIN = "", KEY2 = "", SHARE = "", TOPIC = "", links = [], cur = null, pend = new Map(), lastSig = "", insts = {}, t0 = Date.now();
+let zSync = false;                                                // v13: Widget speichert die Minuten pro Zeile (zs im Status), sonst nur in diesem Browser
 function showSetup(msg) { $("setup").hidden = false; $("app").hidden = true; if (msg) say("codeMsg", "b", msg); }
 function say(id, cls, t) { const e = $(id); e.className = "msg" + (cls ? " " + cls : ""); e.textContent = t || ""; }
 $("codeBtn").onclick = () => {
@@ -320,14 +330,15 @@ function start(acc, src) {                                         // acc: { cod
   $("setup").hidden = true; $("app").hidden = false;
   $("codeSrc").textContent = src === "link" ? "Zugang über den Booster-Link." : src === "remote" ? "Code aus deiner Metro-Fernbedienung übernommen." : "Code hier eingetragen.";
   links = (new URLSearchParams(location.search).get("mqtt") === "aus" ? [] : ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"]).map((u) => mqttLink(u, {
-    onMessage: (topic, text) => { if (topic === TOPIC + "-st") onStatus(text); },
-    onState: (s) => { renderConn(); if (s === "open") send("hello"); },
+    onMessage: (topic, text, ret) => { if (topic === TOPIC + "-st") onStatus(text); else if (topic.startsWith(TOPIC + "-p/")) onPres(text, ret); },
+    onState: (s) => { renderConn(); if (s === "open") { send("hello"); presSend(); } },
   }));
-  links.forEach((l) => l.subscribe(TOPIC + "-st"));
+  links.forEach((l) => { l.subscribe(TOPIC + "-st"); l.subscribe(TOPIC + "-p/+"); });   // v13: -p/<Browser> = wer gerade auf der Seite ist
   ntListen();
   setInterval(() => { if (ntWs && Date.now() - ntLastIn > 130000) try { ntWs.close(); } catch (e) {} }, 30000);
   setInterval(renderConn, 2000);
   renderConn();
+  presStart();
 }
 const sign = (p) => hmacHex(MAIN || KEY2, "booster|" + p);   // Hauptcode (geht auch mit alten Widgets) oder Booster-Link
 // Zweiter Weg wie beim Metro-Rad: ntfy.sh (Port 443). Status kommt von dort, wenn das Widget kein MQTT hat;
@@ -363,15 +374,21 @@ function onStatus(text) {
     say("warn", "b", two ? "Achtung: Zwei Widgets laufen gleichzeitig mit diesem Code (z. B. ein offener Test-Tab). Eins schließen, sonst springt die Liste." : "");
   }
   const wv = Number((/v(\d+)/.exec(String(p.a.ver || "")) || [])[1]) || 0;   // v9: alte Widgets ziehen bei TIMEOUT/NICHTS nur 1 ab
-  $("oldW").textContent = wv && wv < 12 ? `Im OBS läuft noch ein älteres Widget (v${wv}). Kittn muss die Booster-Quelle in OBS einmal aktualisieren.` : "";
+  $("oldW").textContent = wv && wv < 13 ? `Im OBS läuft noch ein älteres Widget (v${wv}). Kittn muss die Booster-Quelle in OBS einmal aktualisieren` + (wv < 12 ? "." : ", sonst sehen die Mods die Minuten der anderen nicht.") : "";
   if (cur && Number(p.t) < cur.t) return;                         // ältere Meldung (vom zweiten Broker)
   const fresh = !cur || Number(p.t) > cur.t;
   cur = { t: Number(p.t) || 0, a: p.a, seen: Date.now() };
+  if (p.a.zs && !zSync) {                                         // v13: Widget kann jetzt Minuten speichern: eigene Zahlen von vorher einmal hinschicken
+    zSync = true;
+    for (const id of Object.keys(zLoc)) { const l = zLoc[id]; if (!l.loc) continue; if (!rowsById.has(id)) { delete zLoc[id]; continue; } delete l.loc; l.t = Date.now(); if (l.v !== 1) zSend(id); else delete zLoc[id]; }
+  } else zSync = !!p.a.zs;
   const r = p.a.reply && pend.get(p.a.reply);
-  if (r) { pend.delete(p.a.reply); clearTimeout(r.to); clearTimeout(r.fb); lastSig = ""; if (p.a.msg) say("msg", /^(Steht|Nichts|Name|Chat-Verlauf|Schon)/.test(p.a.msg) ? "b" : "g", p.a.msg); if (r.ok && p.a.msg) { try { r.ok(String(p.a.msg)); } catch (e) {} } }
+  if (r) { pend.delete(p.a.reply); clearTimeout(r.to); clearTimeout(r.fb); if (r.back) r.back(); lastSig = "";
+    if (r.c === "z") { const l = zLoc[r.id]; if (l && r.a && l.sent === r.a.z) { if (l.v === l.sent) delete zLoc[r.id]; else delete l.sent; } }   /* v13: Widget hat die eigene Zahl, ab jetzt gilt der Status (auch wenn danach ein anderer Mod ändert); schon weitergetippt: neuen Wert wieder senden dürfen */
+    if (p.a.msg) say("msg", /^(Steht|Nichts|Name|Chat-Verlauf|Schon)/.test(p.a.msg) ? "b" : "g", p.a.msg); if (r.ok && p.a.msg) { try { r.ok(String(p.a.msg)); } catch (e) {} } }
   else if (p.a.msg && /^(Nachgeholt|Chat-Verlauf)/.test(p.a.msg) && Date.now() - (Number(p.a.at) || 0) < 60000) say("msg", /^Nachgeholt/.test(p.a.msg) ? "g" : "b", p.a.msg);   // Nachholen beim Start
   const sig = JSON.stringify([p.a.q, p.a.more, p.a.d]);
-  if (fresh && sig !== lastSig) { lastSig = sig; if (inTz()) needRender = true; else render(); }       // nur neu aufbauen, wenn sich die Liste geändert hat (sonst springen die Knöpfe weg)
+  if (fresh && sig !== lastSig) { lastSig = sig; render(); }       // v13: Zeilen werden nur angepasst, auch während jemand Minuten tippt
   renderConn();
 }
 const ago = (ms) => ms < 60000 ? `vor ${Math.max(1, Math.round(ms / 1000))} s` : ms < 3600000 ? `vor ${Math.round(ms / 60000)} Min` : `vor ${Math.round(ms / 3600000)} Std`;
@@ -385,47 +402,84 @@ function renderConn() {
   $("tW").textContent = live ? `Widget läuft · Chat: ${cur.a.chat === "ok" ? "verbunden" : cur.a.chat}` : `Widget meldet sich nicht (zuletzt ${ago(age)}). Läuft OBS?`;
 }
 function act(c, a, btn, ok) {                                     // v10: ok(msg) läuft, wenn das Widget geantwortet hat
-  const s = send(c, a), n = s.n;
+  const s = send(c, a), n = s.n, txt = btn ? btn.textContent : "";
   if (btn) { btn.disabled = true; btn.textContent = "…"; }
-  pend.set(n, { c, id: a && a.id, ok,
+  const back = () => { if (btn && btn.textContent === "…") { btn.textContent = txt; btn.disabled = false; } };   // v13: Zeilen bleiben stehen, also Knopf wieder freigeben
+  pend.set(n, { c, id: a && a.id, a, ok, back,
     fb: s.nt ? 0 : setTimeout(() => { if (pend.has(n)) ntPost(s.body); }, 2500),   // keine Antwort über MQTT: nochmal über ntfy
-    to: setTimeout(() => { pend.delete(n); say("msg", "b", "Keine Antwort vom Widget. Läuft es in OBS?"); lastSig = ""; render(); }, 12000),
+    to: setTimeout(() => { pend.delete(n); back(); say("msg", "b", "Keine Antwort vom Widget. Läuft es in OBS?"); lastSig = ""; render(); }, 12000),
   });
 }
 const pendRes = (id) => [...pend.values()].filter((x) => (x.c === "res" || x.c === "dec") && x.id === id).length;   // eigene Klicks, die noch unterwegs sind
-const zVals = {}; let needRender = false;                         // v7: Zahl pro Eintrag merken (Liste wird neu aufgebaut)
+// v13 (Wunsch m00ri): Die Minuten pro Zeile liegen im Widget, alle Mods sehen sofort dieselbe Zahl.
+// zLoc = eigene Eingabe, die das Widget noch nicht bestätigt hat (sonst springt die Zahl beim Tippen zurück).
+// Ältere Widgets (bis v12) kennen das nicht: Dann bleiben die Minuten wie bisher nur in diesem Browser (loc).
+const zLoc = {}, zTimer = {};
 const zOk = (v) => { const x = Math.round(Number(v)); return x >= 1 && x <= 99999 ? x : 0; };
-const inTz = () => { const ae = document.activeElement; return !!ae && !!ae.classList && ae.classList.contains("tz") && $("list").contains(ae); };
+function zShown(id, zw) {                                         // Zahl, die in der Zeile stehen soll
+  const l = zLoc[id];
+  if (!zSync) return (l && l.v) || 1;
+  if (l && !l.loc && (l.v === zw || Date.now() - l.t > 8000)) delete zLoc[id];   // bestätigt oder zu alt: dann gilt, was im Widget steht
+  return zLoc[id] ? zLoc[id].v : zw || 1;
+}
+function zSend(id) {                                              // eigene Zahl ans Widget: kurz nach dem Tippen, sofort beim Verlassen des Felds
+  clearTimeout(zTimer[id]); delete zTimer[id];
+  const l = zLoc[id];
+  if (!zSync || !l || l.loc || l.sent === l.v) return;
+  l.sent = l.v; l.t = Date.now(); act("z", { id, z: l.v });
+}
+const rowsById = new Map();                                       // v13: Zeilen bleiben stehen und werden nur angepasst (Eingabe behält den Fokus, Knöpfe springen nicht)
+function makeRow(id) {
+  const R = { id, name: "", n: 0, tk: "", zw: 0, i: 0 };
+  const mk = (cls, txt, title, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = txt; b.title = title; b.onclick = () => fn(b); return b; };
+  R.el = document.createElement("div"); R.el.className = "row";
+  R.pos = document.createElement("span"); R.pos.className = "pos";
+  R.t = document.createElement("span"); R.t.className = "t";       // v11 (Wunsch m00ri): links nur der Name, die Zahl aus dem Overlay steht daneben beim ▼
+  const cn = document.createElement("span"); cn.className = "cnt"; cn.title = "Zahl aus dem Overlay (Booster)";
+  R.cb = document.createElement("b"); cn.append(R.cb, "Booster");
+  R.dn = mk("dn", "▼", "1 Booster weniger, ohne Anzeige im Stream (bei 0 bleibt der Name stehen)", (b) => act("dec", { id, n: R.n - pendRes(id) }, b));
+  const z = R.z = document.createElement("input"); z.type = "number"; z.className = "tz"; z.min = "1"; z.max = "99999"; z.step = "1"; z.inputMode = "numeric";   // v7: Zahl für die TIMEOUT-Anzeige (steht nicht in der Liste im Stream)
+  z.title = "Minuten für TIMEOUT: blinkt als „TIMEOUT“, darunter „10 min für Name“. Alle Mods sehen dieselbe Zahl."; z.setAttribute("aria-label", "Minuten für TIMEOUT");
+  z.oninput = () => {
+    const v = zOk(z.value); if (!v) return;
+    zLoc[id] = { ...(zLoc[id] || {}), v, t: Date.now() }; if (!zSync) zLoc[id].loc = 1;
+    clearTimeout(zTimer[id]); zTimer[id] = setTimeout(() => zSend(id), 500);
+  };
+  z.onblur = () => { zSend(id); const v = String(zShown(id, R.zw)); if (z.value !== v) z.value = v; };   // Getipptes losschicken, sonst die aktuelle Zahl zeigen (kann sich beim Tippen geändert haben)
+  z.onkeydown = (e) => { if (e.key === "Enter") z.blur(); };
+  const zu = document.createElement("span"); zu.className = "zu"; zu.textContent = "min";
+  const bx = document.createElement("span"); bx.className = "btns";
+  bx.append(cn, R.dn, z, zu,
+    mk("to", "TIMEOUT", "TIMEOUT mit den Minuten davor: blinkt im Stream, dann ist der Name weg", (b) => { const v = zOk(z.value), tk = R.tk, name = R.name; act("res", { id, r: "t", n: R.n - pendRes(id), z: v, zt: v ? v + " min" : "" }, b, (m) => { if (/^TIMEOUT\b/.test(m)) twTimeout(tk || "", name, v); }); }),
+    mk("ni", "NICHTS", "NICHTS: blinkt im Stream, dann ist der Name weg", (b) => act("res", { id, r: "n", n: R.n - pendRes(id) }, b)));
+  R.el.append(R.pos, R.t, bx);
+  return R;
+}
+function setRow(R) {
+  R.el.classList.toggle("top", R.i === 0);
+  R.pos.textContent = (R.i + 1) + ".";
+  if (R.t.textContent !== R.name) R.t.textContent = R.name;
+  R.cb.textContent = String(R.n);
+  if (R.dn.textContent !== "…") R.dn.disabled = R.n <= 0;
+  if (document.activeElement !== R.z) { const v = String(zShown(R.id, R.zw)); if (R.z.value !== v) R.z.value = v; }   // wer gerade tippt, wird nicht überschrieben
+}
 function render() {
   const box = $("list"), a = cur ? cur.a : null;
   if (!a) return;
-  const rows = a.q.map((e, i) => {
-    const [id, name, n, tk] = e;                                    // v10: tk = Twitch-ID (leer = von Hand, "-" = anonym)
-    const d = document.createElement("div"); d.className = "row" + (i === 0 ? " top" : "");
-    const pos = document.createElement("span"); pos.className = "pos"; pos.textContent = (i + 1) + ".";
-    const mk = (cls, txt, title, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = txt; b.title = title; b.onclick = () => fn(b); return b; };
-    const dn = mk("dn", "▼", "1 Booster weniger, ohne Anzeige im Stream (bei 0 bleibt der Name stehen)", (b) => act("dec", { id, n: n - pendRes(id) }, b));
-    dn.disabled = n <= 0;
-    const t = document.createElement("span"); t.className = "t";
-    t.textContent = name;                                            // v11 (Wunsch m00ri): links nur der Name, die Zahl aus dem Overlay steht daneben beim ▼
-    const cn = document.createElement("span"); cn.className = "cnt"; cn.title = "Zahl aus dem Overlay (Booster)";
-    const cb = document.createElement("b"); cb.textContent = String(n); cn.append(cb, "Booster");
-    const bx = document.createElement("span"); bx.className = "btns";
-    const z = document.createElement("input"); z.type = "number"; z.className = "tz"; z.min = "1"; z.max = "99999"; z.step = "1";   // v7: Zahl für die TIMEOUT-Anzeige (steht nicht in der Liste im Stream)
-    if (!zVals[id]) zVals[id] = 1;                                  // 14.12. abends: jede Zeile behält ihre eigenen Minuten (vorher nahm jede unberührte Zeile den zuletzt getippten Wert)
-    z.value = String(zVals[id]); z.title = "Minuten für TIMEOUT: blinkt als „TIMEOUT“, darunter „10 min für Name“"; z.setAttribute("aria-label", "Minuten für TIMEOUT");
-    z.oninput = () => { const v = zOk(z.value); if (v) zVals[id] = v; };
-    z.onblur = () => { if (needRender) setTimeout(() => { if (needRender && !inTz()) { needRender = false; render(); } }, 300); };
-    const zu = document.createElement("span"); zu.className = "zu"; zu.textContent = "min";
-    bx.append(cn, dn, z, zu,
-      mk("to", "TIMEOUT", "TIMEOUT mit den Minuten davor: blinkt im Stream, dann ist der Name weg", (b) => { const v = zOk(z.value); act("res", { id, r: "t", n: n - pendRes(id), z: v, zt: v ? v + " min" : "" }, b, (m) => { if (/^TIMEOUT\b/.test(m)) twTimeout(tk || "", name, v); }); }),
-      mk("ni", "NICHTS", "NICHTS: blinkt im Stream, dann ist der Name weg", (b) => act("res", { id, r: "n", n: n - pendRes(id) }, b)));
-    d.append(pos, t, bx);
-    return d;
+  const want = [], seen = new Set();
+  a.q.forEach((e) => {
+    if (!Array.isArray(e) || typeof e[0] !== "string" || seen.has(e[0])) return;
+    const id = e[0]; seen.add(id);
+    let R = rowsById.get(id); if (!R) { R = makeRow(id); rowsById.set(id, R); }
+    R.name = String(e[1] == null ? "?" : e[1]); R.n = Number(e[2]) || 0; R.tk = String(e[3] || ""); R.zw = zOk(e[4]); R.i = want.length;   // v10: e[3] = Twitch-ID (leer = von Hand, "-" = anonym) · v13: e[4] = Minuten aus dem Widget
+    setRow(R); want.push(R.el);
   });
-  if (a.more > 0) { const m = document.createElement("div"); m.className = "empty"; m.textContent = `+ ${a.more} weitere (erst die oberen abhaken)`; rows.push(m); }
-  if (!rows.length) { const m = document.createElement("div"); m.className = "empty"; m.textContent = "Liste ist leer. Neue Gifts kommen von selbst rein."; rows.push(m); }
-  box.replaceChildren(...rows);
+  for (const [id, R] of rowsById) if (!seen.has(id)) { rowsById.delete(id); R.el.remove(); clearTimeout(zTimer[id]); delete zTimer[id]; if (!(zLoc[id] && zLoc[id].loc)) delete zLoc[id]; }   /* nur lokal (altes Widget): Zahl fürs Zurückholen behalten */
+  const extra = [];
+  if (a.more > 0) { const m = document.createElement("div"); m.className = "empty"; m.textContent = `+ ${a.more} weitere (erst die oberen abhaken)`; extra.push(m); }
+  if (!want.length) { const m = document.createElement("div"); m.className = "empty"; m.textContent = "Liste ist leer. Neue Gifts kommen von selbst rein."; extra.push(m); }
+  [...box.children].forEach((c) => { if (!want.includes(c)) c.remove(); });   // alte Hinweise und „Warte auf das Widget“ weg
+  want.concat(extra).forEach((el, i) => { if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null); });   // vorhandene Zeilen bleiben, wo sie sind (verschieben nähme den Fokus)
   const d = Array.isArray(a.d) && a.d[0];
   $("undoBox").hidden = !d;
   if (d) { $("undoTxt").textContent = d[3] ? `Zuletzt: ${d[3]} für ${d[1]}` : `Zuletzt abgehakt: ${d[2]} Booster für ${d[1]}`; $("undoBtn").disabled = false; $("undoBtn").textContent = "↶ zurückholen"; }
@@ -444,6 +498,75 @@ $("addBtn").onclick = () => {
   act("add", { name, n }); $("addName").value = ""; $("addN").value = "1";
 };
 $("addName").onkeydown = (e) => { if (e.key === "Enter") $("addBtn").click(); };
+
+// ---------- v13 (Wunsch m00ri): Wer ist gerade auf der Seite? ----------
+// Jede offene Seite meldet sich über MQTT (retained, ein Thema pro Browser: <Topic>-p/<pid>), signiert mit dem Booster-Schlüssel.
+// Aktiv = in den letzten 30 Sekunden auf der Seite (Tab offen und im Vordergrund); solange das so ist, alle 10 s ein Lebenszeichen.
+// Mit Twitch angemeldet = Name bekannt; angemeldet, aber gerade nicht auf der Seite = inaktiv („zuletzt vor …“, bis 12 Std).
+// Ohne Twitch-Anmeldung gibt es keinen Namen: solche Seiten zählen nur, solange sie aktiv sind. Raus geht nur der Twitch-Name, nie Token oder Code.
+const PRES_ON = 30000, PRES_KEEP = 12 * 3600000, PRES_BEAT = 10000;
+let pid = ""; try { pid = localStorage.getItem(LS + ":pid") || ""; } catch (e) {}
+if (!/^[a-z0-9]{10}$/.test(pid)) { pid = rid(); try { localStorage.setItem(LS + ":pid", pid); } catch (e) {} }
+const pres = new Map();                                            // pid → { name, m, at (zuletzt auf der Seite), st (Sendezeit der Meldung, Reihenfolge) }
+let presKey = null, presVisAt = document.visibilityState !== "hidden" ? Date.now() : 0;   // presVisAt: zuletzt sichtbar (0 = im Hintergrund geöffnet, noch nie angesehen)
+const presSign = (p) => hmacHex(KEY2, "booster-p|" + p);          // Booster-Schlüssel: haben alle (Mods über den Link, m00ri über den Hauptcode)
+const presName = () => (tw.token && /^[A-Za-z0-9_]{1,25}$/.test(tw.login || "") ? tw.login : "");
+const presMod = () => (tw.token ? tw.mod || "" : "");
+function presSend() {
+  if (!TOPIC) return;
+  const now = Date.now(), vis = document.visibilityState !== "hidden";
+  if (vis) presVisAt = now;
+  if (!presVisAt) return;                                          // noch nie angesehen: nichts melden
+  presKey = presName() + "|" + presMod();
+  const p = JSON.stringify({ c: "pres", a: { pid, name: presName(), m: presMod(), vis: vis ? 1 : 0, at: presVisAt }, t: now, n: rid() });   // im Hintergrund (z. B. Neuverbinden): at bleibt „zuletzt sichtbar“
+  const body = JSON.stringify({ p, s: presSign(p) });
+  links.forEach((l) => l.publish(TOPIC + "-p/" + pid, body, true));
+  onPres(body, false);                                             // sich selbst sofort eintragen
+}
+function presMaybe() { if (TOPIC && presKey !== null && presName() + "|" + presMod() !== presKey) presSend(); }   // an- oder abgemeldet: gleich melden
+function onPres(text, ret) {
+  if (typeof text !== "string" || text.length > 2000) return;
+  let env, p; try { env = JSON.parse(text); p = JSON.parse(env.p); } catch (e) { return; }
+  if (!p || p.c !== "pres" || !p.a || typeof env.p !== "string" || env.s !== presSign(env.p)) return;   // nicht mit dem Booster-Schlüssel signiert
+  const a = p.a, sat = Number(a.at) || 0, st = Number(p.t) || 0, id = String(a.pid || "");
+  if (!/^[a-z0-9]{10}$/.test(id) || !sat || !st) return;
+  const old = pres.get(id);
+  if (old && (old.st > st || (old.st === st && !ret))) return;     // ältere Meldung, oder dieselbe live nochmal (zweiter Broker, eigenes Echo, Mitschnitt)
+  const now = Date.now();
+  pres.set(id, { name: /^[A-Za-z0-9_]{1,25}$/.test(String(a.name || "")) ? String(a.name) : "", m: ["mod", "owner", "no"].includes(a.m) ? a.m : "",
+    at: a.vis && !ret ? now : Math.min(sat, now), st });           // sichtbar + live = gerade eben (eigene Uhr), sonst „zuletzt sichtbar“ laut Absender
+  renderPres();
+}
+function presStart() {
+  presSend();
+  setInterval(() => { if (document.visibilityState !== "hidden") presSend(); else renderPres(); }, PRES_BEAT);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && presVisAt) presVisAt = Date.now(); presSend(); });   // weg oder wieder da: sofort melden (bis eben war man da)
+  window.addEventListener("pagehide", () => presSend());
+}
+function renderPres() {
+  const el = $("who"); if (!el) return;
+  const now = Date.now(), by = new Map(); let anon = 0;
+  for (const [id, x] of pres) {
+    if (now - x.at > PRES_KEEP) continue;
+    if (!x.name) { if (id !== pid && now - x.at < PRES_ON) anon++; continue; }
+    const k = x.name.toLowerCase(), o = by.get(k);
+    if (!o) by.set(k, { name: x.name, m: x.m, at: x.at, me: id === pid });
+    else { if (x.at > o.at) { o.at = x.at; o.m = x.m; } if (id === pid) o.me = true; }
+  }
+  const list = [...by.values()].map((x) => ({ ...x, on: now - x.at < PRES_ON }));
+  list.sort((a, b) => (b.on - a.on) || (a.on ? a.name.localeCompare(b.name) : b.at - a.at));
+  const chip = (cls, txt, sub, title) => { const s = document.createElement("span"); s.className = "m " + cls; s.title = title; s.append(document.createElement("i"), txt); if (sub) { const sm = document.createElement("small"); sm.textContent = sub; s.append(sm); } return s; };
+  const lab = document.createElement("span"); lab.className = "wl"; lab.textContent = "Mods:";
+  const kids = [lab];
+  for (const x of list) {
+    const txt = x.name + (x.me ? " (du)" : "") + (x.m === "no" ? " · kein Mod" : "");
+    kids.push(x.on ? chip("on", txt, "", "gerade auf der Seite") : chip("off", txt, "zuletzt " + ago(now - x.at), "mit Twitch angemeldet, aber gerade nicht auf der Seite"));
+  }
+  if (anon) kids.push(chip("on", anon + " ohne Twitch-Anmeldung", "", "gerade auf der Seite, aber nicht mit Twitch angemeldet (darum kein Name)"));
+  if (!presName()) kids.push(chip("on", "du (ohne Twitch-Anmeldung)", "", "Mit Twitch anmelden, dann sehen die anderen deinen Namen"));
+  if (!links.some((l) => l.state === "open")) { const s = document.createElement("span"); s.textContent = "(die anderen sieht man nur mit MQTT-Verbindung)"; kids.push(s); }
+  el.replaceChildren(...kids);
+}
 
 // ---------- v10 (Wunsch m00ri): Mit Twitch anmelden, dann timeoutet TIMEOUT die Person auch wirklich ----------
 // Nur wer Mod bei lostkittn ist (oder Kittn selbst). Getimeoutet wird erst, wenn das Widget den Klick bestätigt hat
@@ -527,6 +650,7 @@ function twRender() {
     el.replaceChildren(sp("", "Twitch: " + (tw.login || "…")), st, lab, bt("Abmelden", "", twLogout));
   }
   if (twNote) { say("twMsg", twNote[0], twNote[1]); twNote = null; }
+  presMaybe();                                                     // v13: Name in der Mod-Anzeige gleich anpassen
 }
 async function twTimeout(tk, name, min) {                          // läuft erst nach „TIMEOUT …“ vom Widget
   if (!TW_ID || !tw.token || tw.auto === false || tw.mod === "no") return;
