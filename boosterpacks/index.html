@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kittn Booster · Fernbedienung</title>
+<!--
+  Fernbedienung für die Booster-Packs (15.12.2026, Wunsch m00ri). Abgezweigt von der Abhak-Seite der Booster-Liste
+  (booster/src/abhaken.tpl.html): Link-Zugang, MQTT + ntfy, signierte Befehle, Twitch-Anmeldung, Mods-Anwesenheit.
+  Öffentlich unter https://m00ri.github.io/streamwidgets/boosterpacks/ (ohne Code). Zugang nur über den Link
+  …/boosterpacks/#p=<Topic 24 hex><Schlüssel 24 hex> (per DM) oder den Hauptcode. Beides bleibt nur in diesem Browser.
+  Protokoll: SPEC.md Abschnitt 7 (Bereich „booster-packs|“, Topics „bp-…“). Gebaut mit src/build.js.
+  Test ohne Netz: ?netz=aus (kein MQTT, kein ntfy, Befehle landen in TESTLOG).
+-->
+<style>
+  :root { --gold: #ffc93c; --bg: #0f0b22; --card: #1b1540; --card2: #251c55; --line: #3d3278; --txt: #f6f3ff; --dim: #aea6d2;
+          --ok: #3fdd6e; --warn: #ff9f43; --bad: #ff4d64; --lila: #9147ff; --pink: #ff4fb8; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: radial-gradient(1100px 520px at 50% -180px, #3a1d7a 0%, rgba(15, 11, 34, 0) 70%), var(--bg); color: var(--txt);
+         font: 16px/1.45 "Segoe UI", system-ui, Arial, sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 16px 12px 96px; }
+  h1 { margin: 0 0 2px; font-size: 27px; font-weight: 900; letter-spacing: .4px; }
+  h1 span { background: linear-gradient(90deg, #ffd76a, #ff4fb8 55%, #b45cff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { margin: 0 0 12px; color: var(--dim); font-size: 14px; }
+  .conn { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-bottom: 8px; font-size: 14px; color: var(--dim); }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--bad); margin-right: 6px; vertical-align: -1px; }
+  .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); }
+  .ver { font-size: 12px; color: var(--dim); opacity: .85; }
+  .card { background: linear-gradient(180deg, var(--card2), var(--card) 140px); border: 1px solid var(--line); border-radius: 16px; padding: 12px; margin-bottom: 14px;
+          box-shadow: 0 6px 22px rgba(0, 0, 0, .35); }
+  .kopf { display: flex; align-items: center; gap: 10px; margin: 0 2px 8px; }
+  .kopf h2, summary.kopf { margin: 0; font-size: 18px; font-weight: 900; letter-spacing: 1px; color: var(--gold); text-transform: uppercase; }
+  .kopf .zahl { margin-left: auto; color: var(--dim); font-weight: 700; font-size: 14px; }
+  h3 { margin: 14px 2px 6px; font-size: 15px; letter-spacing: .5px; color: #ffe08a; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 9px 8px; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .tx { flex: 1 1 190px; min-width: 0; }
+  .t { font-weight: 800; font-size: 18px; overflow-wrap: anywhere; }
+  .info { display: block; color: var(--dim); font-size: 14px; overflow-wrap: anywhere; }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; justify-content: flex-end; align-items: center; max-width: 100%; }
+  button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: #2c2468; color: var(--txt); padding: 8px 13px; min-height: 40px; }
+  button:hover:not(:disabled) { background: #3a3082; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.go { background: linear-gradient(180deg, #7d3dff, #5a22d6); border-color: #a77bff; font-weight: 800; }
+  button.go:hover:not(:disabled) { background: linear-gradient(180deg, #8f55ff, #6a30e6); }
+  button.tb { background: linear-gradient(180deg, #ff4fb8, #c42a86); border-color: #ff8fd2; font-weight: 800; }
+  button.ok { background: #1c6a3b; border-color: #3fdd6e; font-weight: 800; }
+  button.ok:hover:not(:disabled) { background: #238049; }
+  button.to { background: #a3202d; border-color: #ff4d64; font-weight: 800; }
+  button.to:hover:not(:disabled) { background: #bf2734; }
+  button.klein { padding: 6px 10px; min-height: 36px; font-size: 14px; }
+  button.gross { display: block; width: 100%; padding: 12px; font-size: 18px; font-weight: 900; letter-spacing: .5px; margin: 2px 0 8px; }
+  button.twb { background: #6441a5; border-color: #9147ff; color: #fff; font-weight: 700; }
+  input, select, textarea { font: inherit; background: #0c0920; color: var(--txt); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; min-height: 40px; }
+  input[type=checkbox] { width: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; accent-color: var(--lila); vertical-align: middle; }
+  input.num { width: 72px; text-align: center; }
+  input.name { flex: 1 1 160px; min-width: 0; }
+  .empty { padding: 14px 8px; color: var(--dim); text-align: center; }
+  .busy { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255, 201, 60, .12); border: 1px solid rgba(255, 201, 60, .45); color: #ffe08a; font-weight: 700; }
+  .badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 6px; font-size: 12px; font-weight: 900; letter-spacing: .6px; vertical-align: 1px; }
+  .badge.e { background: #b45cff; color: #fff; box-shadow: 0 0 10px rgba(180, 92, 255, .6); }
+  .badge.l { background: linear-gradient(90deg, #fff6cc, #ffd76a, #f0a81e); color: #3b2706; box-shadow: 0 0 12px rgba(255, 201, 60, .7); }
+  .badge.r { background: var(--rc); color: #10131a; }
+  .gem { margin: 0 0 8px; padding: 9px 10px; border-radius: 10px; background: rgba(145, 71, 255, .14); border: 1px solid rgba(160, 107, 255, .5); }
+  .gem b { color: var(--gold); }
+  .gem .bar { height: 8px; margin-top: 6px; border-radius: 6px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+  .gem .bar i { display: block; height: 100%; background: linear-gradient(90deg, #b45cff, #ff4fb8); }
+  .af { border: 1px solid rgba(255, 255, 255, .06); border-left: 6px solid var(--rc, #aeb5bf); border-radius: 12px; margin: 7px 0; background: rgba(255, 255, 255, .035); }
+  .af:last-child { border-bottom: 1px solid rgba(255, 255, 255, .06); }
+  .af .l1 { display: flex; align-items: center; gap: 8px; }
+  .af .sym { font-size: 20px; flex: none; }
+  .af .wer { font-weight: 900; font-size: 17px; overflow-wrap: anywhere; }
+  .af .wer.offen { color: var(--warn); }
+  .af .was { font-size: 17px; font-weight: 600; }
+  .af .was b { color: var(--gold); font-size: 1.12em; }
+  .af .zeit { margin-left: 8px; font-variant-numeric: tabular-nums; font-weight: 800; color: #9fe8ff; }
+  .af .zeit.um { color: var(--warn); }
+  .af .rn { font-size: 11px; font-weight: 900; letter-spacing: 1px; color: var(--rc); margin-left: auto; white-space: nowrap; }
+  .to-row { border-left: 6px solid var(--bad); border-radius: 12px; margin: 7px 0; background: rgba(255, 77, 100, .08); }
+  .to-row .st { display: block; font-size: 14px; color: var(--dim); }
+  .to-row .st.b { color: var(--bad); } .to-row .st.g { color: var(--ok); }
+  .lhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0 2px 8px; font-size: 16px; }
+  .lhead b { font-size: 18px; }
+  .lhead .zt { margin-left: auto; color: var(--dim); font-size: 13px; }
+  .mks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding-top: 14px; }
+  .mk { position: relative; aspect-ratio: 5 / 7; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 2px;
+        padding: 6px 3px 5px; border-radius: 9px; border: 2px solid var(--rc); text-align: center; overflow: hidden; background: #191233;
+        background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 30%, #0d0a1f), #0d0a1f 75%); box-shadow: 0 0 8px color-mix(in srgb, var(--rc) 45%, transparent); }
+  .mk .mk-kat { font-size: 18px; line-height: 1; }
+  .mk .mk-t { font-size: 11px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; hyphens: auto; }
+  .mk .mk-w { font-size: 13px; font-weight: 900; color: var(--rh); }
+  .mk .mk-r { font-size: 7.5px; font-weight: 900; letter-spacing: .4px; color: var(--rc); }
+  .mk .mk-g { font-size: 8px; letter-spacing: 1px; color: var(--rc); line-height: 1; }
+  .mk.pick { transform: translateY(-8px) scale(1.06); border-width: 3px; box-shadow: 0 0 0 2px #fff, 0 0 18px var(--rc); overflow: visible; }
+  .mk.weg { opacity: .55; }
+  .mk .mk-p { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); padding: 1px 6px; border-radius: 6px; background: #fff; color: #1a1030;
+              font-size: 9px; font-weight: 900; letter-spacing: .6px; white-space: nowrap; }
+  .lres { margin: 10px 2px 0; font-size: 16px; }
+  .lres b { color: var(--gold); }
+  .hist .row { padding: 7px 6px; font-size: 15px; }
+  .hist .zt { flex: none; width: 3.2em; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .hist .hn { font-weight: 800; overflow-wrap: anywhere; }
+  .hist .hk { color: var(--rc); font-weight: 800; }
+  .hist .chips { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: -1px; }
+  .hist .chips i { width: 10px; height: 14px; border-radius: 3px; background: var(--rc); opacity: .55; }
+  .hist .chips i.p { opacity: 1; box-shadow: 0 0 0 1.5px #fff; }
+  .tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; font-size: 12px; font-weight: 800; }
+  .tag.g { background: rgba(63, 221, 110, .16); color: var(--ok); } .tag.b { background: rgba(255, 77, 100, .16); color: var(--bad); }
+  .form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 8px 2px; }
+  .msg { min-height: 1.3em; font-size: 14px; color: var(--dim); }
+  .msg.b { color: var(--bad); } .msg.g { color: var(--ok); }
+  .msg:empty { min-height: 0; }
+  .hint { font-size: 13px; color: var(--dim); margin: 6px 2px; }
+  .hint code { color: #ffe08a; overflow-wrap: anywhere; }
+  .tw { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 10px; font-size: 14px; color: var(--dim); }
+  .tw .ok, .bot .ok { color: var(--ok); font-weight: 700; } .tw .no, .bot .no { color: var(--warn); font-weight: 700; }
+  .tw button { padding: 6px 12px; font-size: 14px; min-height: 36px; }
+  .bot { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font-size: 15px; }
+  .bot label { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; font-weight: 700; }
+  .who { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 0 0 10px; font-size: 14px; color: var(--dim); }
+  .who .wl { font-weight: 700; }
+  .who .m { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: #1a1638; color: var(--txt); }
+  .who .m.on { border-color: #2f7a4f; background: rgba(63, 221, 110, .12); }
+  .who .m.off { color: var(--dim); }
+  .who .m i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
+  .who .m.off i { background: transparent; border: 1.5px solid var(--dim); }
+  .who .m small { color: var(--dim); font-size: 12px; }
+  details > summary { cursor: pointer; list-style: none; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before { content: "▸ "; color: var(--dim); }
+  details[open] > summary::before { content: "▾ "; }
+  details.klein > summary { color: var(--dim); padding: 6px 2px; font-size: 15px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 14px; }
+  .feld { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--dim); }
+  .feld.quer { flex-direction: row; align-items: center; gap: 10px; color: var(--txt); font-size: 15px; cursor: pointer; }
+  .feld select, .feld input:not([type=checkbox]) { width: 100%; color: var(--txt); }
+  .feld.dirty select, .feld.dirty input, .odds.dirty input { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+  .odds { overflow-x: auto; }
+  .odds table { border-collapse: separate; border-spacing: 4px; width: 100%; min-width: 330px; }
+  .odds th { font-size: 11px; font-weight: 900; letter-spacing: .3px; color: var(--rc); text-align: center; }
+  .odds th.l, .odds td.l { text-align: left; color: var(--dim); font-size: 13px; font-weight: 600; letter-spacing: 0; }
+  .odds input { width: 100%; min-width: 44px; padding: 7px 2px; text-align: center; }
+  .odds td.e { text-align: center; font-weight: 800; color: var(--rc); font-variant-numeric: tabular-nums; }
+  .odds td.s { text-align: center; font-size: 13px; color: var(--dim); white-space: nowrap; }
+  .odds td.s.b { color: var(--bad); font-weight: 800; }
+  .save { position: sticky; bottom: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; padding: 8px; border-radius: 12px;
+          background: rgba(15, 11, 34, .92); border: 1px solid var(--line); }
+  .save .msg { flex: 1 1 160px; }
+  .foot { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 6px 2px 12px; color: var(--dim); font-size: 14px; }
+  .foot a { color: #c9b6ff; }
+  #toast { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(560px, calc(100% - 20px)); padding: 11px 14px; border-radius: 12px;
+           background: #231b4d; border: 1px solid var(--line); color: var(--txt); font-size: 15px; font-weight: 600; box-shadow: 0 8px 26px rgba(0, 0, 0, .55); z-index: 20; }
+  #toast.b { border-color: var(--bad); background: #3a1420; } #toast.g { border-color: var(--ok); background: #123222; }
+  [hidden] { display: none !important; }
+  @media (max-width: 480px) {
+    main { padding: 12px 8px 96px; }
+    .card { padding: 10px 8px; }
+    .row { padding: 9px 4px; }
+    .t { font-size: 17px; }
+    .btns { margin-left: 0; justify-content: flex-start; }
+    .af .btns, .to-row .btns { width: 100%; }
+    .mks { gap: 4px; }
+    .mk .mk-t { font-size: 9.5px; }
+    .mk .mk-w { font-size: 11px; }
+    .mk .mk-r { font-size: 6px; letter-spacing: 0; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎴 <span>Kittn Booster</span></h1>
+  <p class="sub">Fernbedienung für m00ri und die Mods: Booster öffnen, Aufgaben abhaken, Verlauf sehen. Welche Karte zählt, entscheidet allein der Zufall im Overlay. Mods geben nur frei, wählen nichts aus.</p>
+
+  <section id="setup" class="card" hidden>
+    <b>Einrichtung</b>
+    <p class="hint">Am einfachsten: den Booster-Link von m00ri öffnen (kommt per DM), dann muss hier nichts rein. Sonst den Geheimcode oder den ganzen OBS-Link einfügen. Bleibt nur in diesem Browser.</p>
+    <div class="form"><input id="codeIn" class="name" type="password" autocomplete="off" placeholder="Booster-Link, Geheimcode oder OBS-Link"><button id="codeBtn" type="button">Speichern</button></div>
+    <div class="msg" id="codeMsg"></div>
+  </section>
+
+  <div id="app" hidden>
+    <div class="conn"><span><span class="dot" id="dMq"></span><span id="tMq">verbinde …</span></span><span><span class="dot" id="dW"></span><span id="tW">Overlay: noch keine Meldung</span></span><span class="ver" id="tVer"></span></div>
+    <div class="who" id="who" title="Grün = in den letzten 30 Sekunden auf der Seite · grau = mit Twitch angemeldet, aber gerade nicht auf der Seite"></div>
+    <div class="tw" id="tw"></div>
+    <div class="msg b" id="warn"></div>
+    <div class="msg" id="twMsg"></div>
+
+    <section class="card" id="secWl">
+      <div class="kopf"><h2>🎴 Warteliste</h2><span class="zahl" id="wlZahl"></span></div>
+      <div class="busy" id="busy" hidden></div>
+      <div class="gem" id="gemBox" hidden></div>
+      <button id="nextBtn" class="go gross" type="button" disabled>▶ Nächsten Booster öffnen</button>
+      <div id="wlList"><div class="empty">Warte auf das Overlay …</div></div>
+    </section>
+
+    <section class="card" id="secAf">
+      <div class="kopf"><h2>📋 Aufgaben</h2><span class="zahl" id="afZahl"></span></div>
+      <div id="afList"><div class="empty">Warte auf das Overlay …</div></div>
+    </section>
+
+    <section class="card" id="secLast">
+      <div class="kopf"><h2>🃏 Letzter Booster</h2></div>
+      <div id="lastBox"><div class="empty">Noch kein Booster geöffnet.</div></div>
+      <div id="toBox" hidden>
+        <h3>⏱ Timeouts</h3>
+        <div id="toList"></div>
+      </div>
+      <h3>Verlauf (letzte 20)</h3>
+      <div id="histList" class="hist"><div class="empty">Noch nichts geöffnet.</div></div>
+    </section>
+
+    <section class="card" id="secBot">
+      <div class="kopf"><h2>🤖 Bot-Konto</h2></div>
+      <div class="bot" id="botBox"></div>
+      <div class="msg" id="botMsg"></div>
+      <p class="hint">Automatische Timeouts: Mit einem eigenen Bot-Konto anmelden (muss Mod bei Kittn sein) und den Schalter anmachen. Dann führt DIESE Seite jeden neuen Timeout selbst aus: erst wenn alle Booster der Person offen sind (alle Timeout-Minuten zusammen), frühestens 4 s nach ihrem letzten Ziehen. Mehrere offene Seiten timeouten trotzdem nur einmal. Das Bot-Konto bleibt nur in diesem Browser, getrennt von deiner eigenen Twitch-Anmeldung.</p>
+    </section>
+
+    <section class="card" id="secPers">
+      <div class="kopf"><h2>👥 Personen &amp; Subs</h2></div>
+      <div id="persList"><div class="empty">Noch niemand.</div></div>
+      <div class="form"><input id="addName" class="name" maxlength="25" placeholder="Name"><input id="addN" class="num" type="number" min="1" max="500" value="5" aria-label="Subs"><button id="addBtn" type="button">Person hinzufügen</button></div>
+      <p class="hint">Steht der Name schon drin, kommen die Subs dazu. Je volle Booster-Menge entsteht ein Booster in der Warteliste.</p>
+      <details class="klein"><summary>Booster aus der Warteliste löschen</summary><div id="delList"></div></details>
+    </section>
+
+    <details class="card" id="secCfg">
+      <summary class="kopf">⚙ Einstellungen</summary>
+      <div class="grid" style="margin-top:10px">
+        <label class="feld" data-k="deck">Deck (Kartenauswahl)<select id="cDeck"></select></label>
+        <label class="feld" data-k="theme">Design<select id="cTheme"></select></label>
+        <label class="feld" data-k="every">Subs pro Booster (1–50)<input id="cEvery" type="number" min="1" max="50" step="1"></label>
+      </div>
+      <h3>Chancen je Karte</h3>
+      <p class="hint">Ein Booster hat 4 normale Plätze und 1 Garantie-Platz (mindestens SELTEN). Jede Zeile zusammen 100 %. Unten steht, was das für die gezogene Karte heißt.</p>
+      <div class="odds" id="oddsBox">
+        <table>
+          <thead><tr><th class="l"></th><th style="--rc:#aeb5bf">GEW.</th><th style="--rc:#3fdd6e">UNGEW.</th><th style="--rc:#3f9dff">SELTEN</th><th style="--rc:#b45cff">EPISCH</th><th style="--rc:#ffd76a">LEGEND.</th><th class="l">Summe</th></tr></thead>
+          <tbody>
+            <tr><td class="l">4 normale Plätze</td><td><input id="oN0" type="number" min="0" max="100" step="0.1" inputmode="decimal"></td><td><input id="oN1" type="number" min="0" max="100" step="0.1" inputmode="decimal"></td><td><input id="oN2" type="number" min="0" max="100" step="0.1" inputmode="decimal"></td><td><input id="oN3" type="number" min="0" max="100" step="0.1" inputmode="decimal"></td><td><input id="oN4" type="number" min="0" max="100" step="0.1" inputmode="decimal"></td><td class="s" id="sN"></td></tr>
+            <tr><td class="l">Garantie-Platz</td><td class="e" style="--rc:var(--dim)">–</td><td class="e" style="--rc:var(--dim)">–</td><td><input id="oG2" type="number" min="0" max="100" step="0.1" inputmode="decimal"></td><td><input id="oG3" type="number" min="0" max="100" step="0.1" inputmode="decimal"></td><td><input id="oG4" type="number" min="0" max="100" step="0.1" inputmode="decimal"></td><td class="s" id="sG"></td></tr>
+            <tr><td class="l">Gezogene Karte</td><td class="e" id="ef0" style="--rc:#aeb5bf"></td><td class="e" id="ef1" style="--rc:#3fdd6e"></td><td class="e" id="ef2" style="--rc:#3f9dff"></td><td class="e" id="ef3" style="--rc:#b45cff"></td><td class="e" id="ef4" style="--rc:#ffd76a"></td><td class="s"></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="form"><button id="cStd" type="button" class="klein">Standard (52/32/10/5/1 + 70/24/6)</button></div>
+      <h3>Gift-Bombs</h3>
+      <div class="grid">
+        <label class="feld" data-k="bomb50">Ab 50 Subs: Chance auf EPIC-BOOSTER (%)<input id="cB50" type="number" min="0" max="100" step="1"></label>
+        <label class="feld" data-k="bomb100">Ab 100 Subs: Chance auf LEGENDÄR-BOOSTER (%, sonst EPIC)<input id="cB100" type="number" min="0" max="100" step="1"></label>
+      </div>
+      <h3>Personen</h3>
+      <div class="grid">
+        <label class="feld" data-k="pmode">Wer macht die Aufgaben?<select id="cPmode"></select></label>
+        <label class="feld" data-k="names">Namen der Runde (bis 12, mit Komma)<input id="cNames" type="text" maxlength="260" placeholder="Kittn, m00ri, Lea"></label>
+      </div>
+      <h3>Gemeinschafts-Booster</h3>
+      <div class="grid">
+        <label class="feld quer" data-k="gem"><input id="cGem" type="checkbox"> Gemeinschafts-Booster (alle Subs füllen EINE Leiste)</label>
+        <label class="feld" data-k="ziel">Ziel der Leiste (Subs)<input id="cZiel" type="number" min="2" max="50" step="1"></label>
+      </div>
+      <p class="hint">Aus = jede Person sammelt eigene Booster. An = alle füllen zusammen eine Leiste, der Booster gehört allen, die beigetragen haben (Timeout trifft jeden davon).</p>
+      <h3>Anzeige im Stream</h3>
+      <div class="grid">
+        <label class="feld" data-k="eckeA">Aufgaben-Liste<select id="cEckeA"></select></label>
+        <label class="feld" data-k="eckeW">Booster-Warteliste<select id="cEckeW"></select></label>
+      </div>
+      <h3>Karten</h3>
+      <label class="feld quer" data-k="subs"><input id="cSubs" type="checkbox"> Gift-Sub-Karten im Deck („Kittn verschenkt N Subs an den Chat“)</label>
+      <div class="save"><button id="cSave" class="ok" type="button">✔ Übernehmen</button><button id="cReset" type="button">Verwerfen</button><span class="msg" id="cMsg"></span></div>
+      <h3>Test (ohne Besitzer, zählt nicht für Personen)</h3>
+      <div class="form"><button type="button" class="klein" data-test="normal">Test-Booster</button><button type="button" class="klein" data-test="epic">Test EPIC-BOOSTER</button><button type="button" class="klein" data-test="legendaer">Test LEGENDÄR-BOOSTER</button></div>
+    </details>
+
+    <div class="foot">
+      <button id="shareBtn" type="button" class="klein">🔗 Link für Mods kopieren</button><span>nur per DM schicken, nie in den Chat</span>
+      <a id="regelLink" href="regeln/" target="_blank" rel="noopener">Regeln &amp; Chancen (öffentlich)</a>
+    </div>
+    <details class="klein">
+      <summary>Zugang</summary>
+      <p class="hint" id="codeSrc"></p>
+      <button id="codeChange" type="button" class="klein">Anderen Link oder Code eintragen</button>
+    </details>
+  </div>
+</main>
+<div id="toast" hidden></div>
+<script>
+"use strict";
+// ---------- SHA-256 / HMAC ohne crypto.subtle (wie im Metro-Rad, läuft auch in OBS file://) ----------
+const SHA_K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+function sha256(msg) {                                            // msg: Uint8Array → Uint8Array(32)
+  const l = msg.length, nb = ((l + 9 + 63) >> 6) << 6, m = new Uint8Array(nb);
+  m.set(msg); m[l] = 0x80;
+  const dv = new DataView(m.buffer);
+  dv.setUint32(nb - 4, (l * 8) >>> 0); dv.setUint32(nb - 8, Math.floor(l / 0x20000000));
+  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19], W = new Uint32Array(64);
+  const r = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let o = 0; o < nb; o += 64) {
+    for (let i = 0; i < 16; i++) W[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) { const a = W[i - 15], b = W[i - 2]; W[i] = (W[i - 16] + (r(a, 7) ^ r(a, 18) ^ (a >>> 3)) + W[i - 7] + (r(b, 17) ^ r(b, 19) ^ (b >>> 10))) >>> 0; }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + SHA_K[i] + W[i]) >>> 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+    H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+  }
+  const out = new Uint8Array(32), od = new DataView(out.buffer); H.forEach((v, i) => od.setUint32(i * 4, v)); return out;
+}
+const utf8 = (s) => new TextEncoder().encode(s);
+const hexOf = (b) => Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+function hmacHex(key, msg) {                                       // HMAC-SHA256(key, msg) als Hex
+  let k = utf8(key); if (k.length > 64) k = sha256(k);
+  const ip = new Uint8Array(64), op = new Uint8Array(64); ip.set(k); op.set(k);
+  for (let i = 0; i < 64; i++) { ip[i] ^= 0x36; op[i] ^= 0x5c; }
+  const mb = utf8(msg), inner = new Uint8Array(64 + mb.length); inner.set(ip); inner.set(mb, 64);
+  const ih = sha256(inner), outer = new Uint8Array(96); outer.set(op); outer.set(ih, 64);
+  return hexOf(sha256(outer));
+}
+
+/* mqtt-mini.js – winziger MQTT-3.1.1-Client für den Browser über WebSocket (Subprotokoll "mqtt").
+ * Senden nur mit QoS 0, Abos mit QoS 0, Clean Session, kein Login. Keine Module, nur EINE globale Funktion.
+ *
+ *   const l = mqttLink("wss://broker.example:8884/mqtt", {
+ *     onMessage(topic, text, retained) {}, onState(s) {} // s = "connecting" | "open" | "closed"
+ *   });
+ *   l.subscribe("a/b");  l.publish("a/b", "hallo", true);  l.state;  l.url;  l.close();
+ */
+function mqttLink(url, { onMessage, onState, keepalive = 30 } = {}) {
+  const enc = new TextEncoder(), dec = new TextDecoder("utf-8", { ignoreBOM: true }); // BOM nicht schlucken
+  const ka = Math.min(65535, Math.max(1, Math.round(+keepalive) || 30)); // Keepalive in Sekunden (u16)
+  const subs = new Set();                    // gemerkte Topics → nach jedem (Re-)Connect neu abonnieren
+  let cid = "mr-";                           // zufällige Client-ID: "mr-" + 10 Zeichen (13 ≤ 23)
+  for (let i = 0; i < 10; i++) cid += "abcdefghijklmnopqrstuvwxyz0123456789"[Math.random() * 36 | 0];
+
+  let ws = null, state = "closed", ready = false, ended = false;
+  let rx = new Uint8Array(0);                // Eingangspuffer für unvollständige Pakete
+  let backoff = 1000, retryT = 0, tick = 0, lastRx = 0, lastPing = 0, pid = 0;
+
+  // Zustand melden – nur bei Änderung, Fehler im Callback bleiben drinnen
+  function setState(s) {
+    if (s === state) return;
+    state = s;
+    try { onState && onState(s); } catch (e) { console.error("mqttLink onState:", e); }
+  }
+
+  // ---------- Paketbau ----------
+  const u16 = (n) => Uint8Array.of(n >> 8 & 255, n & 255);
+  function str(s) {                          // UTF-8-String mit 2-Byte-Längenpräfix
+    const b = enc.encode(s);
+    if (b.length > 65535) throw new Error("zu lang");
+    const o = new Uint8Array(b.length + 2); o.set(u16(b.length)); o.set(b, 2); return o;
+  }
+  function pkt(head, ...parts) {             // fester Header + Remaining Length (Varint, 1–4 Byte) + Teile
+    let n = 0; for (const p of parts) n += p.length;
+    const h = [head];
+    let r = n; do { h.push(r > 127 ? (r & 127) | 128 : r); r = Math.floor(r / 128); } while (r > 0);
+    const out = new Uint8Array(h.length + n); out.set(h);
+    let o = h.length; for (const p of parts) { out.set(p, o); o += p.length; }
+    return out;
+  }
+  function send(bytes) {                     // true, wenn an einen offenen Socket übergeben
+    try { if (ws && ws.readyState === 1) { ws.send(bytes); return true; } } catch (e) {}
+    return false;
+  }
+  function sendSubs(topics) {                // EIN SUBSCRIBE mit allen Topics, jeweils QoS 0
+    if (!topics.length) return;
+    pid = pid % 65535 + 1;                   // Packet-ID 1…65535
+    const parts = []; for (const t of topics) parts.push(str(t), Uint8Array.of(0));
+    send(pkt(0x82, u16(pid), ...parts));
+  }
+
+  // ---------- Verbindung ----------
+  function connect() {
+    if (ended) return;
+    retryT = 0; ready = false; rx = new Uint8Array(0); lastRx = lastPing = Date.now();
+    setState("connecting");
+    let s;
+    try { s = new WebSocket(url, "mqtt"); s.binaryType = "arraybuffer"; } catch (e) { return drop(null); }
+    ws = s;
+    // CONNECT: "MQTT", Level 4, Flags 0x02 (Clean Session), Keepalive, Client-ID
+    s.onopen = () => { if (s === ws) send(pkt(0x10, str("MQTT"), Uint8Array.of(4, 2), u16(ka), str(cid))); };
+    s.onmessage = (e) => {
+      if (s !== ws || !(e.data instanceof ArrayBuffer)) return;
+      lastRx = Date.now();                   // jedes eingehende Byte zählt als Lebenszeichen
+      try { onData(new Uint8Array(e.data)); } catch (err) { drop(s); }
+    };
+    s.onclose = s.onerror = () => drop(s);
+    clearInterval(tick);                     // Wächter läuft ab Verbindungsversuch (fängt auch hängende Connects)
+    tick = setInterval(() => {
+      const now = Date.now();
+      if (now - lastRx > 2000 * ka) return drop(ws);                     // 2× Keepalive Funkstille → neu
+      if (ready && now - lastPing >= 800 * ka) { lastPing = now; send(Uint8Array.of(0xc0, 0)); } // PINGREQ
+    }, Math.min(1000, 200 * ka));
+  }
+
+  // Verbindung verwerfen; wenn nicht endgültig geschlossen: Neuversuch mit Backoff 1, 2, 4 … 30 s
+  function drop(s) {
+    if (s !== ws) return;                    // Ereignis eines alten Sockets → ignorieren
+    ws = null; ready = false; clearInterval(tick);
+    if (s) { s.onopen = s.onmessage = s.onclose = s.onerror = null; try { s.close(); } catch (e) {} }
+    setState("closed");
+    if (!ended && !retryT) { retryT = setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 30000); }
+  }
+
+  // Eingangspuffer: Bytes sammeln und in ganze MQTT-Pakete zerlegen
+  // (mehrere Pakete in einem WS-Frame UND ein Paket über mehrere Frames verteilt)
+  function onData(d) {
+    if (rx.length) { const t = new Uint8Array(rx.length + d.length); t.set(rx); t.set(d, rx.length); d = t; }
+    const s = ws; let o = 0;
+    while (s === ws && d.length - o >= 2) {
+      let len = 0, mul = 1, i = o + 1, c = 128;
+      while (c & 128 && i < d.length && i - o <= 4) { c = d[i++]; len += (c & 127) * mul; mul *= 128; }
+      if (c & 128) { if (i - o > 4) return drop(s); break; } // Länge kaputt (>4 Byte) bzw. noch unvollständig
+      if (d.length < i + len) break;                          // Rest des Pakets kommt mit späteren Frames
+      handle(d[o], d.subarray(i, i + len));
+      o = i + len;
+    }
+    if (s === ws) rx = o ? d.slice(o) : d;
+  }
+
+  function handle(h, p) {
+    const type = h >> 4;
+    if (type === 2) {                        // CONNACK: Byte 2 = Returncode, ≠ 0 → Fehler, Reconnect
+      if (p.length < 2 || p[1] !== 0) return drop(ws);
+      ready = true; backoff = 1000;
+      sendSubs([...subs]);                   // erst neu abonnieren, dann "open" melden
+      setState("open");
+    } else if (type === 3) {                 // PUBLISH: Topic, bei QoS 1/2 Packet-ID überspringen
+      const qos = h >> 1 & 3, tl = p[0] << 8 | p[1];
+      let o = 2 + tl;
+      const topic = dec.decode(p.subarray(2, o));
+      if (qos) { send(pkt(qos === 1 ? 0x40 : 0x50, p.subarray(o, o + 2))); o += 2; } // PUBACK bzw. PUBREC
+      try { onMessage && onMessage(topic, dec.decode(p.subarray(o)), (h & 1) === 1); }
+      catch (e) { console.error("mqttLink onMessage:", e); }
+    } else if (type === 6) {                 // PUBREL (QoS 2) → PUBCOMP
+      send(pkt(0x70, p.subarray(0, 2)));
+    }                                        // SUBACK/PINGRESP: nichts zu tun (lastRx ist schon gesetzt)
+  }
+
+  setTimeout(connect, 0);                    // erst nach der Rückgabe verbinden (Callbacks kennen das Objekt)
+
+  return {
+    // QoS 0; false, wenn gerade nicht verbunden (es wird nichts zwischengespeichert)
+    publish(topic, text, retain = false) {
+      if (!ready) return false;
+      try { return send(pkt(retain ? 0x31 : 0x30, str(String(topic)), enc.encode(String(text ?? "")))); }
+      catch (e) { return false; }
+    },
+    // Topic merken; sofort abonnieren, falls verbunden, sonst beim nächsten Connect
+    subscribe(topic) {
+      try {
+        topic = String(topic); str(topic);
+        if (!subs.has(topic)) { subs.add(topic); if (ready) sendSubs([topic]); }
+      } catch (e) {}
+    },
+    // endgültig beenden: DISCONNECT, Socket zu, kein Reconnect mehr
+    close() {
+      ended = true; clearTimeout(retryT); retryT = 0;
+      if (ws) { send(Uint8Array.of(0xe0, 0)); drop(ws); } else setState("closed");
+    },
+    get state() { return state; },
+    get url() { return url; },
+  };
+}
+
+// Kartenkatalog (karten.json, beim Bauen eingesetzt). Ohne Katalog läuft die Seite auch, zeigt dann nur weniger Details.
+const KATALOG = (function () {
+  const k = [
+[{"id":"liegestuetze","kat":"sport","titel":"Liegestütze","art":"zahl","w":[3,5,10,15,20],"wer":"eins","gew":1.2,"text":"{wer} macht {n} Liegestütze."},{"id":"squats","kat":"sport","titel":"Squats","art":"zahl","w":[5,10,15,25,40],"wer":"alle","gew":1.2,"text":"Alle im Raum machen {n} Squats."},{"id":"hampel","kat":"sport","titel":"Hampelmänner","art":"zahl","w":[10,15,20,30,null],"wer":"eins","gew":1,"text":"{wer} macht {n} Hampelmänner."},{"id":"planke","kat":"sport","titel":"Planke","art":"sek","w":[15,30,45,60,null],"wer":"eins","gew":0.8,"text":"{wer} hält {n} Sek die Planke."},{"id":"flamingo","kat":"sport","titel":"Flamingo","art":"sek","w":[30,45,60,90,null],"wer":"alle","gew":0.8,"text":"Alle stehen {n} Sek auf einem Bein."},{"id":"timeout","kat":"timeout","titel":"Timeout","art":"timeout","w":[1,3,5,10,20],"wer":"besitzer","gew":3,"text":"{besitzer} bekommt {n} Min Timeout."},{"id":"subregen","kat":"subs","titel":"Subs von Kittn","art":"subs","w":[2,3,5,25,50],"wer":"kittn","gew":0.7,"text":"{kittn} verschenkt {n} Subs an den Chat."},{"id":"danke","kat":"aufgabe","titel":"Dankeschön","art":"einmal","w":[1,null,null,null,null],"wer":"kittn","gew":1,"text":"{kittn} bedankt sich persönlich bei {besitzer}."},{"id":"akzent","kat":"stimme","titel":"Akzent-Zeit","art":"min","w":[5,10,15,20,30],"wer":"eins","gew":1.3,"text":"{wer} spricht {n} Min mit einem Akzent vom Chat."},{"id":"fluestern","kat":"stimme","titel":"Flüstern","art":"min","w":[3,5,10,15,null],"wer":"eins","gew":0.9,"text":"{wer} darf {n} Min nur flüstern."},{"id":"reime","kat":"stimme","titel":"Reimzeit","art":"min","w":[3,5,10,15,null],"wer":"eins","gew":0.9,"text":"{wer} redet {n} Min nur in Reimen."},{"id":"nasezu","kat":"stimme","titel":"Nase zu","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.8,"text":"{wer} redet {n} Min mit zugehaltener Nase."},{"id":"kommentar","kat":"stimme","titel":"Live-Kommentar","art":"min","w":[3,5,10,15,null],"wer":"eins","gew":0.8,"text":"{wer} kommentiert {n} Min alles wie beim Fußball."},{"id":"damals","kat":"stimme","titel":"Damals 2026","art":"min","w":[5,10,15,null,null],"wer":"eins","gew":0.7,"text":"{wer} beginnt {n} Min jeden Satz mit „Damals 2026“.","decks":["silvester"]},{"id":"dritte","kat":"stimme","titel":"Dritte Person","art":"min","w":[5,10,15,20,null],"wer":"alle","gew":0.7,"text":"Alle reden {n} Min von sich in der dritten Person."},{"id":"lachverbot","kat":"aufgabe","titel":"Lachverbot","art":"min","w":[null,10,15,20,30],"wer":"kittn","gew":1,"text":"{kittn} darf {n} Min nicht lachen."},{"id":"schnurrbart","kat":"aufgabe","titel":"Schnurrbart","art":"min","w":[null,null,15,30,45],"wer":"kittn","gew":1,"text":"{kittn} trägt {n} Min einen aufgemalten Schnurrbart."},{"id":"chatrecht","kat":"aufgabe","titel":"Chat hat recht","art":"min","w":[null,10,20,30,null],"wer":"kittn","gew":0.8,"text":"{kittn} gibt dem Chat {n} Min immer recht."},{"id":"profilbild","kat":"aufgabe","titel":"Profilbild 24H","art":"einmal","w":[null,null,null,null,1],"wer":"kittn","gew":1,"text":"{besitzer} wählt {kittns} Profilbild für 24 Std."},{"id":"rede","kat":"aufgabe","titel":"Neujahrsrede","art":"einmal","w":[null,null,1,null,null],"wer":"besitzer","gew":1,"text":"{besitzer} wählt, wer eine Neujahrsrede hält.","decks":["silvester"]},{"id":"vorsatz","kat":"aufgabe","titel":"Vorsatz 2027","art":"einmal","w":[null,1,null,null,null],"wer":"eins","gew":0.8,"text":"{wer} schwört einen Vorsatz, den der Chat wählt.","decks":["silvester"]},{"id":"wuensche","kat":"aufgabe","titel":"Zwölf Wünsche","art":"einmal","w":[1,null,null,null,null],"wer":"eins","gew":0.8,"text":"{wer} nennt 12 Wünsche für 2027 in 12 Sek.","decks":["silvester"]},{"id":"dinner","kat":"aufgabe","titel":"Dinner for One","art":"min","w":[null,null,null,10,null],"wer":"eins","gew":1,"sb":"SCHWARZWEISS","text":"{wer} spielt {n} Min den Butler James.","decks":["silvester"]},{"id":"socken","kat":"aufgabe","titel":"Sockenhände","art":"min","w":[null,5,10,15,null],"wer":"eins","gew":0.8,"text":"{wer} trägt {n} Min Socken über den Händen."},{"id":"portraet","kat":"aufgabe","titel":"Porträt","art":"einmal","w":[null,1,null,null,null],"wer":"eins","gew":0.8,"text":"{wer} malt {besitzer} in 60 Sek."},{"id":"orakel","kat":"aufgabe","titel":"Alu-Orakel","art":"einmal","w":[null,1,null,null,null],"wer":"eins","gew":0.7,"text":"{wer} formt blind Alufolie, der Chat deutet sie.","decks":["silvester"]},{"id":"blickduell","kat":"joker","titel":"Blickduell","art":"einmal","w":[1,null,null,null,null],"wer":"zwei","gew":1,"text":"{wer} gegen {wer2}: Wer lacht, verliert."},{"id":"hampelduell","kat":"joker","titel":"Hampel-Duell","art":"einmal","w":[null,1,null,null,null],"wer":"zwei","gew":1,"text":"{wer} gegen {wer2}: 30 Sek Hampelmänner."},{"id":"tanzpause","kat":"joker","titel":"Tanzpause","art":"min","w":[1,2,3,null,null],"wer":"alle","gew":1,"text":"Alle im Raum tanzen {n} Min."},{"id":"mundfeuerwerk","kat":"joker","titel":"Mundfeuerwerk","art":"einmal","w":[1,null,null,null,null],"wer":"alle","gew":0.9,"text":"Alle machen 30 Sek Feuerwerk nur mit der Stimme.","decks":["silvester"]},{"id":"polonaise","kat":"joker","titel":"Polonaise","art":"einmal","w":[null,1,null,null,null],"wer":"alle","gew":0.9,"text":"Alle tanzen eine Polonaise durchs Bild.","decks":["silvester"]},{"id":"wort","kat":"joker","titel":"Verbotenes Wort","art":"min","w":[null,10,15,null,null],"wer":"alle","gew":0.8,"text":"Ein Wort vom Chat ist {n} Min für alle verboten."},{"id":"freeze","kat":"joker","titel":"Freeze","art":"min","w":[null,null,15,null,null],"wer":"alle","gew":0.9,"text":"{n} Min: Schreibt ein Mod „Freeze“, erstarren alle."},{"id":"stummfilm","kat":"joker","titel":"Stummfilm","art":"min","w":[null,null,3,5,null],"wer":"alle","gew":0.9,"sb":"SCHWARZWEISS","text":"Alle sind {n} Min stumm, der Chat schreibt Untertitel."},{"id":"gala","kat":"joker","titel":"Gala-Abend","art":"min","w":[null,null,null,15,20],"wer":"alle","gew":1,"text":"Alle siezen sich {n} Min mit Adelstitel."},{"id":"luftgitarre","kat":"joker","titel":"Luftgitarre","art":"sek","w":[30,45,60,90,null],"wer":"alle","gew":1,"text":"Alle spielen {n} Sek Luftgitarre."},{"id":"huepfen","kat":"joker","titel":"Hüpf-Joker","art":"sek","w":[15,30,45,60,null],"wer":"alle","gew":1,"text":"Alle hüpfen {n} Sek auf einem Bein.","decks":["silvester"]},{"id":"augenzu","kat":"joker","titel":"Augen zu!","art":"einmal","w":[null,1,null,null,null],"wer":"drei","gew":1,"text":"{wer} suchen, was die anderen verstecken.","decks":["silvester"]},{"id":"rollentausch","kat":"joker","titel":"Rollentausch","art":"min","w":[null,5,10,15,null],"wer":"zwei","gew":1,"text":"{wer} und {wer2}: {n} Min Rollentausch."},{"id":"zeitlupe","kat":"joker","titel":"Zeitlupe","art":"min","w":[1,2,3,5,null],"wer":"alle","gew":1,"text":"Alle bewegen sich {n} Min in Zeitlupe.","decks":["silvester"]},{"id":"spiegel","kat":"joker","titel":"Spiegelbild","art":"sek","w":[30,60,null,null,null],"wer":"zwei","gew":1,"text":"{wer} macht {wer2} {n} Sek alles nach."},{"id":"statuen","kat":"joker","titel":"Statuen","art":"einmal","w":[1,null,null,null,null],"wer":"alle","gew":1,"text":"Alle erstarren 20 Sek in der lustigsten Pose.","decks":["silvester"]},{"id":"tierchor","kat":"joker","titel":"Tierchor","art":"einmal","w":[1,null,null,null,null],"wer":"alle","gew":0.9,"text":"Alle machen das Tiergeräusch, das der Chat wählt."},{"id":"platztausch","kat":"joker","titel":"Platztausch","art":"min","w":[null,null,10,20,null],"wer":"alle","gew":0.9,"text":"Alle tauschen für {n} Min die Plätze.","decks":["silvester"]},{"id":"roboter","kat":"stimme","titel":"Roboter","art":"min","w":[3,5,10,15,null],"wer":"eins","gew":0.9,"text":"{wer} benimmt sich {n} Min wie ein Roboter."},{"id":"stillepost","kat":"joker","titel":"Stille Post","art":"einmal","w":[null,1,null,null,null],"wer":"alle","gew":0.8,"text":"Alle spielen Stille Post mit einem Satz vom Chat.","decks":["silvester"]},{"id":"gruppenfoto","kat":"joker","titel":"Gruppenfoto","art":"einmal","w":[null,null,1,null,null],"wer":"alle","gew":0.8,"text":"Alle stellen ein Thema vom Chat als Foto nach.","decks":["silvester"]},{"id":"m_messer","kat":"aufgabe","titel":"Nur Messer","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1.2,"text":"{kittn} kämpft {n} Min nur mit Messern.","decks":["metro"]},{"id":"m_lichtaus","kat":"aufgabe","titel":"Licht aus","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} spielt {n} Min ohne Taschenlampe.","decks":["metro"]},{"id":"m_chatwaffe","kat":"aufgabe","titel":"Chat-Waffe","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1.1,"text":"Der Chat wählt {n} Min lang {kittns} Waffe.","decks":["metro"]},{"id":"m_luftdruck","kat":"aufgabe","titel":"Luftdruck","art":"min","w":[null,5,10,15,null],"wer":"kittn","gew":0.8,"text":"{kittn} nutzt {n} Min nur Luftdruckwaffen.","decks":["metro"]},{"id":"m_rambo","kat":"aufgabe","titel":"Volle Attacke","art":"einmal","w":[1,null,null,null,null],"wer":"kittn","gew":1,"text":"{kittn} stürmt beim nächsten Kampf ohne Schleichen rein.","decks":["metro"]},{"id":"m_miautod","kat":"aufgabe","titel":"Miau-Tod","art":"einmal","w":[null,1,null,null,null],"wer":"kittn","gew":1,"text":"{kittn} miaut bis Kapitelende bei jedem Tod.","decks":["metro"]},{"id":"m_nachtsicht","kat":"aufgabe","titel":"Nachtsicht","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"sb":"NACHTSICHT","text":"{kittn} hat {n} Min Nachtsicht auf der Cam.","decks":["metro"]},{"id":"m_schwarzweiss","kat":"aufgabe","titel":"Schwarzweiß","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"sb":"SCHWARZWEISS","text":"{kittns} Cam ist {n} Min schwarzweiß.","decks":["metro"]},{"id":"m_funk","kat":"stimme","titel":"Funkspruch","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} beendet {n} Min jeden Satz mit „Over“.","decks":["metro"]},{"id":"m_vordemkrieg","kat":"stimme","titel":"Vor dem Krieg","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} beginnt {n} Min jeden Satz mit „Vor dem Krieg …“.","decks":["metro"]},{"id":"m_pengpeng","kat":"stimme","titel":"Peng Peng","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"text":"{kittn} macht {n} Min alle Schussgeräusche selbst.","decks":["metro"]},{"id":"m_fluchkasse","kat":"stimme","titel":"Fluchkasse","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1,"text":"{kittn} miaut {n} Min nach jedem Schimpfwort.","decks":["metro"]},{"id":"m_nachrichten","kat":"stimme","titel":"Nachrichten","art":"min","w":[5,10,15,null,null],"wer":"kittn","gew":0.9,"text":"{kittn} redet {n} Min wie eine Nachrichtensprecherin.","decks":["metro"]},{"id":"m_maske","kat":"stimme","titel":"Maskenstimme","art":"min","w":[null,5,10,15,null],"wer":"kittn","gew":0.8,"text":"{kittn} redet {n} Min mit schwerem Maskenatmen.","decks":["metro"]},{"id":"m_wetterfee","kat":"stimme","titel":"Wetterfee","art":"min","w":[null,5,10,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} sagt {n} Min lang das Tunnelwetter an.","decks":["metro"]},{"id":"m_einkauf","kat":"aufgabe","titel":"Subber-Einkauf","art":"einmal","w":[null,null,1,null,null],"wer":"besitzer","gew":1,"text":"{besitzer} bestimmt {kittns} nächsten Einkauf.","decks":["metro"]},{"id":"m_fuehrerin","kat":"aufgabe","titel":"Stadtführerin","art":"einmal","w":[null,1,null,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} führt den Chat bis Stationsende als Reisegruppe.","decks":["metro"]},{"id":"m_geister","kat":"aufgabe","titel":"Geisterjägerin","art":"einmal","w":[null,null,1,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} grüßt bis Level-Ende jeden Geist höflich.","decks":["metro"]},{"id":"m_emote","kat":"aufgabe","titel":"Emote-Spiegel","art":"min","w":[null,3,5,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} spielt {n} Min jedes Emote eines Mods nach.","decks":["metro"]},{"id":"m_ranger","kat":"aufgabe","titel":"Ranger-Gruß","art":"min","w":[5,10,null,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} salutiert {n} Min bei jedem neuen Sub.","decks":["metro"]}]
+  ][0];
+  return Array.isArray(k) ? k : [];
+})();
+
+const SEITE_VERSION = "15.12. v1";
+const $ = (id) => document.getElementById(id);
+const QS = new URLSearchParams(location.search);
+// Nur zum Testen: ?netz=aus = kein MQTT, kein ntfy; Befehle landen in TESTLOG (Konsole)
+const NETZ_AUS = QS.get("netz") === "aus";
+const TESTLOG = [];
+const LS = "boosterPacksSeite";
+
+// Raritäten (Farben laut recherche.md, kräftig) und Kategorien (nur Symbol, nie Raritätsfarbe)
+const RAR = [
+  { id: "gewoehnlich", n: "GEWÖHNLICH", k: "G", c: "#aeb5bf", h: "#eef1f5" },
+  { id: "ungewoehnlich", n: "UNGEWÖHNLICH", k: "U", c: "#3fdd6e", h: "#c9ffd8" },
+  { id: "selten", n: "SELTEN", k: "S", c: "#3f9dff", h: "#cfe8ff" },
+  { id: "episch", n: "EPISCH", k: "E", c: "#b45cff", h: "#f0d6ff" },
+  { id: "legendaer", n: "LEGENDÄR", k: "L", c: "#ffd76a", h: "#fff6cc" },
+];
+const KAT = { sport: "🏋️", timeout: "⏱️", subs: "💖", stimme: "🎤", aufgabe: "⭐", joker: "🃏" };
+const DECKS_STD = [["standard", "Standard"], ["silvester", "Silvester"], ["metro", "Metro"]];
+const THEMES_STD = [["shop", "Shop-Stil"], ["pocket", "Pocket-Stil"], ["kristall", "Kristall"]];
+const PMODES = [["aus", "Aus: Kittn bzw. alle im Raum"], ["spiel", "Spiel lost aus (Namen unten)"], ["wir", "Wir entscheiden (hier eintragen)"], ["schenker", "Schenker entscheidet (im Chat)"]];
+const ECKEN = ["oben rechts", "unten rechts", "oben links", "unten links"];
+const ECK_FAM = [["or", "ur", "ol", "ul"], ["tr", "br", "tl", "bl"], ["oben-rechts", "unten-rechts", "oben-links", "unten-links"], ["top-right", "bottom-right", "top-left", "bottom-left"], ["ro", "ru", "lo", "lu"]];
+const ODDS_STD = { n: [52, 32, 10, 5, 1], g: [0, 0, 70, 24, 6] };
+const CFG_STD = { deck: "silvester", theme: "shop", every: 5, bomb50: 50, bomb100: 25, pmode: "aus", names: [], gem: false, ziel: 5, eckeA: 0, eckeW: 0, subs: true };
+const KBYID = new Map(KATALOG.map((k) => [String(k.id), k]));
+const KBYTITEL = new Map(KATALOG.map((k) => [String(k.titel).toLowerCase(), k]));
+
+const arr = (x) => (Array.isArray(x) ? x : []);
+const rid = () => (Math.random().toString(36).slice(2, 12) + "0000000000").slice(0, 10);
+function h(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = String(txt); return e; }
+function btn(txt, cls, title, fn) { const b = h("button", cls, txt); b.type = "button"; if (title) b.title = title; b.onclick = () => fn(b); return b; }
+function setTxt(e, t) { t = String(t == null ? "" : t); if (e.textContent !== t) e.textContent = t; }
+function rarIdx(v) {
+  const n = Number(v);
+  if (v !== "" && v != null && Number.isInteger(n) && n >= 0 && n <= 4) return n;
+  const s = String(v || "").trim(), u = s.toUpperCase(), l = s.toLowerCase();
+  const i = RAR.findIndex((r) => r.n === u || r.k === u || r.id === l);
+  return i >= 0 ? i : 0;
+}
+function artOf(v) {
+  const s = String(v || "").toLowerCase();
+  if (/^epi/.test(s)) return "epic";
+  if (/^leg/.test(s)) return "legendaer";
+  return "normal";
+}
+function artBadge(art) {
+  const a = artOf(art);
+  if (a === "epic") return h("span", "badge e", "EPIC");
+  if (a === "legendaer") return h("span", "badge l", "LEGENDÄR");
+  return null;
+}
+function wertTxt(art, w) {
+  w = Number(w) || 0;
+  if (art === "zahl") return w + "×";
+  if (art === "min" || art === "timeout") return w + " Min";
+  if (art === "sek") return w + " s";
+  if (art === "subs") return w + " Subs";
+  return w > 1 ? w + "×" : "";
+}
+const kartArt = (typ, kat, art) => { if (art) return String(art); const k = KBYID.get(String(typ)); return k ? k.art : kat === "timeout" ? "timeout" : kat === "subs" ? "subs" : ""; };
+function zeitTxt(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000)), hh = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sk = s % 60, zz = (n) => String(n).padStart(2, "0");
+  return hh > 0 ? `${hh}:${zz(m)}:${zz(sk)}` : `${zz(m)}:${zz(sk)}`;
+}
+const ago = (ms) => ms < 60000 ? `vor ${Math.max(1, Math.round(ms / 1000))} s` : ms < 3600000 ? `vor ${Math.round(ms / 60000)} Min` : `vor ${Math.round(ms / 3600000)} Std`;
+const fmt = (x) => (Math.round(x * 10) / 10).toLocaleString("de-DE");
+const namesOf = (s) => String(s || "").split(/[,;\n]+/).map((x) => x.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 20)).filter(Boolean);
+const errish = (m) => /(nicht|kein|schon|bereits|fehl|ungültig|unbekannt|falsch|zu viele|vergeben|abgelehnt|gesperrt)/i.test(String(m || ""));
+const claimNo = (m) => errish(m) || /(andere|belegt|wartet|später|zu früh|noch nicht)/i.test(String(m || ""));
+
+let toastT = 0;
+function toast(cls, t) {
+  const e = $("toast"); e.className = cls || ""; e.textContent = t; e.hidden = !t;
+  clearTimeout(toastT); if (t) toastT = setTimeout(() => { e.hidden = true; }, cls === "b" ? 9000 : 6000);
+}
+function say(id, cls, t) { const e = $(id); e.className = "msg" + (cls ? " " + cls : ""); e.textContent = t || ""; }
+
+// Gleichbleibende Zeilen: vorhandene Elemente bleiben stehen und werden nur angepasst
+// (Eingaben behalten Fokus und Text, Knöpfe springen nicht weg, während jemand tippt).
+function syncList(box, items, make, update, emptyText) {
+  const rows = box._rows || (box._rows = new Map()), want = [], keys = new Set();
+  for (const it of items) {
+    if (keys.has(it.key)) continue;
+    keys.add(it.key);
+    let R = rows.get(it.key); if (!R) { R = make(it); R.key = it.key; rows.set(it.key, R); }
+    update(R, it); want.push(R.el);
+  }
+  for (const [k, R] of rows) if (!keys.has(k)) { rows.delete(k); R.el.remove(); }
+  if (!want.length && emptyText) { if (!box._empty) box._empty = h("div", "empty"); setTxt(box._empty, emptyText); want.push(box._empty); }
+  [...box.children].forEach((c) => { if (!want.includes(c)) c.remove(); });
+  want.forEach((el, i) => { if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null); });
+}
+
+// ---------- Zugang ----------
+let store = {}; try { store = JSON.parse(localStorage.getItem(LS) || "{}") || {}; } catch (e) { store = {}; }
+const saveStore = () => { try { localStorage.setItem(LS, JSON.stringify(store)); } catch (e) {} };
+function parseCode(raw) {
+  raw = String(raw || "").trim();
+  const lk = /[#&?]p=([0-9a-f]{48})(?![0-9a-f])/i.exec(raw) || /^([0-9a-f]{48})$/i.exec(raw);
+  if (lk) return { link: lk[1].toLowerCase() };
+  if (/[#&?]b=[0-9a-f]{48}/i.test(raw)) return { err: "Das ist der Link der Booster-Liste (TCG). Hier geht der Link für die Booster-Packs." };
+  const m = /[?&]remote=([^&#\s]+)/.exec(raw);
+  if (m) { try { raw = decodeURIComponent(m[1]); } catch (e) { raw = m[1]; } }
+  raw = raw.replace(/\s+/g, "").toLowerCase();
+  if (/^mod-/i.test(raw)) return { err: "Das ist ein Mod-Code fürs Rad. Hier geht der Booster-Link von m00ri." };
+  if (!/^[A-Za-z0-9_-]{12,64}$/.test(raw)) return { err: "Das sieht nicht nach dem Geheimcode aus." };
+  return { code: raw };
+}
+function codeFromOther() {
+  // Hauptcode aus der Metro-Fernbedienung oder der Booster-Liste im selben Browser (nur lesen, nie dort schreiben)
+  for (const [key, f] of [["metroRadFernbedienung", "secret"], ["boosterAbhaken", "secret"]]) {
+    try { const r = JSON.parse(localStorage.getItem(key) || "{}"); const p = parseCode(r && r[f]); if (p.code) return p.code; } catch (e) {}
+  }
+  return "";
+}
+function showSetup(msg) { $("setup").hidden = false; $("app").hidden = true; if (msg) say("codeMsg", "b", msg); }
+$("codeBtn").onclick = () => {
+  const p = parseCode($("codeIn").value);
+  if (p.err) { say("codeMsg", "b", p.err); return; }
+  store = p.link ? { link: p.link } : { secret: p.code }; saveStore(); $("codeIn").value = "";
+  try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+  location.reload();
+};
+$("codeIn").onkeydown = (e) => { if (e.key === "Enter") $("codeBtn").click(); };
+$("codeChange").onclick = () => { showSetup(); };
+
+const linkOf = (code) => hexOf(sha256(utf8("booster-packs|" + code))).slice(0, 24) + hmacHex(code, "booster-packs-link|1").slice(0, 24);
+let MAIN = "", KEY2 = "", SHARE = "", TOPIC = "", links = [], cur = null, insts = {}, t0 = Date.now();
+const pend = new Map();
+// Uhr des Overlays: skew = eigene Zeit − Overlay-Zeit (kleinster Wert der letzten frischen Meldungen)
+let skew = 0, liveAt = 0;
+const skews = [];
+const sign = (p) => hmacHex(MAIN || KEY2, "booster-packs|" + p);
+function statusOk(env) {
+  if (typeof env.p !== "string") return false;
+  if (MAIN && env.s === hmacHex(MAIN, "booster-packs|" + env.p)) return true;
+  if (typeof env.s2 === "string" && env.s2 === hmacHex(KEY2, "booster-packs|" + env.p)) return true;
+  return !MAIN && env.s === hmacHex(KEY2, "booster-packs|" + env.p);
+}
+function start(acc, src) {
+  const l = acc.link || linkOf(acc.code);
+  MAIN = acc.code || ""; TOPIC = "bp-" + l.slice(0, 24); KEY2 = l.slice(24);
+  SHARE = location.origin + location.pathname + "#p=" + l;
+  try { history.replaceState(null, "", location.pathname + location.search + "#p=" + l); } catch (e) {}
+  $("setup").hidden = true; $("app").hidden = false;
+  $("codeSrc").textContent = src === "link" ? "Zugang über den Booster-Link." : src === "other" ? "Hauptcode aus deiner Fernbedienung übernommen (gleicher Browser)." : "Hauptcode hier eingetragen.";
+  $("regelLink").href = /\.html$/.test(location.pathname) ? "regeln.html" : "regeln/";
+  const mq = NETZ_AUS || QS.get("mqtt") === "aus" ? [] : ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"];
+  links = mq.map((u) => mqttLink(u, {
+    onMessage: (topic, text, ret) => { if (topic === TOPIC + "-st") onStatus(text, !ret); else if (topic.startsWith(TOPIC + "-p/")) onPres(text, ret); },
+    onState: (s) => { renderConn(); if (s === "open") { send("hello"); presSend(); } },
+  }));
+  links.forEach((x) => { x.subscribe(TOPIC + "-st"); x.subscribe(TOPIC + "-p/+"); });
+  if (!NETZ_AUS) {
+    ntListen();
+    setInterval(() => { if (ntWs && Date.now() - ntLastIn > 130000) try { ntWs.close(); } catch (e) {} }, 30000);
+  }
+  setInterval(renderConn, 2000);
+  setInterval(tick, 1000);
+  renderConn();
+  presStart();
+  cfgInit();
+}
+
+// ---------- Verbindung: MQTT (zwei Broker) + ntfy als Rückfall, wie Booster-Liste ----------
+const NTFY = "https://ntfy.sh";
+let ntWs = null, ntRetry = 1000, ntLastIn = 0;
+const ntOpen = () => !!ntWs && ntWs.readyState === 1;
+function ntListen() {
+  let me; try { me = new WebSocket(NTFY.replace(/^http/, "ws") + "/" + TOPIC + "-st/ws?since=15m"); } catch (e) { setTimeout(ntListen, ntRetry); return; }
+  ntWs = me; ntLastIn = Date.now();
+  me.onopen = () => { ntRetry = 1000; ntLastIn = Date.now(); renderConn(); };
+  me.onmessage = (e) => {
+    ntLastIn = Date.now();
+    let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+    if (m.event === "message") onStatus(m.message, Date.now() - (Number(m.time) || 0) * 1000 < 8000);
+    else if (m.event === "open" && !links.length) send("hello");
+  };
+  me.onerror = () => { try { me.close(); } catch (x) {} };
+  me.onclose = () => { if (ntWs !== me) return; renderConn(); setTimeout(ntListen, ntRetry); ntRetry = Math.min(ntRetry * 2, 30000); };
+}
+function ntPost(body) {
+  if (NETZ_AUS) { TESTLOG.push(body); return Promise.resolve(true); }
+  return fetch(NTFY + "/" + TOPIC + "-cmd", { method: "POST", body }).then((r) => r.ok).catch(() => false);
+}
+function send(c, a) {
+  // Befehl signiert über MQTT (beide Broker) und/oder ntfy; das Overlay nimmt jede Nonce nur einmal
+  const n = rid(), p = JSON.stringify({ c, a: a || {}, t: Date.now(), n });
+  const body = JSON.stringify({ p, s: sign(p) });
+  const wMq = !(cur && cur.a && cur.a.mq === 0);
+  let ok = 0;
+  if (wMq) links.forEach((l) => { if (l.publish(TOPIC + "-cmd", body, false)) ok++; });
+  if (!ok) { ntPost(body); return { n, body, nt: true }; }
+  return { n, body, nt: false };
+}
+function act(c, a, b, ok) {
+  // ok(msg, status, nonce) läuft, wenn das Overlay geantwortet hat
+  const s = send(c, a), n = s.n, txt = b ? b.textContent : "";
+  if (b) { b.disabled = true; b.textContent = "…"; }
+  const back = () => { if (b && b.textContent === "…") { b.textContent = txt; b.disabled = false; } };
+  pend.set(n, { c, a, ok, back,
+    fb: s.nt ? 0 : setTimeout(() => { if (pend.has(n)) ntPost(s.body); }, 2500),
+    to: setTimeout(() => { pend.delete(n); back(); toast("b", "Keine Antwort vom Overlay. Läuft es in OBS?"); if (c === "tclaim") claimLost(a && a.id, "keine Antwort"); renderAll(); }, 12000),
+  });
+  return n;
+}
+function onStatus(text, live) {
+  if (typeof text !== "string" || text.length > 300000) return;
+  let env, p; try { env = JSON.parse(text); p = JSON.parse(env.p); } catch (e) { return; }
+  if (!p || p.c !== "status" || !p.a || typeof p.a !== "object" || !statusOk(env)) return;
+  const a = p.a;
+  if (a.inst) {
+    const at = Number(a.at) || 0, i = insts[a.inst] || (insts[a.inst] = { f: at, l: at });
+    i.f = Math.min(i.f, at); i.l = Math.max(i.l, at);
+    const lv = Object.values(insts).filter((x) => Date.now() - x.l - skew < 75000);
+    const two = lv.some((x) => lv.some((y) => x !== y && x.f < y.l && y.f < x.l));
+    say("warn", "b", two ? "Achtung: Zwei Overlays laufen gleichzeitig mit diesem Code (z. B. ein offener Test-Tab). Eins schließen, sonst springt alles." : "");
+  }
+  if (live && Number(a.at)) {
+    skews.push(Date.now() - Number(a.at)); if (skews.length > 6) skews.shift();
+    skew = Math.min(...skews); liveAt = Date.now();
+  }
+  if (cur && Number(p.t) < cur.t) return;
+  // ntfy-Kurzform lässt große Teile weg: dann gilt der letzte bekannte Stand
+  if (cur) for (const k of ["cfg", "people", "q", "act", "last", "hist", "gem"]) if (a[k] === undefined && cur.a[k] !== undefined) a[k] = cur.a[k];
+  cur = { t: Number(p.t) || 0, a, seen: Date.now() };
+  const r = a.reply && pend.get(a.reply);
+  if (r) {
+    pend.delete(a.reply); clearTimeout(r.to); clearTimeout(r.fb); r.back();
+    if (a.msg) toast(errish(a.msg) ? "b" : "g", String(a.msg));
+    if (r.ok) { try { r.ok(String(a.msg || ""), a, a.reply); } catch (e) { console.error(e); } }
+  }
+  renderAll();
+  renderConn();
+}
+function renderConn() {
+  const o = links.filter((l) => l.state === "open").length, nt = ntOpen();
+  if (NETZ_AUS) { $("dMq").className = "dot warn"; $("tMq").textContent = "Test ohne Netz (netz=aus)"; }
+  else {
+    $("dMq").className = "dot" + (o || nt ? " ok" : "");
+    $("tMq").textContent = o || nt ? `Verbunden (MQTT ${o}/${links.length} · ntfy ${nt ? "an" : "aus"})` : "Keine Verbindung, versuche es weiter …";
+  }
+  $("tVer").textContent = "Seite " + SEITE_VERSION + (cur && (cur.a.vt || cur.a.ver) ? " · Overlay " + String(cur.a.vt || cur.a.ver).slice(0, 30) : "");
+  if (!cur) { $("dW").className = "dot warn"; $("tW").textContent = Date.now() - t0 > 60000 ? "Overlay: keine Meldung. Läuft es in OBS? Sonst Zugang prüfen (unten)." : "Overlay: noch keine Meldung (läuft es in OBS?)"; return; }
+  const age = Date.now() - ((Number(cur.a.at) || 0) + skew || cur.seen), live = age < 75000;
+  $("dW").className = "dot" + (live ? (cur.a.chat === "ok" ? " ok" : " warn") : "");
+  $("tW").textContent = live ? `Overlay läuft · Chat: ${cur.a.chat === "ok" ? "verbunden" : String(cur.a.chat || "?")}` : `Overlay meldet sich nicht (zuletzt ${ago(age)}). Läuft OBS?`;
+}
+
+// ---------- Anzeige ----------
+function renderAll() {
+  if (!cur) return;
+  const a = cur.a;
+  renderWl(a); renderAf(a); renderTo(a); renderLast(a); renderHist(a); renderPers(a); cfgFill(); renderBot(); regelLink();
+}
+function regelLink() {
+  // Link zur öffentlichen Regelseite mit den aktuellen Einstellungen (nur Zahlen, nie Codes)
+  if (!curCfg()) return;
+  const o = oddsIn(), r = (x) => Math.round(Number(x) * 10) / 10;
+  const p = new URLSearchParams({ n: o.n.map(r).join(","), g: o.g.slice(2).map(r).join(","), b: [cfgVal("bomb50"), cfgVal("bomb100")].map(r).join(","),
+    e: String(everyNow()), d: String(cfgVal("deck") || ""), s: cfgVal("subs") === false || cfgVal("subs") === 0 ? "0" : "1", m: String(cfgVal("pmode") || "aus") });
+  const base = /\.html$/.test(location.pathname) ? "regeln.html" : "regeln/";
+  $("regelLink").href = base + "#" + p.toString().replace(/%2C/g, ",");
+}
+function peopleMap(a) { const m = new Map(); arr(a.people).forEach((e) => { if (Array.isArray(e) && e[0] != null) m.set(String(e[0]), e); }); return m; }
+const everyNow = () => Math.max(1, Math.round(Number(cfgVal("every"))) || 5);
+
+// WARTELISTE: je Person eine Zeile „Name · Subs · 🎴×n“, Öffnen = ihr erster Booster, Turbo = alle nacheinander im Turbo
+function renderWl(a) {
+  const q = arr(a.q).filter((e) => Array.isArray(e) && e[0] != null), P = peopleMap(a), groups = [], by = new Map();
+  for (const e of q) {
+    const pid = e[1] == null ? "" : String(e[1]), name = String(e[2] == null ? "?" : e[2]), k = pid === "gem" ? "gem:" + String(e[0]) : pid || "n:" + name.toLowerCase();
+    let g = by.get(k); if (!g) { g = { k, pid, name, packs: [] }; by.set(k, g); groups.push(g); }
+    g.packs.push({ id: e[0], art: artOf(e[3]) });
+  }
+  setTxt($("wlZahl"), q.length ? `${q.length} Booster` : "");
+  if ($("nextBtn").textContent !== "…") $("nextBtn").disabled = !q.length;
+  const busy = !!a.busy && a.busy !== "0", qo = Math.max(0, Math.round(Number(a.qopen) || 0));
+  $("busy").hidden = !busy && !qo;
+  const cu = a.cur && typeof a.cur === "object" && a.cur.owner ? ` (${a.cur.owner}${artOf(a.cur.art) === "epic" ? ", EPIC" : artOf(a.cur.art) === "legendaer" ? ", LEGENDÄR" : ""})` : "";
+  setTxt($("busy"), (busy ? "🎴 Öffnung läuft" + cu + " …" : "") + (qo ? ` ${qo} ${qo > 1 ? "weitere Öffnungen warten" : "weitere Öffnung wartet"}.` : ""));
+  syncList($("wlList"), groups.map((g) => ({ key: g.k, g, p: P.get(g.pid) })), mkWl, upWl, "Keine Booster in der Warteliste. Neue kommen von selbst.");
+  renderGem(a);
+}
+function mkWl() {
+  const R = { el: h("div", "row") }, tx = h("div", "tx"), bx = h("div", "btns");
+  R.t = h("span", "t"); R.info = h("span", "info");
+  R.open = btn("🎴 Öffnen", "go", "Den nächsten Booster dieser Person jetzt öffnen", (b) => { if (R.g.packs[0]) act("open", { id: R.g.packs[0].id }, b); });
+  R.turbo = btn("⚡ Turbo", "tb", "Alle Booster dieser Person nacheinander im Turbo öffnen", (b) => {
+    if (R.g.pid && R.g.pid !== "gem") act("open", { pid: R.g.pid, turbo: 1 }, b);
+    else R.g.packs.forEach((p, i) => act("open", { id: p.id, turbo: 1 }, i ? null : b));
+  });
+  tx.append(R.t, R.info); bx.append(R.open, R.turbo); R.el.append(tx, bx);
+  return R;
+}
+function upWl(R, it) {
+  R.g = it.g;
+  const n = it.g.packs.length, ep = it.g.packs.filter((p) => p.art === "epic").length, lg = it.g.packs.filter((p) => p.art === "legendaer").length;
+  setTxt(R.t, it.g.name);
+  const kids = [];
+  if (it.p && Number(it.p[2]) >= 0) kids.push(`${Number(it.p[2])} Subs · `);
+  kids.push(`🎴×${n}`);
+  if (ep) { const b = h("span", "badge e", "EPIC" + (ep > 1 ? " ×" + ep : "")); kids.push(b); }
+  if (lg) { const b = h("span", "badge l", "LEGENDÄR" + (lg > 1 ? " ×" + lg : "")); kids.push(b); }
+  const sig = JSON.stringify([it.p && it.p[2], n, ep, lg]);
+  if (R.sig !== sig) { R.sig = sig; R.info.replaceChildren(...kids); }
+  R.turbo.hidden = n < 2;
+}
+// Gemeinschafts-Booster: Leiste mit Beitragenden (Feld gem im Status, falls das Overlay es schickt)
+function renderGem(a) {
+  const on = !!cfgVal("gem"), g = a.gem && typeof a.gem === "object" ? a.gem : null, box = $("gemBox");
+  box.hidden = !on;
+  if (box.hidden) { box._sig = ""; return; }
+  const n = g ? Number(g.n != null ? g.n : g.subs) || 0 : 0, ziel = Math.max(1, Number(g && (g.ziel != null ? g.ziel : g.goal)) || Number(cfgVal("ziel")) || 5);
+  const wer = arr(g && (g.beitr || g.who || g.names || g.mit)).map((x) => Array.isArray(x) ? `${x[0]} (${x[1]})` : x && typeof x === "object" ? `${x.name} (${x.n})` : String(x)).filter(Boolean);
+  const sig = JSON.stringify([n, ziel, wer]);
+  if (box._sig === sig) return; box._sig = sig;
+  const t = h("div"); t.append("Gemeinschafts-Booster: ", h("b", "", `${Math.min(n, ziel)}/${ziel}`), wer.length ? " · " + wer.join(", ") : " · noch niemand");
+  const bar = h("div", "bar"), i = h("i"); i.style.width = Math.min(100, Math.round(100 * n / ziel)) + "%"; bar.append(i);
+  box.replaceChildren(t, bar);
+}
+
+// AUFGABEN: zusammengefasst je Person + Kartentyp, wie oben rechts im Overlay. Timeouts NIE hier (SPEC §9).
+const isTo = (e) => String(e[5]) === "timeout" || String(e[10]) === "timeout";
+function renderAf(a) {
+  const list = arr(a.act).filter((e) => Array.isArray(e) && e[0] != null && !isTo(e));
+  setTxt($("afZahl"), list.length ? `${list.length} offen` : "");
+  syncList($("afList"), list.map((e) => ({ key: String(e[0]), e })), mkAf, upAf, "Keine offenen Aufgaben.");
+  tickAf();
+}
+function mkAf() {
+  const R = { el: h("div", "row af") }, tx = h("div", "tx"), l1 = h("div", "l1"), l2 = h("div"), bx = h("div", "btns");
+  R.sym = h("span", "sym"); R.wer = h("span", "wer"); R.rn = h("span", "rn"); R.was = h("span", "was"); R.zeit = h("span", "zeit");
+  l1.append(R.sym, R.wer, R.rn); l2.append(R.was, R.zeit); tx.append(l1, l2);
+  R.go = btn("▶ Start", "go", "Countdown im Overlay starten", (b) => act("go", { id: R.id }, b));
+  R.pn = h("input", "num"); R.pn.type = "number"; R.pn.min = "1"; R.pn.step = "1"; R.pn.inputMode = "numeric"; R.pn.placeholder = "Anz."; R.pn.setAttribute("aria-label", "So viel ist schon erledigt");
+  R.pb = btn("− Teil", "", "So viel ist schon erledigt, der Rest bleibt stehen", (b) => {
+    const n = Math.round(Number(R.pn.value));
+    if (!(n >= 1)) { toast("b", "Erst eintragen, wie viel schon erledigt ist."); R.pn.focus(); return; }
+    if (n >= R.wert) act("done", { id: R.id }, b, () => { R.pn.value = ""; });
+    else act("part", { id: R.id, n }, b, () => { R.pn.value = ""; });
+  });
+  R.pn.onkeydown = (e) => { if (e.key === "Enter") R.pb.click(); };
+  R.wi = h("input", "name"); R.wi.maxLength = 70; R.wi.setAttribute("aria-label", "Wer macht die Aufgabe?");
+  R.wb = btn("OK", "", "Namen eintragen (mehrere mit Komma)", (b) => {
+    const names = namesOf(R.wi.value).slice(0, 3);
+    if (!names.length) { toast("b", "Name fehlt."); R.wi.focus(); return; }
+    act("who", { id: R.id, names }, b, () => { R.wi.value = ""; R.wOpen = false; });
+  });
+  R.wi.onkeydown = (e) => { if (e.key === "Enter") R.wb.click(); };
+  R.we = btn("✎ Wer", "klein", "Namen ändern", () => { R.wOpen = true; R.we.hidden = true; R.wi.hidden = R.wb.hidden = false; R.wi.focus(); });
+  R.done = btn("✔ erledigt", "ok", "Aufgabe ist erledigt", (b) => act("done", { id: R.id }, b));
+  bx.append(R.wi, R.wb, R.we, R.go, R.pn, R.pb, R.done);
+  R.el.append(tx, bx);
+  return R;
+}
+function needsWho(e) {
+  if (e.length > 15) return !!e[15] || (!!whoOf(e).length && canWho(e));
+  return canWho(e);
+}
+function canWho(e) {
+  const pm = String(cfgVal("pmode") || "aus");
+  if (pm !== "wir" && pm !== "schenker") return false;
+  const k = KBYID.get(String(e[1]));
+  if (k) return ["eins", "zwei", "drei"].includes(k.wer);
+  return !whoOf(e).length;
+}
+const whoOf = (e) => arr(e[6]).map((x) => String(x == null ? "" : x).trim()).filter((x) => x && !/^(\?|wer\??)$/i.test(x));
+function upAf(R, it) {
+  const e = it.e, r = rarIdx(e[3]), art = String(e[5] || kartArt(e[1], e[10]) || ""), titel = String(e[2] || "?"), w = Number(e[4]) || 0;
+  R.id = e[0]; R.wert = w; R.art = art; R.ende = Number(e[7]) || 0;
+  R.el.style.setProperty("--rc", RAR[r].c);
+  setTxt(R.sym, KAT[String(e[10])] || "⭐");
+  const who = whoOf(e), nw = needsWho(e);
+  const wahl = String(e[15] || ""), wahlTxt = wahl === "wir" ? "WER? Ihr entscheidet" : wahl ? `WER? ${wahl} entscheidet` : "WER?";
+  setTxt(R.wer, who.length ? who.map((x) => (/^alle( im raum)?$/i.test(x) ? "Alle" : x)).join(", ") : nw ? wahlTxt : String(e[8] || "Kittn"));
+  R.wer.classList.toggle("offen", !who.length && nw);
+  setTxt(R.rn, RAR[r].n);
+  let was = titel;
+  if (art === "zahl") was = `${w} ${titel}`;
+  else if (art === "subs") was = `${w} Subs an den Chat verschenken`;
+  else if (art === "min") was = `${titel} · ${w} Min`;
+  else if (art === "sek") was = `${titel} · ${w} s`;
+  else if (w > 1) was = `${titel} ×${w}`;
+  setTxt(R.was, was);
+  const teil = (art === "zahl" || art === "subs") && w > 1;
+  R.pn.hidden = R.pb.hidden = !teil;
+  if (teil) R.pn.max = String(w);
+  const zeigW = nw && (!who.length || R.wOpen || document.activeElement === R.wi);
+  R.wi.hidden = R.wb.hidden = !zeigW;
+  R.we.hidden = !nw || zeigW;
+  if (nw) R.wi.placeholder = who.length ? "ändern: " + who.join(", ") : "Wer? z. B. Lea";
+}
+function tickAf() {
+  const box = $("afList"); if (!box._rows) return;
+  const now = Date.now();
+  for (const R of box._rows.values()) {
+    const run = R.ende > 0, rest = R.ende + skew - now;
+    setTxt(R.zeit, run ? (rest > 0 ? zeitTxt(rest) : "Zeit um") : "");
+    R.zeit.classList.toggle("um", run && rest <= 0);
+    R.go.hidden = !(R.art === "sek" && !run);
+  }
+}
+
+// ---------- TIMEOUTS: nur im Verlauf-Bereich, Ausführen per Twitch (Bot automatisch oder Mod von Hand) ----------
+// Gegen doppelte Timeouts: erst tclaim ans Overlay, nur bei bestätigter Zusage ausführen, dann tx bzw. tfail.
+const tState = {}, firstSeen = {};
+function toInfo(e) {
+  const who = whoOf(e), name = String(e[8] || who[0] || "?"), min = Math.max(1, Math.round(Number(e[4]) || 1));
+  return { id: e[0], name, min, tk: String(e[9] == null ? "" : e[9]), claim: e[11] || 0, ab: Number(e[12]) || 0, warten: Number(e[18]) || 0 };
+}
+function renderTo(a) {
+  const list = arr(a.act).filter((e) => Array.isArray(e) && e[0] != null && isTo(e));
+  $("toBox").hidden = !list.length;
+  for (const e of list) if (!firstSeen[e[0]]) firstSeen[e[0]] = Date.now();
+  syncList($("toList"), list.map((e) => ({ key: String(e[0]), e })), mkTo, upTo, "");
+  tickTo();
+}
+function mkTo() {
+  const R = { el: h("div", "row to-row") }, tx = h("div", "tx"), bx = h("div", "btns");
+  R.t = h("span", "t"); R.st = h("span", "st"); tx.append(R.t, R.st);
+  R.run = btn("⏱ Timeout ausführen", "to", "Jetzt auf Twitch timeouten (mit deiner Twitch-Anmeldung als Mod oder dem Bot-Konto)", (b) => {
+    const acc = manAcc();
+    if (!acc) { toast("b", "Zum Ausführen oben mit Twitch anmelden (als Mod) oder das Bot-Konto anmelden. Sonst im Twitch-Chat von Hand timeouten und „von Hand erledigt“ drücken."); return; }
+    runTimeout(R.e, acc, "hand", b);
+  });
+  R.hand = btn("✔ von Hand erledigt", "klein", "Schon im Twitch-Chat von Hand getimeoutet: hier abhaken", (b) => {
+    const x = toInfo(R.e);
+    if (!confirm(`Ist ${x.name} schon ${x.min} Min getimeoutet (von Hand im Twitch-Chat)?`)) return;
+    runTimeout(R.e, null, "manuell", b);
+  });
+  bx.append(R.run, R.hand); R.el.append(tx, bx);
+  return R;
+}
+function upTo(R, it) {
+  R.e = it.e; R.id = it.e[0];
+  const x = toInfo(it.e);
+  setTxt(R.t, `⏱ ${x.min} Min Timeout für ${x.name}`);
+  if (R.run.textContent !== "…") setTxt(R.run, `⏱ Timeout ausführen (${x.min} Min für ${x.name})`);
+}
+function tickTo() {
+  const box = $("toList"); if (!box._rows) return;
+  const now = Date.now();
+  for (const R of box._rows.values()) {
+    const x = toInfo(R.e), s = tState[R.id], abL = x.ab ? x.ab + skew : 0;
+    let st = "Timeout offen", cls = "";
+    if (s && (s.st === "claim" || s.st === "run")) st = "wird gerade ausgeführt …";
+    else if (x.claim && x.claim !== CLAIM_ID) st = "wird gerade von einer anderen Seite ausgeführt …";
+    else if (x.warten > 0) st = `wartet, bis alle Booster von ${x.name} offen sind (noch ${x.warten}), dann alle Minuten zusammen`;
+    else if (abL > now) st = `Karte wird gezeigt, ausführen frühestens in ${Math.ceil((abL - now) / 1000)} s`;
+    else if (s && s.st === "fail") { st = "Timeout offen · ging nicht: " + s.err; cls = "b"; }
+    else if (String(R.e[13]) === "fail") { st = "Timeout offen · ging nicht" + (R.e[14] ? ": " + R.e[14] : "") + ". Bitte von Hand."; cls = "b"; }
+    else if (botAutoOn()) st = "Timeout offen · der Bot führt es gleich aus";
+    setTxt(R.st, st); R.st.className = "st" + (cls ? " " + cls : "");
+    const blocked = (s && (s.st === "claim" || s.st === "run")) || (x.claim && x.claim !== CLAIM_ID) || x.warten > 0 || abL > now;
+    if (R.run.textContent !== "…") R.run.disabled = !!blocked;
+    if (R.hand.textContent !== "…") R.hand.disabled = !!blocked;
+  }
+}
+function claimLost(id, why) { if (id != null && tState[id] && tState[id].st === "claim") tState[id] = { st: "lost", t: Date.now(), err: why }; }
+function runTimeout(e, acc, how, b) {
+  const x = toInfo(e), id = x.id, prev = x.claim;
+  const s = tState[id];
+  if (s && (s.st === "claim" || s.st === "run")) return;
+  tState[id] = { st: "claim", t: Date.now(), how };
+  act("tclaim", { id, by: CLAIM_ID }, b, async (msg, a, n) => {
+    const y = arr(a.act).find((z) => Array.isArray(z) && z[0] === id);
+    const c = y ? y[11] : 0;
+    const mine = !!y && (c === CLAIM_ID || c === n || (!!c && !prev && !claimNo(msg)));
+    if (!mine) { tState[id] = { st: "lost", t: Date.now() }; if (!y) toast("", "Timeout ist schon erledigt."); renderAll(); return; }
+    tState[id] = { st: "run", t: Date.now(), how };
+    tickTo();
+    const r = acc ? await twTimeout(acc, toInfo(y)) : { ok: true };
+    if (r.ok) {
+      tState[id] = { st: "ok", t: Date.now() };
+      act("tx", { id });
+      toast("g", acc ? `Twitch: ${x.name} ist ${x.min} Min getimeoutet ✓` : `Abgehakt: Timeout für ${x.name}`);
+    } else {
+      tState[id] = { st: "fail", t: Date.now(), err: String(r.err || "Fehler").slice(0, 100) };
+      act("tfail", { id, err: tState[id].err });
+      toast("b", `Timeout für ${x.name} ging nicht: ${tState[id].err}`);
+    }
+    renderAll();
+  });
+}
+function autoTimeouts() {
+  // Bot-Konto: neue Timeouts selbst ausführen, frühestens ab „ab“ (Overlay-Uhr) bzw. 4 s nach dem ersten Sehen
+  if (!cur || !botAutoOn() || Date.now() - liveAt > 75000) return;
+  const now = Date.now();
+  for (const e of arr(cur.a.act)) {
+    if (!Array.isArray(e) || e[0] == null || !isTo(e)) continue;
+    const x = toInfo(e), s = tState[x.id];
+    if (x.claim || x.warten > 0) continue;
+    if (s && !(s.st === "lost" && now - s.t > 65000)) continue;
+    const seen = firstSeen[x.id] || (firstSeen[x.id] = now);
+    const at = x.ab ? Math.max(x.ab + skew, seen) : seen + 4000;
+    if (now < at) continue;
+    runTimeout(e, twB, "bot", null);
+  }
+}
+
+// LETZTER BOOSTER: die 5 Karten (Rarität farbig) und die gezogene markiert
+function miniCard(c, picked, other) {
+  c = arr(c);
+  const r = rarIdx(c[2]), d = h("div", "mk" + (picked ? " pick" : other ? " weg" : ""));
+  d.style.setProperty("--rc", RAR[r].c); d.style.setProperty("--rh", RAR[r].h);
+  d.title = `${c[1] || "?"} · ${RAR[r].n}`;
+  d.append(h("span", "mk-kat", KAT[String(c[4])] || "⭐"), h("span", "mk-t", String(c[1] || "?")), h("span", "mk-w", wertTxt(kartArt(c[0], c[4], c[5]), c[3])), h("span", "mk-r", RAR[r].n), h("span", "mk-g", "◆".repeat(r + 1)));
+  if (picked) d.append(h("span", "mk-p", "GEZOGEN"));
+  return d;
+}
+function renderLast(a) {
+  const L = a.last && typeof a.last === "object" ? a.last : null, box = $("lastBox");
+  const sig = JSON.stringify(L);
+  if (box._sig === sig) return; box._sig = sig;
+  if (!L || !arr(L.cards).length) { box.replaceChildren(h("div", "empty", "Noch kein Booster geöffnet.")); return; }
+  const pick = Number(L.pick), cards = arr(L.cards), has = Number.isInteger(pick) && pick >= 0 && pick < cards.length;
+  const hd = h("div", "lhead"), ow = L.owner == null ? "" : Array.isArray(L.owner) ? L.owner.join(", ") : String(L.owner);
+  hd.append(h("b", "", ow || "Test-Booster"));
+  const bd = artBadge(L.art); if (bd) hd.append(bd);
+  if (Number(L.at)) hd.append(h("span", "zt", new Date(Number(L.at) + skew).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })));
+  const row = h("div", "mks");
+  cards.forEach((c, i) => row.append(miniCard(c, has && i === pick, has && i !== pick)));
+  const kids = [hd, row];
+  if (has) {
+    const c = arr(cards[pick]), r = rarIdx(c[2]), res = h("div", "lres"), who = Array.isArray(L.who) ? L.who.join(", ") : L.who ? String(L.who) : "";
+    const k = h("b", "", String(c[1] || "?")); k.style.color = RAR[r].c;
+    res.append("Gezogen: ", k, ` (${RAR[r].n})`, who ? " · für " + who : L.wahl ? (L.wahl === "wir" ? " · ihr entscheidet, wer" : ` · ${L.wahl} entscheidet, wer`) : "");
+    if (L.to === "test") res.append(h("span", "tag", "Test: kein Timeout"));
+    else if (L.to) res.append(h("span", "tag " + (L.to === "offen" ? "b" : "g"), L.to === "ok" ? "⏱ ausgeführt" : L.to === "erledigt" ? "⏱ abgehakt" : "Timeout offen"));
+    kids.push(res);
+  }
+  box.replaceChildren(...kids);
+}
+// VERLAUF: letzte 20 Öffnungen. Timeouts: „⏱ ausgeführt“ bzw. „Timeout offen“ (Knopf steht oben bei den Timeouts)
+function renderHist(a) {
+  const list = arr(a.hist).filter(Array.isArray).slice(0, 20);
+  const open = arr(a.act).filter((e) => Array.isArray(e) && isTo(e)).map((e) => toInfo(e).name.toLowerCase());
+  const box = $("histList"), sig = JSON.stringify([list, open, Math.round(skew / 60000)]);
+  if (box._sig === sig) return; box._sig = sig;
+  if (!list.length) { box.replaceChildren(h("div", "empty", "Noch nichts geöffnet.")); return; }
+  box.replaceChildren(...list.map((e) => {
+    const r = rarIdx(e[1]), row = h("div", "row"), at = Number(e[3]) || 0, kt = KBYTITEL.get(String(e[0] || "").toLowerCase());
+    row.style.setProperty("--rc", RAR[r].c);
+    row.append(h("span", "zt", at ? new Date(at + skew).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : ""));
+    const tx = h("span", "tx"), own = Array.isArray(e[2]) ? e[2].join(", ") : String(e[2] == null ? "" : e[2]);
+    tx.append(h("span", "hn", own || "Test"), " → ", h("span", "hk", String(e[0] || "?")), ` · ${RAR[r].n}`);
+    const bd = artBadge(e[4]); if (bd) tx.append(bd);
+    const cards = arr(e[5]);
+    if (cards.length) {
+      const ch = h("span", "chips"), pk = Number(e[6]);
+      cards.forEach((c, i) => { const q = h("i", i === pk ? "p" : ""); q.style.background = RAR[rarIdx(Array.isArray(c) ? c[2] : c)].c; ch.append(q); });
+      tx.append(ch);
+    }
+    const isT = String(e[11]) === "timeout" || String(e[4]) === "timeout" || (kt && kt.kat === "timeout") || /^timeout\b/i.test(String(e[0] || ""));
+    if (isT) {
+      const to = e.length > 8 ? String(e[8] || "") : open.includes(own.toLowerCase()) ? "offen" : "ok";
+      const tg = to === "ok" ? ["g", "⏱ ausgeführt"] : to === "erledigt" ? ["g", "⏱ abgehakt"] : to === "test" ? ["", "kein Timeout"] : ["b", "Timeout offen"];
+      tx.append(h("span", "tag " + tg[0], tg[1]));
+    }
+    if (Number(e[9])) tx.append(h("span", "tag", "Test"));
+    row.append(tx);
+    return row;
+  }));
+}
+
+// PERSONEN & SUBS
+function renderPers(a) {
+  const ppl = arr(a.people).filter((e) => Array.isArray(e) && e[0] != null), ev = everyNow();
+  syncList($("persList"), ppl.map((e) => ({ key: String(e[0]), e, ev })), mkPers, upPers, "Noch niemand.");
+  const q = arr(a.q).filter((e) => Array.isArray(e) && e[0] != null);
+  syncList($("delList"), q.map((e) => ({ key: String(e[0]), e })), mkDel, upDel, "Keine Booster in der Warteliste.");
+}
+function mkPers() {
+  const R = { el: h("div", "row") }, tx = h("div", "tx"), bx = h("div", "btns");
+  R.t = h("span", "t"); R.info = h("span", "info"); tx.append(R.t, R.info);
+  bx.append(btn("−1", "klein", "1 Sub weniger", (b) => act("sub", { pid: R.pid, d: -1 }, b)), btn("+1", "klein", "1 Sub mehr", (b) => act("sub", { pid: R.pid, d: 1 }, b)));
+  R.el.append(tx, bx);
+  return R;
+}
+function upPers(R, it) {
+  const e = it.e; R.pid = e[0];
+  setTxt(R.t, String(e[1] == null ? "?" : e[1]));
+  const subs = Number(e[2]) || 0, packs = Number(e[3]) || 0, rest = Number(e[4]) || 0;
+  setTxt(R.info, `${subs} Subs · 🎴×${packs}` + (cfgVal("gem") ? "" : ` · ${rest}/${it.ev} bis zum nächsten`) + (Number(e[6]) ? " · Test" : e[5] ? "" : " · von Hand"));
+}
+function mkDel() {
+  const R = { el: h("div", "row") };
+  R.t = h("span", "tx");
+  R.el.append(R.t, btn("🗑 löschen", "klein", "Diesen Booster aus der Warteliste löschen", (b) => { if (confirm(`Booster von ${R.name} wirklich löschen?`)) act("delpack", { id: R.id }, b); }));
+  return R;
+}
+function upDel(R, it) {
+  const e = it.e; R.id = e[0]; R.name = String(e[2] == null ? "?" : e[2]);
+  const a = artOf(e[3]), sig = R.name + "|" + a;
+  if (R.sig === sig) return; R.sig = sig;
+  const bd = artBadge(a); R.t.replaceChildren(R.name); if (bd) R.t.append(bd);
+}
+$("nextBtn").onclick = () => act("open", {}, $("nextBtn"));
+$("addBtn").onclick = () => {
+  const name = $("addName").value.trim(), n = Math.round(Number($("addN").value));
+  if (!name) { toast("b", "Name fehlt."); return; }
+  if (!(n >= 1 && n <= 500)) { toast("b", "Subs: 1 bis 500."); return; }
+  act("add", { name: name.slice(0, 25), n }, $("addBtn"), () => { $("addName").value = ""; });
+};
+$("addName").onkeydown = (e) => { if (e.key === "Enter") $("addBtn").click(); };
+document.querySelectorAll("[data-test]").forEach((b) => { b.onclick = () => act("test", { art: b.dataset.test }, b); });
+$("shareBtn").onclick = () => {
+  const ok = () => toast("g", "Link kopiert. Nur per DM schicken, nicht in den Chat.");
+  const show = () => { window.prompt("Link für die Mods (kopieren, nur per DM):", SHARE); };
+  try { navigator.clipboard.writeText(SHARE).then(ok, show); } catch (e) { show(); }
+};
+function tick() { tickAf(); tickTo(); autoTimeouts(); }
+
+// ---------- EINSTELLUNGEN ----------
+// Feldnamen laut SPEC §7 (deck, theme, every, odds, bomb50, bomb100, pmode, names). Neuere Felder (subs, gem, ziel, Ecken):
+// Die Seite schreibt sie unter dem Namen zurück, den das Overlay im Status benutzt (sonst eigene Standardnamen).
+const CFG_KEYS = {
+  deck: ["deck"], theme: ["theme", "thema", "design"], every: ["every"], odds: ["odds"], bomb50: ["bomb50"], bomb100: ["bomb100"],
+  pmode: ["pmode"], names: ["names"], subs: ["subs", "giftsubs", "giftSubs", "gsubs"],
+  gem: ["gem", "comm", "community", "gemeinschaft", "shared"], ziel: ["gemZiel", "ziel", "goal", "commGoal", "gemGoal"],
+  eckeA: ["eckeA", "cornerA", "posA", "ecke1"], eckeW: ["eckeW", "cornerW", "posW", "ecke2"],
+};
+const ECK_PAAR = ["ecken", "corners", "ecke", "pos"];
+const curCfg = () => (cur && cur.a.cfg && typeof cur.a.cfg === "object" ? cur.a.cfg : null);
+function ckey(name) { const c = curCfg(); if (c) for (const k of CFG_KEYS[name]) if (c[k] !== undefined) return k; return CFG_KEYS[name][0]; }
+function eckIn(v) { const s = String(v == null ? "" : v).toLowerCase(); for (const f of ECK_FAM) { const i = f.indexOf(s); if (i >= 0) return { i, f }; } return null; }
+function eckPaar() { const c = curCfg(); if (!c) return null; for (const k of ECK_PAAR) if (c[k] && typeof c[k] === "object") return k; return null; }
+function cfgVal(name) {
+  const c = curCfg();
+  if (!c) return CFG_STD[name];
+  if (name === "eckeA" || name === "eckeW") {
+    const pk = eckPaar(), w = name === "eckeW";
+    let v = c[ckey(name)];
+    if (pk) { const o = c[pk]; v = Array.isArray(o) ? o[w ? 1 : 0] : w ? (o.w != null ? o.w : o.wl) : (o.a != null ? o.a : o.af); }
+    const x = eckIn(v); return x ? x.i : 0;
+  }
+  const v = c[ckey(name)];
+  return v === undefined ? CFG_STD[name] : v;
+}
+function oddsIn() {
+  // Chancen aus dem Status lesen: {n:[5], g:[5|3]} oder [[5],[5|3]] oder nur [5] (Garantie dann Standard)
+  const o = curCfg() && curCfg().odds;
+  const g5 = (g) => (g.length === 3 ? [0, 0, ...g] : g.slice(0, 5)).map(Number);
+  if (Array.isArray(o) && o.length === 2 && Array.isArray(o[0]) && Array.isArray(o[1])) return { n: o[0].map(Number), g: g5(o[1]) };
+  if (Array.isArray(o) && o.length === 5 && !Array.isArray(o[0])) return { n: o.map(Number), g: ODDS_STD.g.slice() };
+  if (o && typeof o === "object") {
+    const ks = Object.keys(o).filter((k) => Array.isArray(o[k]));
+    let kn = ks.find((k) => /^(n|normal|norm|slots?|plaetze|p)$/i.test(k)), kg = ks.find((k) => /^(g|gar|garantie|guarantee|garant|last|letzte)$/i.test(k));
+    if (!kn) kn = ks.find((k) => k !== kg && o[k].length === 5 && (Number(o[k][0]) > 0 || Number(o[k][1]) > 0));
+    if (!kg) kg = ks.find((k) => k !== kn);
+    if (kn) return { n: o[kn].map(Number), g: kg ? g5(o[kg]) : ODDS_STD.g.slice() };
+  }
+  return { n: ODDS_STD.n.slice(), g: ODDS_STD.g.slice() };
+}
+function oddsOut(n, g) {
+  // In der Form zurückschreiben, die das Overlay schickt (Standard: { n: [5], g: [5] })
+  const o = curCfg() && curCfg().odds;
+  if (Array.isArray(o) && o.length === 2 && Array.isArray(o[0])) return [n, o[1].length === 3 ? g.slice(2) : g];
+  if (o && typeof o === "object" && !Array.isArray(o)) {
+    const ks = Object.keys(o).filter((k) => Array.isArray(o[k]));
+    let kn = ks.find((k) => /^(n|normal|norm|slots?|plaetze|p)$/i.test(k)), kg = ks.find((k) => /^(g|gar|garantie|guarantee|garant|last|letzte)$/i.test(k));
+    if (!kn) kn = ks.find((k) => k !== kg && o[k].length === 5 && (Number(o[k][0]) > 0 || Number(o[k][1]) > 0));
+    if (!kg) kg = ks.find((k) => k !== kn);
+    if (kn && kg) return { [kn]: n, [kg]: o[kg].length === 3 ? g.slice(2) : g };
+  }
+  return { n, g };
+}
+function listIn(v, std) {
+  // Listen der Decks/Themes mit Namen: [[id, Name]] · [{id, name}] · ["id"] · { id: Name }
+  let out = [];
+  if (Array.isArray(v)) out = v.map((x) => Array.isArray(x) ? [String(x[0]), String(x[1] || x[0])] : x && typeof x === "object" ? [String(x.id), String(x.name || x.n || x.id)] : [String(x), String(x)]);
+  else if (v && typeof v === "object") out = Object.keys(v).map((k) => [k, String(v[k] && typeof v[k] === "object" ? v[k].name || k : v[k] || k)]);
+  out = out.filter((x) => x[0] && x[0] !== "undefined");
+  return out.length ? out : std;
+}
+function fillSelect(sel, opts) {
+  const sig = JSON.stringify(opts);
+  if (sel._sig === sig) return; sel._sig = sig;
+  sel.replaceChildren(...opts.map(([v, t]) => { const o = h("option", "", t); o.value = v; return o; }));
+}
+const dirty = new Set();
+const FIELDS = {
+  deck: { el: "cDeck", get: (e) => e.value, set: (e, v) => { e.value = String(v); } },
+  theme: { el: "cTheme", get: (e) => e.value, set: (e, v) => { e.value = String(v); } },
+  every: { el: "cEvery", get: (e) => Math.round(Number(e.value)), set: (e, v) => { e.value = String(v); }, ok: (v) => v >= 1 && v <= 50, err: "Subs pro Booster: 1 bis 50." },
+  bomb50: { el: "cB50", get: (e) => Number(e.value), set: (e, v) => { e.value = String(v); }, ok: (v) => v >= 0 && v <= 100, err: "Bomb-Chance 50: 0 bis 100 %." },
+  bomb100: { el: "cB100", get: (e) => Number(e.value), set: (e, v) => { e.value = String(v); }, ok: (v) => v >= 0 && v <= 100, err: "Bomb-Chance 100: 0 bis 100 %." },
+  pmode: { el: "cPmode", get: (e) => e.value, set: (e, v) => { e.value = String(v); } },
+  names: { el: "cNames", get: (e) => namesOf(e.value).slice(0, 12), set: (e, v) => { e.value = arr(v).join(", "); } },
+  gem: { el: "cGem", get: (e) => e.checked, set: (e, v) => { e.checked = !!v; } },
+  ziel: { el: "cZiel", get: (e) => Math.round(Number(e.value)), set: (e, v) => { e.value = String(v); }, ok: (v) => v >= 2 && v <= 50, err: "Ziel der Leiste: 2 bis 50 Subs." },
+  eckeA: { el: "cEckeA", get: (e) => Number(e.value), set: (e, v) => { e.value = String(v); } },
+  eckeW: { el: "cEckeW", get: (e) => Number(e.value), set: (e, v) => { e.value = String(v); } },
+  subs: { el: "cSubs", get: (e) => e.checked, set: (e, v) => { e.checked = v !== false && v !== 0 && v !== "0"; } },
+};
+const ODD_IDS = ["oN0", "oN1", "oN2", "oN3", "oN4", "oG2", "oG3", "oG4"];
+function markDirty() {
+  document.querySelectorAll(".feld[data-k]").forEach((f) => f.classList.toggle("dirty", dirty.has(f.dataset.k)));
+  $("oddsBox").classList.toggle("dirty", dirty.has("odds"));
+  if (dirty.size) say("cMsg", "", "Geändert, noch nicht übernommen.");
+}
+function oddsRead() {
+  const v = (id) => Number(String($(id).value).replace(",", ".")) || 0;
+  return { n: [0, 1, 2, 3, 4].map((i) => v("oN" + i)), g: [0, 0, v("oG2"), v("oG3"), v("oG4")] };
+}
+function oddsShow() {
+  const o = oddsRead(), sn = o.n.reduce((x, y) => x + y, 0), sg = o.g.reduce((x, y) => x + y, 0);
+  const okN = Math.abs(sn - 100) < 0.05, okG = Math.abs(sg - 100) < 0.05;
+  setTxt($("sN"), fmt(sn) + " %"); $("sN").className = "s" + (okN ? "" : " b");
+  setTxt($("sG"), fmt(sg) + " %"); $("sG").className = "s" + (okG ? "" : " b");
+  for (let i = 0; i < 5; i++) setTxt($("ef" + i), okN && okG ? fmt((4 * o.n[i] + o.g[i]) / 5) + " %" : "–");
+  return { o, ok: okN && okG };
+}
+function oddsSet(o) {
+  for (let i = 0; i < 5; i++) $("oN" + i).value = String(o.n[i] != null ? o.n[i] : 0);
+  for (let i = 2; i < 5; i++) $("oG" + i).value = String(o.g[i] != null ? o.g[i] : 0);
+  oddsShow();
+}
+function cfgInit() {
+  fillSelect($("cPmode"), PMODES);
+  fillSelect($("cEckeA"), ECKEN.map((t, i) => [String(i), t]));
+  fillSelect($("cEckeW"), ECKEN.map((t, i) => [String(i), t]));
+  for (const [k, f] of Object.entries(FIELDS)) {
+    const e = $(f.el);
+    e.addEventListener(e.type === "checkbox" || e.tagName === "SELECT" ? "change" : "input", () => { dirty.add(k); markDirty(); });
+  }
+  ODD_IDS.forEach((id) => $(id).addEventListener("input", () => { dirty.add("odds"); markDirty(); oddsShow(); }));
+  $("cStd").onclick = () => { oddsSet(ODDS_STD); dirty.add("odds"); markDirty(); };
+  $("cReset").onclick = () => { dirty.clear(); markDirty(); say("cMsg", "", ""); cfgFill(true); };
+  $("cSave").onclick = cfgSave;
+  cfgFill(true);
+}
+function cfgFill(all) {
+  const c = curCfg();
+  fillSelect($("cDeck"), listIn(c && c.decks, DECKS_STD));
+  fillSelect($("cTheme"), listIn(c && c.themes, THEMES_STD));
+  for (const [k, f] of Object.entries(FIELDS)) {
+    if (dirty.has(k) && !all) continue;
+    const e = $(f.el);
+    if (document.activeElement === e && !all) continue;
+    f.set(e, cfgVal(k));
+  }
+  if (!dirty.has("odds") || all) { if (!ODD_IDS.includes(document.activeElement && document.activeElement.id) || all) oddsSet(oddsIn()); }
+}
+function cfgSave() {
+  if (!dirty.size) { say("cMsg", "", "Nichts geändert."); return; }
+  const out = {};
+  for (const k of dirty) {
+    if (k === "odds") {
+      const { o, ok } = oddsShow();
+      if (!ok || o.n.some((x) => x < 0) || o.g.some((x) => x < 0)) { say("cMsg", "b", "Chancen: jede Zeile muss zusammen 100 % ergeben."); return; }
+      out.odds = oddsOut(o.n, o.g);
+      continue;
+    }
+    const f = FIELDS[k], v = f.get($(f.el));
+    if (f.ok && !(Number.isFinite(v) && f.ok(v))) { say("cMsg", "b", f.err); return; }
+    if (k === "eckeA" || k === "eckeW") continue;
+    out[ckey(k)] = v;
+  }
+  if (dirty.has("eckeA") || dirty.has("eckeW")) {
+    const c = curCfg(), pk = eckPaar(), fam = (() => { const x = c && (eckIn(c[ckey("eckeA")]) || eckIn(c[ckey("eckeW")])); if (x) return x.f; if (pk) { const o = c[pk], v = Array.isArray(o) ? o[0] : o.a != null ? o.a : o.af; const y = eckIn(v); if (y) return y.f; } return ECK_FAM[0]; })();
+    const ea = fam[FIELDS.eckeA.get($("cEckeA"))] || fam[0], ew = fam[FIELDS.eckeW.get($("cEckeW"))] || fam[0];
+    if (pk) { const o = c[pk]; out[pk] = Array.isArray(o) ? [ea, ew] : "a" in o || "w" in o ? { a: ea, w: ew } : { af: ea, wl: ew }; }
+    else if (c && CFG_KEYS.eckeA.some((k) => c[k] !== undefined)) { out[ckey("eckeA")] = ea; out[ckey("eckeW")] = ew; }
+    else out.ecke = { af: ea, wl: ew };
+  }
+  const sent = new Set(dirty);
+  act("cfg", out, $("cSave"), (msg) => {
+    if (errish(msg)) { say("cMsg", "b", msg); return; }
+    for (const k of sent) dirty.delete(k);
+    markDirty(); say("cMsg", "g", msg || "Übernommen ✓"); cfgFill();
+  });
+}
+
+// ---------- Wer ist gerade auf der Seite? (wie Booster-Liste v13, eigener Bereich „booster-packs-p|“) ----------
+const PRES_ON = 30000, PRES_KEEP = 12 * 3600000, PRES_BEAT = 10000;
+let pid = ""; try { pid = localStorage.getItem(LS + ":pid") || ""; } catch (e) {}
+if (!/^[a-z0-9]{10}$/.test(pid)) { pid = rid(); try { localStorage.setItem(LS + ":pid", pid); } catch (e) {} }
+// Zusage für Timeouts gilt je TAB (pid ist je Browser): zwei offene Tabs mit Bot-Automatik timeouten sonst doppelt
+const CLAIM_ID = pid + "-" + rid().slice(0, 5);
+const pres = new Map();
+let presKey = null, presVisAt = document.visibilityState !== "hidden" ? Date.now() : 0;
+const presSign = (p) => hmacHex(KEY2, "booster-packs-p|" + p);
+const presName = () => (twM.token && /^[A-Za-z0-9_]{1,25}$/.test(twM.login || "") ? twM.login : "");
+const presMod = () => (twM.token ? twM.mod || "" : "");
+function presSend() {
+  if (!TOPIC) return;
+  const now = Date.now(), vis = document.visibilityState !== "hidden";
+  if (vis) presVisAt = now;
+  if (!presVisAt) return;
+  presKey = presName() + "|" + presMod();
+  const p = JSON.stringify({ c: "pres", a: { pid, name: presName(), m: presMod(), vis: vis ? 1 : 0, at: presVisAt }, t: now, n: rid() });
+  const body = JSON.stringify({ p, s: presSign(p) });
+  links.forEach((l) => l.publish(TOPIC + "-p/" + pid, body, true));
+  onPres(body, false);
+}
+function presMaybe() { if (TOPIC && presKey !== null && presName() + "|" + presMod() !== presKey) presSend(); }
+function onPres(text, ret) {
+  if (typeof text !== "string" || text.length > 2000) return;
+  let env, p; try { env = JSON.parse(text); p = JSON.parse(env.p); } catch (e) { return; }
+  if (!p || p.c !== "pres" || !p.a || typeof env.p !== "string" || env.s !== presSign(env.p)) return;
+  const a = p.a, sat = Number(a.at) || 0, st = Number(p.t) || 0, id = String(a.pid || "");
+  if (!/^[a-z0-9]{10}$/.test(id) || !sat || !st) return;
+  const old = pres.get(id);
+  if (old && (old.st > st || (old.st === st && !ret))) return;
+  const now = Date.now();
+  pres.set(id, { name: /^[A-Za-z0-9_]{1,25}$/.test(String(a.name || "")) ? String(a.name) : "", m: ["mod", "owner", "no"].includes(a.m) ? a.m : "",
+    at: a.vis && !ret ? now : Math.min(sat, now), st });
+  renderPres();
+}
+function presStart() {
+  presSend();
+  setInterval(() => { if (document.visibilityState !== "hidden") presSend(); else renderPres(); }, PRES_BEAT);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && presVisAt) presVisAt = Date.now(); presSend(); });
+  window.addEventListener("pagehide", () => presSend());
+}
+function renderPres() {
+  const el = $("who"); if (!el) return;
+  const now = Date.now(), by = new Map(); let anon = 0;
+  for (const [id, x] of pres) {
+    if (now - x.at > PRES_KEEP) continue;
+    if (!x.name) { if (id !== pid && now - x.at < PRES_ON) anon++; continue; }
+    const k = x.name.toLowerCase(), o = by.get(k);
+    if (!o) by.set(k, { name: x.name, m: x.m, at: x.at, me: id === pid });
+    else { if (x.at > o.at) { o.at = x.at; o.m = x.m; } if (id === pid) o.me = true; }
+  }
+  const list = [...by.values()].map((x) => ({ ...x, on: now - x.at < PRES_ON }));
+  list.sort((a, b) => (b.on - a.on) || (a.on ? a.name.localeCompare(b.name) : b.at - a.at));
+  const chip = (cls, txt, sub, title) => { const s = h("span", "m " + cls); s.title = title; s.append(h("i"), txt); if (sub) s.append(h("small", "", sub)); return s; };
+  const kids = [h("span", "wl", "Mods:")];
+  for (const x of list) {
+    const txt = x.name + (x.me ? " (du)" : "") + (x.m === "no" ? " · kein Mod" : "");
+    kids.push(x.on ? chip("on", txt, "", "gerade auf der Seite") : chip("off", txt, "zuletzt " + ago(now - x.at), "mit Twitch angemeldet, aber gerade nicht auf der Seite"));
+  }
+  if (anon) kids.push(chip("on", anon + " ohne Twitch-Anmeldung", "", "gerade auf der Seite, aber nicht mit Twitch angemeldet (darum kein Name)"));
+  if (!presName()) kids.push(chip("on", "du (ohne Twitch-Anmeldung)", "", "Mit Twitch anmelden, dann sehen die anderen deinen Namen"));
+  if (!links.some((l) => l.state === "open")) kids.push(h("span", "", "(die anderen sieht man nur mit MQTT-Verbindung)"));
+  el.replaceChildren(...kids);
+}
+
+// ---------- Twitch: eigene Mod-Anmeldung (manuelle Timeouts) und getrenntes Bot-Konto (automatische Timeouts) ----------
+// Gleiche Twitch-App wie die Booster-Liste (öffentliche Client-ID, kein Geheimnis). Implicit Flow, Token nur in diesem Browser,
+// nie über MQTT. Ein Token der Booster-Liste („boosterTwitch“, gleiche Website) wird nur gelesen, nie überschrieben.
+const TW_ID = "qursz0imgigs8nzo99nwm2m3eemheu";
+const TW_SC = "moderator:manage:banned_users user:read:moderated_channels", TW_MAXMIN = 20160;
+const TW_M = LS + ":twitch", TW_B = LS + ":bot", TW_ST = LS + ":state", TW_PEND = LS + ":pending";
+const twLoad = (k) => { try { const o = JSON.parse(localStorage.getItem(k) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
+let twM = twLoad(TW_M), twB = twLoad(TW_B);
+twM.key = TW_M; twB.key = TW_B; twB.bot = 1;
+if (!twM.token && !NETZ_AUS) { const bl = twLoad("boosterTwitch"); if (bl.token) twM = { token: bl.token, key: "", fromBl: 1 }; }
+const twNotes = [];
+function twSave(acc) {
+  if (!acc.key) return;
+  const o = { token: acc.token, login: acc.login, uid: acc.uid, bid: acc.bid, bch: acc.bch, mod: acc.mod, auto: acc.auto };
+  try { if (acc.token) localStorage.setItem(acc.key, JSON.stringify(o)); else localStorage.removeItem(acc.key); } catch (e) {}
+}
+const twUri = () => location.origin + location.pathname.replace(/index\.html$/, "");
+const twRand = () => { const a = new Uint8Array(16); crypto.getRandomValues(a); return [...a].map((x) => x.toString(16).padStart(2, "0")).join(""); };
+const twCh = () => String((cur && cur.a.ch) || "lostkittn").toLowerCase().replace(/[^a-z0-9_]/g, "") || "lostkittn";
+function twGone(acc, why) {
+  if (acc.fromBl) { twM = { key: TW_M }; twNotes.push(["twMsg", "b", why + " (Anmeldung der Booster-Liste, dort neu anmelden oder hier)"]); return; }
+  acc.token = ""; acc.login = acc.uid = acc.bid = acc.mod = ""; twSave(acc); twNotes.push([acc.bot ? "botMsg" : "twMsg", "b", why]);
+}
+function twFromUrl() {
+  // Rückkehr von Twitch: Token aus der Adresszeile holen und sofort entfernen
+  const hs = new URLSearchParams(location.hash.replace(/^#/, "")), q = new URLSearchParams(location.search);
+  const tok = hs.get("access_token"), err = hs.get("error") || q.get("error");
+  let want = null; try { want = JSON.parse(sessionStorage.getItem(TW_ST) || "null"); sessionStorage.removeItem(TW_ST); } catch (e) {}
+  let pendAt = 0; try { pendAt = Number(sessionStorage.getItem(TW_PEND)) || 0; sessionStorage.removeItem(TW_PEND); } catch (e) {}
+  if (!tok && !err) {
+    if (pendAt && Date.now() - pendAt < 30 * 60000) twNotes.push(["twMsg", "b", `Die Twitch-Anmeldung kam nicht zurück. Hat Twitch „redirect_mismatch“ gezeigt? Dann muss m00ri diese Adresse in der Twitch-App (dev.twitch.tv → StreamWidgets Booster → OAuth-Redirect-URLs) eintragen: ${twUri()}`]);
+    return;
+  }
+  const st = hs.get("state") || q.get("state") || "";
+  ["error", "error_description", "state"].forEach((k) => q.delete(k));
+  const qs = q.toString();
+  try { history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "")); } catch (e) {}
+  const kind = want && want.k === "bot" ? "bot" : "mod", msgId = kind === "bot" ? "botMsg" : "twMsg";
+  if (err) { twNotes.push([msgId, "b", /redirect/i.test(String(q.get("error_description") || hs.get("error_description") || "")) ? `Twitch kennt diese Adresse noch nicht. m00ri muss sie in der Twitch-App eintragen: ${twUri()}` : "Twitch-Anmeldung abgebrochen."]); return; }
+  if (!want || !want.s || st !== want.s) { twNotes.push([msgId, "b", "Twitch-Anmeldung passte nicht. Bitte nochmal anmelden."]); return; }
+  if (kind === "bot") { twB = { token: tok, key: TW_B, bot: 1, auto: false }; twSave(twB); twNotes.push(["botMsg", "g", "Bot-Konto angemeldet. Prüfe Mod-Rechte …"]); }
+  else { twM = { token: tok, key: TW_M }; twSave(twM); }
+}
+function twAuthUrl(kind) {
+  const st = twRand();
+  try { sessionStorage.setItem(TW_ST, JSON.stringify({ s: st, k: kind })); sessionStorage.setItem(TW_PEND, String(Date.now())); } catch (e) {}
+  return "https://id.twitch.tv/oauth2/authorize?" + new URLSearchParams({ response_type: "token", client_id: TW_ID, redirect_uri: twUri(), scope: TW_SC, state: st, force_verify: "true" });
+}
+function twLogin(kind) { location.assign(twAuthUrl(kind)); }
+function twLogout(kind) {
+  const acc = kind === "bot" ? twB : twM, t = acc.token;
+  if (acc.fromBl) { twM = { key: TW_M }; say("twMsg", "", "Hier abgemeldet (die Anmeldung der Booster-Liste bleibt dort bestehen)."); twRender(); renderBot(); return; }
+  acc.token = ""; acc.login = acc.uid = acc.bid = acc.mod = ""; acc.auto = false; twSave(acc);
+  say(kind === "bot" ? "botMsg" : "twMsg", "", kind === "bot" ? "Bot-Konto abgemeldet." : "Von Twitch abgemeldet.");
+  twRender(); renderBot();
+  if (t) fetch("https://id.twitch.tv/oauth2/revoke", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: TW_ID, token: t }) }).catch(() => {});
+}
+async function twApi(acc, path, o) {
+  o = o || {};
+  let r; try { r = await fetch("https://api.twitch.tv/helix/" + path, { method: o.method || "GET", headers: { "Client-Id": TW_ID, Authorization: "Bearer " + acc.token, ...(o.body ? { "Content-Type": "application/json" } : {}) }, body: o.body ? JSON.stringify(o.body) : undefined }); }
+  catch (e) { return { ok: false, status: 0, j: null, msg: "keine Verbindung zu Twitch" }; }
+  let j = null; try { j = await r.json(); } catch (e) {}
+  if (r.status === 401) { twGone(acc, "Twitch-Anmeldung abgelaufen. Bitte neu anmelden."); twRender(); renderBot(); }
+  return { ok: r.ok, status: r.status, j, msg: (j && j.message) || "Fehler " + r.status };
+}
+async function twCheck(acc) {
+  // Token prüfen (Twitch will das beim Start und stündlich), Mod-Rechte im Kanal nachsehen
+  if (!acc.token || acc.busy || NETZ_AUS) return;
+  acc.busy = 1;
+  try {
+    let r; try { r = await fetch("https://id.twitch.tv/oauth2/validate", { headers: { Authorization: "OAuth " + acc.token } }); } catch (e) { return; }
+    if (r.status === 401) { twGone(acc, "Twitch-Anmeldung abgelaufen. Bitte neu anmelden."); return; }
+    if (!r.ok) return;
+    const v = await r.json();
+    if (v.client_id !== TW_ID || !(v.scopes || []).includes("moderator:manage:banned_users")) { twGone(acc, "Twitch-Anmeldung passt nicht (Rechte fehlen). Bitte neu anmelden."); return; }
+    acc.login = v.login; acc.uid = v.user_id;
+    const ch = twCh();
+    if (!acc.bid || acc.bch !== ch) { const u = await twApi(acc, "users?login=" + ch); const d = u.ok && u.j && u.j.data && u.j.data[0]; if (!d) return; acc.bid = d.id; acc.bch = ch; }
+    if (acc.uid === acc.bid) acc.mod = "owner";
+    else {
+      let after = "", found = false, done = false;
+      for (let i = 0; i < 30 && !found; i++) {
+        const m = await twApi(acc, "moderation/channels?user_id=" + acc.uid + "&first=100" + (after ? "&after=" + encodeURIComponent(after) : ""));
+        if (!m.ok || !m.j) break;
+        found = (m.j.data || []).some((c) => c.broadcaster_id === acc.bid);
+        after = (m.j.pagination && m.j.pagination.cursor) || "";
+        if (!after) { done = true; break; }
+      }
+      acc.mod = found ? "mod" : done ? "no" : "";
+    }
+    if (acc.token) twSave(acc);
+  } finally { acc.busy = 0; twRender(); renderBot(); }
+}
+const accReady = (acc) => !!(acc && acc.token && acc.uid && acc.bid && acc.mod !== "no");
+const botAutoOn = () => accReady(twB) && twB.auto === true;
+function manAcc() { if (twM.token && twM.mod !== "no") return twM; if (accReady(twB)) return twB; return null; }
+async function twTimeout(acc, x) {
+  if (!acc.bid || !acc.uid) await twCheck(acc);
+  if (!acc.token) return { ok: false, err: "Twitch-Anmeldung fehlt" };
+  if (acc.mod === "no") return { ok: false, err: (acc.login || "Konto") + " ist kein Mod bei " + twCh() };
+  if (!acc.bid || !acc.uid) return { ok: false, err: "Twitch noch nicht bereit" };
+  let uid = /^\d+$/.test(x.tk) ? x.tk : "";
+  if (!uid) {
+    // von Hand eingetragene Person: Twitch-Id über den Namen nachschlagen
+    const login = /^[A-Za-z0-9_]{1,25}$/.test(x.tk) ? x.tk : /^[A-Za-z0-9_]{1,25}$/.test(x.name) ? x.name : "";
+    const u = login ? await twApi(acc, "users?login=" + encodeURIComponent(login.toLowerCase())) : null;
+    uid = u && u.ok && u.j && u.j.data && u.j.data[0] ? u.j.data[0].id : "";
+    if (!uid) return { ok: false, err: x.name + " auf Twitch nicht gefunden" };
+  }
+  const m = Math.min(TW_MAXMIN, x.min), body = { data: { user_id: uid, duration: m * 60, reason: `Booster-Karte TIMEOUT ${x.min} Min` } };
+  let r = await twApi(acc, `moderation/bans?broadcaster_id=${acc.bid}&moderator_id=${acc.uid}`, { method: "POST", body });
+  if (r.status === 409) { await new Promise((ok) => setTimeout(ok, 1200)); r = await twApi(acc, `moderation/bans?broadcaster_id=${acc.bid}&moderator_id=${acc.uid}`, { method: "POST", body }); }
+  return r.ok ? { ok: true } : { ok: false, err: r.msg };
+}
+function twRender() {
+  const el = $("tw");
+  const sp = (cls, txt) => h("span", cls, txt);
+  if (!twM.token) el.replaceChildren(btn("Mit Twitch anmelden", "twb", "", () => twLogin("mod")), sp("", "als Mod: Timeouts von Hand ausführen, dein Name steht bei „Mods:“"));
+  else {
+    const st = twM.mod === "owner" ? sp("ok", "Kanal ✓") : twM.mod === "mod" ? sp("ok", "Mod ✓") : twM.mod === "no" ? sp("no", "kein Mod bei " + twCh()) : sp("", twM.login ? "Mod-Rechte unklar" : "prüfe …");
+    el.replaceChildren(sp("", "Twitch: " + (twM.login || "…") + (twM.fromBl ? " (von der Booster-Liste)" : "")), st, btn("Abmelden", "", "", () => twLogout("mod")));
+  }
+  while (twNotes.length) { const [id, c, t] = twNotes.shift(); say(id, c, t); }
+  presMaybe();
+}
+function renderBot() {
+  const el = $("botBox"), sp = (cls, txt) => h("span", cls, txt);
+  const sig = JSON.stringify([twB.token ? 1 : 0, twB.login, twB.mod, twB.auto, twCh()]);
+  if (el._sig === sig) return; el._sig = sig;
+  if (!twB.token) { el.replaceChildren(btn("🤖 Mit Bot-Konto anmelden", "twb", "Eigene, zweite Twitch-Anmeldung nur für das Bot-Konto", () => twLogin("bot")), sp("", "Twitch fragt nach dem Konto: dort das Bot-Konto wählen (Konto wechseln).")); return; }
+  const st = twB.mod === "owner" ? sp("ok", "Kanal ✓") : twB.mod === "mod" ? sp("ok", "Mod bei " + twCh() + " ✓") : twB.mod === "no" ? sp("no", "kein Mod bei " + twCh() + ": geht nicht") : sp("", twB.login ? "Mod-Rechte unklar" : "prüfe …");
+  const lab = h("label"), cb = h("input");
+  cb.type = "checkbox"; cb.checked = twB.auto === true; cb.disabled = twB.mod === "no";
+  cb.onchange = () => { twB.auto = cb.checked; twSave(twB); el._sig = ""; renderBot(); tickTo(); say("botMsg", cb.checked ? "g" : "", cb.checked ? "Automatische Timeouts sind an (nur solange diese Seite offen ist)." : "Automatische Timeouts sind aus."); };
+  lab.append(cb, "Timeouts automatisch ausführen");
+  el.replaceChildren(sp("", "Bot: " + (twB.login || "…")), st, lab, btn("Abmelden", "klein", "", () => twLogout("bot")));
+}
+
+// ---------- Start ----------
+twFromUrl();
+const own = parseCode(store.secret || "");
+const hm = /[#&]p=([0-9a-f]{48})(?![0-9a-f])/i.exec(location.hash), hl = hm ? hm[1].toLowerCase() : "";
+if (hl && !(own.code && linkOf(own.code) === hl)) { store = { link: hl }; saveStore(); }
+if (store.link && /^[0-9a-f]{48}$/.test(store.link)) start({ link: store.link }, "link");
+else if (own.code) start({ code: own.code }, "own");
+else {
+  // Nur ohne Link und ohne eigenen Code: Hauptcode aus der Fernbedienung im selben Browser übernehmen
+  const oc = NETZ_AUS ? "" : codeFromOther();
+  if (oc) start({ code: oc }, "other"); else showSetup(store.secret ? own.err : "");
+}
+twRender(); renderBot();
+for (const acc of [twM, twB]) if (acc.token) twCheck(acc);
+setInterval(() => { for (const acc of [twM, twB]) if (acc.token) twCheck(acc); }, 3600000);
+</script>
+</body>
+</html>
