@@ -136,6 +136,10 @@
   .feld { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--dim); }
   .feld.quer { flex-direction: row; align-items: center; gap: 10px; color: var(--txt); font-size: 15px; cursor: pointer; }
   .feld select, .feld input:not([type=checkbox]) { width: 100%; color: var(--txt); }
+  .feld input[type=range] { padding: 0; min-height: 30px; border: 0; background: none; accent-color: var(--lila); }
+  .feld .wert { color: var(--txt); font-weight: 800; margin-left: 4px; }
+  .schnell { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 10px; font-size: 14px; color: var(--dim); }
+  .schnell button.an { background: #1c6a3b; border-color: #3fdd6e; font-weight: 800; }
   .feld.dirty select, .feld.dirty input, .odds.dirty input { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
   .odds { overflow-x: auto; }
   .odds table { border-collapse: separate; border-spacing: 4px; width: 100%; min-width: 330px; }
@@ -187,6 +191,7 @@
     <div class="msg b" id="warn"></div>
     <div class="msg" id="twMsg"></div>
 
+    <div class="schnell"><button id="leerBtn" type="button" class="klein" disabled>Leere Listen ausblenden: …</button><span id="leerHint">AUFGABEN und WARTELISTE im Stream verschwinden, solange sie leer sind.</span></div>
     <section class="card" id="secWl">
       <div class="kopf"><h2>🎴 Warteliste</h2><span class="zahl" id="wlZahl"></span></div>
       <div class="busy" id="busy" hidden></div>
@@ -262,6 +267,14 @@
         <label class="feld" data-k="ziel">Ziel der Leiste (Subs)<input id="cZiel" type="number" min="2" max="50" step="1"></label>
       </div>
       <p class="hint">Aus = jede Person sammelt eigene Booster. An = alle füllen zusammen eine Leiste, der Booster gehört allen, die beigetragen haben (Timeout trifft jeden davon).</p>
+      <h3>Tempo</h3>
+      <div class="grid">
+        <label class="feld" data-k="tOeffnen"><span>Booster öffnen <b class="wert" id="vOeffnen"></b></span><input id="cOeffnen" type="range" min="50" max="300" step="10"></label>
+        <label class="feld" data-k="tZeiger"><span>Zeiger <b class="wert" id="vZeiger"></b></span><input id="cZeiger" type="range" min="50" max="300" step="10"></label>
+        <label class="feld" data-k="tKarte"><span>Gezogene Karte bleibt stehen <b class="wert" id="vKarte"></b></span><input id="cKarte" type="range" min="1" max="15" step="0.5"></label>
+      </div>
+      <p class="hint">100 % = normal, 200 % = doppelt so schnell, 50 % = halb so schnell. LEGENDÄR bleibt immer etwas länger stehen. Öffnet dieselbe Person direkt nacheinander, läuft Turbo und alles wird zusätzlich schneller. Gilt ab dem nächsten Booster.</p>
+      <div class="form"><button id="cTempoStd" type="button" class="klein">Standard (100 % · 100 % · 3 s)</button></div>
       <h3>Anzeige im Stream</h3>
       <div class="grid">
         <label class="feld" data-k="eckeA">Aufgaben-Liste<select id="cEckeA"></select></label>
@@ -499,7 +512,7 @@ const PMODES = [["aus", "Aus: Kittn bzw. alle im Raum"], ["spiel", "Spiel lost a
 const ECKEN = ["oben rechts", "unten rechts", "oben links", "unten links"];
 const ECK_FAM = [["or", "ur", "ol", "ul"], ["tr", "br", "tl", "bl"], ["oben-rechts", "unten-rechts", "oben-links", "unten-links"], ["top-right", "bottom-right", "top-left", "bottom-left"], ["ro", "ru", "lo", "lu"]];
 const ODDS_STD = { n: [52, 32, 10, 5, 1], g: [0, 0, 70, 24, 6] };
-const CFG_STD = { deck: "silvester", theme: "shop", every: 5, bomb50: 50, bomb100: 25, pmode: "aus", names: [], gem: false, ziel: 5, eckeA: 0, eckeW: 0, subs: true };
+const CFG_STD = { deck: "silvester", theme: "shop", every: 5, bomb50: 50, bomb100: 25, pmode: "aus", names: [], gem: false, ziel: 5, eckeA: 0, eckeW: 0, subs: true, leerWeg: false, tOeffnen: 100, tZeiger: 100, tKarte: 3 };
 const KBYID = new Map(KATALOG.map((k) => [String(k.id), k]));
 const KBYTITEL = new Map(KATALOG.map((k) => [String(k.titel).toLowerCase(), k]));
 
@@ -729,7 +742,7 @@ function renderConn() {
 function renderAll() {
   if (!cur) return;
   const a = cur.a;
-  renderWl(a); renderAf(a); renderTo(a); renderLast(a); renderHist(a); renderPers(a); cfgFill(); renderBot(); regelLink();
+  renderWl(a); renderAf(a); renderTo(a); renderLast(a); renderHist(a); renderPers(a); cfgFill(); renderBot(); regelLink(); renderLeer();
 }
 function regelLink() {
   // Link zur öffentlichen Regelseite mit den aktuellen Einstellungen (nur Zahlen, nie Codes)
@@ -1098,6 +1111,7 @@ const CFG_KEYS = {
   pmode: ["pmode"], names: ["names"], subs: ["subs", "giftsubs", "giftSubs", "gsubs"],
   gem: ["gem", "comm", "community", "gemeinschaft", "shared"], ziel: ["gemZiel", "ziel", "goal", "commGoal", "gemGoal"],
   eckeA: ["eckeA", "cornerA", "posA", "ecke1"], eckeW: ["eckeW", "cornerW", "posW", "ecke2"],
+  leerWeg: ["leerWeg"], tOeffnen: ["tOeffnen"], tZeiger: ["tZeiger"], tKarte: ["tKarte"],
 };
 const ECK_PAAR = ["ecken", "corners", "ecke", "pos"];
 const curCfg = () => (cur && cur.a.cfg && typeof cur.a.cfg === "object" ? cur.a.cfg : null);
@@ -1171,7 +1185,24 @@ const FIELDS = {
   eckeA: { el: "cEckeA", get: (e) => Number(e.value), set: (e, v) => { e.value = String(v); } },
   eckeW: { el: "cEckeW", get: (e) => Number(e.value), set: (e, v) => { e.value = String(v); } },
   subs: { el: "cSubs", get: (e) => e.checked, set: (e, v) => { e.checked = v !== false && v !== 0 && v !== "0"; } },
+  tOeffnen: { el: "cOeffnen", get: (e) => Math.round(Number(e.value)), set: (e, v) => { e.value = String(v); }, ok: (v) => v >= 50 && v <= 300, err: "Tempo Booster öffnen: 50 bis 300 %." },
+  tZeiger: { el: "cZeiger", get: (e) => Math.round(Number(e.value)), set: (e, v) => { e.value = String(v); }, ok: (v) => v >= 50 && v <= 300, err: "Tempo Zeiger: 50 bis 300 %." },
+  tKarte: { el: "cKarte", get: (e) => Number(e.value), set: (e, v) => { e.value = String(v); }, ok: (v) => v >= 1 && v <= 15, err: "Gezogene Karte: 1 bis 15 Sekunden." },
 };
+function tempoShow() {
+  setTxt($("vOeffnen"), $("cOeffnen").value + " %");
+  setTxt($("vZeiger"), $("cZeiger").value + " %");
+  setTxt($("vKarte"), String($("cKarte").value).replace(".", ",") + " s");
+}
+// Knopf „Leere Listen ausblenden“: schaltet sofort um (eigener cfg-Befehl, unabhängig vom Formular)
+function renderLeer() {
+  const b = $("leerBtn"), c = curCfg();
+  if (b.textContent === "…") return;
+  const an = cfgVal("leerWeg") === true, kennt = !!c && c[ckey("leerWeg")] !== undefined;
+  b.disabled = !kennt;
+  b.classList.toggle("an", an);
+  setTxt(b, kennt ? "🙈 Leere Listen ausblenden: " + (an ? "AN" : "AUS") : c ? "Leere Listen ausblenden: erst Overlay in OBS neu laden" : "Leere Listen ausblenden: warte auf das Overlay …");
+}
 const ODD_IDS = ["oN0", "oN1", "oN2", "oN3", "oN4", "oG2", "oG3", "oG4"];
 function markDirty() {
   document.querySelectorAll(".feld[data-k]").forEach((f) => f.classList.toggle("dirty", dirty.has(f.dataset.k)));
@@ -1204,6 +1235,15 @@ function cfgInit() {
     e.addEventListener(e.type === "checkbox" || e.tagName === "SELECT" ? "change" : "input", () => { dirty.add(k); markDirty(); });
   }
   ODD_IDS.forEach((id) => $(id).addEventListener("input", () => { dirty.add("odds"); markDirty(); oddsShow(); }));
+  ["cOeffnen", "cZeiger", "cKarte"].forEach((id) => $(id).addEventListener("input", tempoShow));
+  $("cTempoStd").onclick = () => {
+    for (const k of ["tOeffnen", "tZeiger", "tKarte"]) { FIELDS[k].set($(FIELDS[k].el), CFG_STD[k]); dirty.add(k); }
+    markDirty(); tempoShow();
+  };
+  $("leerBtn").onclick = () => {
+    const an = cfgVal("leerWeg") === true;
+    act("cfg", { [ckey("leerWeg")]: !an }, $("leerBtn"), () => renderLeer());
+  };
   $("cStd").onclick = () => { oddsSet(ODDS_STD); dirty.add("odds"); markDirty(); };
   $("cReset").onclick = () => { dirty.clear(); markDirty(); say("cMsg", "", ""); cfgFill(true); };
   $("cSave").onclick = cfgSave;
@@ -1220,6 +1260,7 @@ function cfgFill(all) {
     f.set(e, cfgVal(k));
   }
   if (!dirty.has("odds") || all) { if (!ODD_IDS.includes(document.activeElement && document.activeElement.id) || all) oddsSet(oddsIn()); }
+  tempoShow();
 }
 function cfgSave() {
   if (!dirty.size) { say("cMsg", "", "Nichts geändert."); return; }
