@@ -51,6 +51,7 @@
   button.to { background: #a3202d; border-color: #ff4d64; font-weight: 800; }
   button.to:hover:not(:disabled) { background: #bf2734; }
   button.klein { padding: 6px 10px; min-height: 36px; font-size: 14px; }
+  button.klein.an { background: #1c6a3b; border-color: #3fdd6e; font-weight: 800; }   /* Mod-Schalter an (m00ri 16.12.) */
   button.gross { display: block; width: 100%; padding: 12px; font-size: 18px; font-weight: 900; letter-spacing: .5px; margin: 2px 0 8px; }
   button.twb { background: #6441a5; border-color: #9147ff; color: #fff; font-weight: 700; }
   input, select, textarea { font: inherit; background: #0c0920; color: var(--txt); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; min-height: 40px; }
@@ -1026,6 +1027,7 @@ function renderLast(a) {
     const k = h("b", "", String(c[1] || "?")); k.style.color = RAR[r].c;
     res.append("Gezogen: ", k, ` (${RAR[r].n})`, who ? " · für " + who : L.wahl ? (L.wahl === "wir" ? " · ihr entscheidet, wer" : ` · ${L.wahl} entscheidet, wer`) : "");
     if (L.to === "test") res.append(h("span", "tag", "Test: kein Timeout"));
+    else if (L.to === "mod") res.append(h("span", "tag g", "🛡 Mod: Komplimente statt Timeout"));
     else if (L.to) res.append(h("span", "tag " + (L.to === "offen" ? "b" : "g"), L.to === "ok" ? "⏱ ausgeführt" : L.to === "erledigt" ? "⏱ abgehakt" : "Timeout offen"));
     kids.push(res);
   }
@@ -1054,7 +1056,7 @@ function renderHist(a) {
     const isT = String(e[11]) === "timeout" || String(e[4]) === "timeout" || (kt && kt.kat === "timeout") || /^timeout\b/i.test(String(e[0] || ""));
     if (isT) {
       const to = e.length > 8 ? String(e[8] || "") : open.includes(own.toLowerCase()) ? "offen" : "ok";
-      const tg = to === "ok" ? ["g", "⏱ ausgeführt"] : to === "erledigt" ? ["g", "⏱ abgehakt"] : to === "test" ? ["", "kein Timeout"] : ["b", "Timeout offen"];
+      const tg = to === "ok" ? ["g", "⏱ ausgeführt"] : to === "erledigt" ? ["g", "⏱ abgehakt"] : to === "test" ? ["", "kein Timeout"] : to === "mod" ? ["g", "🛡 Mod: Komplimente"] : ["b", "Timeout offen"];
       tx.append(h("span", "tag " + tg[0], tg[1]));
     }
     if (Number(e[9])) tx.append(h("span", "tag", "Test"));
@@ -1076,7 +1078,9 @@ function mkPers() {
   // Ohne Gemeinschaft werden Subs nicht gesammelt (m00ri 16.12.): die Knöpfe geben/nehmen dann gleich 1 Booster (= every Subs)
   R.minus = btn("−1", "klein", "1 Sub weniger", (b) => act("sub", { pid: R.pid, d: -(R.schritt || 1) }, b));
   R.plus = btn("+1", "klein", "1 Sub mehr", (b) => act("sub", { pid: R.pid, d: R.schritt || 1 }, b));
-  bx.append(R.minus, R.plus);
+  // m00ri 16.12.: Mods bekommen statt Timeout Komplimente – im Chat erkannt oder hier von Hand umschalten
+  R.mod = btn("🛡 Mod?", "klein", "Als Mod markieren: Komplimente statt Timeout", (b) => act("mod", { pid: R.pid, an: R.istMod ? 0 : 1 }, b));
+  bx.append(R.mod, R.minus, R.plus);
   R.el.append(tx, bx);
   return R;
 }
@@ -1084,6 +1088,10 @@ function upPers(R, it) {
   const e = it.e; R.pid = e[0];
   setTxt(R.t, String(e[1] == null ? "?" : e[1]));
   const subs = Number(e[2]) || 0, packs = Number(e[3]) || 0, rest = Number(e[4]) || 0;
+  R.istMod = !!Number(e[7]);
+  if (R.mod.textContent !== "…") setTxt(R.mod, R.istMod ? "🛡 Mod" : "🛡 Mod?");
+  R.mod.classList.toggle("an", R.istMod);
+  R.mod.title = R.istMod ? "Ist Mod: bekommt Komplimente statt Timeout. Klicken = kein Mod" : "Als Mod markieren: Komplimente statt Timeout";
   const gem = !!cfgVal("gem"), sch = gem ? 1 : Math.max(1, Number(it.ev) || 1);
   R.schritt = sch;
   if (R.minus.textContent !== "…") setTxt(R.minus, gem ? "−1" : "−1 🎴");
