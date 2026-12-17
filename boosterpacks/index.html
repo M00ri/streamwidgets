@@ -873,15 +873,12 @@ function mkAf() {
   R.wb = btn("OK", "", "Namen eintragen (mehrere mit Komma)", (b) => {
     const names = namesOf(R.wi.value).slice(0, 3);
     if (!names.length) { toast("b", "Name fehlt."); R.wi.focus(); return; }
-    act("who", { id: R.id, names }, b, () => { R.wi.value = ""; R.wOpen = false; R.abMode = false; R.chipSig = ""; });
+    act("who", { id: R.id, names }, b, () => { R.wi.value = ""; R.wOpen = false; });
   });
   R.wi.onkeydown = (e) => { if (e.key === "Enter") R.wb.click(); };
   R.we = btn("✎ Wer", "klein", "Namen ändern", () => { R.wOpen = true; R.we.hidden = true; R.wi.hidden = R.wb.hidden = false; R.wi.focus(); });
-  // m00ri 17.12.: Aufgabe abgeben (z. B. Gewinner eines Duells gibt seine nächste Aufgabe an den Verlierer)
-  R.chips = h("span", "abchips");
-  R.ab = btn("🔁 Abgeben", "klein", "Aufgabe an jemand anderen abgeben (z. B. Gewinner an Verlierer)", () => { R.abMode = true; R.wOpen = true; R.ab.hidden = true; R.wi.hidden = R.wb.hidden = false; R.chipSig = ""; upAf(R, R.it); R.wi.focus(); });
   R.done = btn("✔ erledigt", "ok", "Aufgabe ist erledigt", (b) => act("done", { id: R.id }, b));
-  bx.append(R.chips, R.wi, R.wb, R.we, R.ab, R.go, R.pn, R.pb, R.done);
+  bx.append(R.wi, R.wb, R.we, R.go, R.pn, R.pb, R.done);
   R.el.append(tx, bx);
   return R;
 }
@@ -897,13 +894,7 @@ function canWho(e) {
   return !whoOf(e).length;
 }
 const whoOf = (e) => arr(e[6]).map((x) => String(x == null ? "" : x).trim()).filter((x) => x && !/^(\?|wer\??)$/i.test(x));
-// Abgeben nur bei Karten für EINE Person (nicht „alle“, nicht „nur Kittn“ wie Subs verschenken oder Schnurrbart)
-function canAbgeben(e) {
-  const k = KBYID.get(String(e[1]));
-  return !!k && (k.wer === "eins" || k.wer === "besitzer") && String(e[5]) !== "subs" && !whoOf(e).some((x) => /^alle/i.test(x));
-}
 function upAf(R, it) {
-  R.it = it;
   const e = it.e, r = rarIdx(e[3]), art = String(e[5] || kartArt(e[1], e[10]) || ""), titel = String(e[2] || "?"), w = Number(e[4]) || 0;
   R.id = e[0]; R.wert = w; R.art = art; R.ende = Number(e[7]) || 0;
   R.warten = (art === "min" || art === "sek") && !(R.ende > 0) ? Number(e[18]) || 0 : 0; R.bes = String(e[19] != null ? e[19] : e[8] || ""); R.hand = Number(e[20]) || 0;
@@ -925,21 +916,10 @@ function upAf(R, it) {
   const teil = (art === "zahl" || art === "subs") && w > 1;
   R.pn.hidden = R.pb.hidden = !teil;
   if (teil) R.pn.max = String(w);
-  const abOk = !nw && canAbgeben(e);
-  if (!abOk) R.abMode = false;
-  const zeigW = (nw && (!who.length || R.wOpen || document.activeElement === R.wi)) || (abOk && R.abMode);
+  const zeigW = nw && (!who.length || R.wOpen || document.activeElement === R.wi);
   R.wi.hidden = R.wb.hidden = !zeigW;
   R.we.hidden = !nw || zeigW;
-  R.ab.hidden = !abOk || R.abMode;
   if (nw) R.wi.placeholder = who.length ? "ändern: " + who.join(", ") : "Wer? z. B. Lea";
-  else if (abOk) R.wi.placeholder = "abgeben an …";
-  const chipNamen = abOk && R.abMode ? arr(cfgVal("names")).filter((n) => !who.some((x) => x.toLowerCase() === String(n).toLowerCase())).slice(0, 6) : [];
-  const cs = JSON.stringify([R.id, chipNamen]);
-  if (R.chipSig !== cs) {
-    R.chipSig = cs;
-    R.chips.replaceChildren(...chipNamen.map((n) => btn("→ " + n, "klein", `Aufgabe an ${n} abgeben`, (b) => act("who", { id: R.id, names: [n] }, b, () => { R.abMode = false; R.wOpen = false; R.wi.value = ""; R.chipSig = ""; }))));
-  }
-  R.chips.hidden = !chipNamen.length;
 }
 function tickAf() {
   const box = $("afList"); if (!box._rows) return;
