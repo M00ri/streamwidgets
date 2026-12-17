@@ -141,6 +141,9 @@
   .feld .wert { color: var(--txt); font-weight: 800; margin-left: 4px; }
   .schnell { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 10px; font-size: 14px; color: var(--dim); }
   .schnell button.an { background: #1c6a3b; border-color: #3fdd6e; font-weight: 800; }
+  .row input.anz { width: 76px; }
+  button.gefahr.scharf { background: #8a1f2b; border-color: #ff5a6e; font-weight: 800; }
+  .wer-wahl button.an { background: #1c6a3b; border-color: #3fdd6e; font-weight: 800; }
   .feld.dirty select, .feld.dirty input, .odds.dirty input { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
   .odds { overflow-x: auto; }
   .odds table { border-collapse: separate; border-spacing: 4px; width: 100%; min-width: 330px; }
@@ -194,7 +197,13 @@
     <div class="msg b" id="warn"></div>
     <div class="msg" id="twMsg"></div>
 
-    <div class="schnell"><button id="leerBtn" type="button" class="klein" disabled>Leere Aufgaben ausblenden: …</button><span id="leerHint">AUFGABEN verschwindet im Stream, solange sie leer ist. Die BOOSTER-WARTELISTE bleibt immer sichtbar.</span></div>
+    <div class="schnell"><button id="turboBtn" type="button" class="klein" disabled>⚡ Turbo: …</button><button id="leerBtn" type="button" class="klein" disabled>Leere Aufgaben ausblenden: …</button><span id="leerHint">AUFGABEN verschwindet im Stream, solange sie leer ist. Die BOOSTER-WARTELISTE bleibt immer sichtbar.</span></div>
+    <section class="card" id="secWer">
+      <div class="kopf"><h2>🎲 Wer macht die Aufgaben?</h2></div>
+      <div class="form wer-wahl"><button type="button" class="klein" data-pm="spiel" disabled>🎲 Auslosen</button><button type="button" class="klein" data-pm="aus" disabled>🐱 Immer Kittn</button><button type="button" class="klein" data-pm="wir" disabled>🗳 Wir entscheiden</button><button type="button" class="klein" data-pm="schenker" disabled>🎁 Schenker entscheidet</button></div>
+      <div class="form"><input id="werNamen" class="name" type="text" maxlength="260" placeholder="Kittn, M00ri, Nuru" aria-label="Namen zum Auslosen"><button id="werNamenBtn" type="button" class="klein" disabled>Namen übernehmen</button></div>
+      <p class="hint" id="werHint">Warte auf das Overlay …</p>
+    </section>
     <section class="card" id="secWl">
       <div class="kopf"><h2>🎴 Warteliste</h2><span class="zahl" id="wlZahl"></span></div>
       <div class="busy" id="busy" hidden></div>
@@ -276,7 +285,7 @@
         <label class="feld" data-k="tZeiger"><span>Zeiger <b class="wert" id="vZeiger"></b></span><input id="cZeiger" type="range" min="50" max="300" step="10"></label>
         <label class="feld" data-k="tKarte"><span>Gezogene Karte bleibt stehen <b class="wert" id="vKarte"></b></span><input id="cKarte" type="range" min="1" max="15" step="0.5"></label>
       </div>
-      <p class="hint">100 % = normal, 200 % = doppelt so schnell, 50 % = halb so schnell. LEGENDÄR bleibt immer etwas länger stehen. Öffnet dieselbe Person direkt nacheinander, läuft Turbo und alles wird zusätzlich schneller. Gilt ab dem nächsten Booster.</p>
+      <p class="hint">100 % = normal, 200 % = doppelt so schnell, 50 % = halb so schnell. LEGENDÄR bleibt immer etwas länger stehen. Ist ⚡ Turbo an (Knopf oben), läuft es bei ALLE ÖFFNEN und wenn dieselbe Person direkt nacheinander öffnet zusätzlich schneller. Gilt ab dem nächsten Booster.</p>
       <div class="form"><button id="cTempoStd" type="button" class="klein">Standard (100 % · 100 % · 3 s)</button></div>
       <h3>Anzeige im Stream</h3>
       <div class="grid">
@@ -289,6 +298,12 @@
       <h3>Test (ohne Besitzer, zählt nicht für Personen)</h3>
       <div class="form"><button type="button" class="klein" data-test="normal">Test-Booster</button><button type="button" class="klein" data-test="epic">Test EPIC-BOOSTER</button><button type="button" class="klein" data-test="legendaer">Test LEGENDÄR-BOOSTER</button></div>
     </details>
+
+    <section class="card" id="secReset">
+      <div class="kopf"><h2>🧹 Vor dem Event: alles zurücksetzen</h2></div>
+      <p class="hint">Leert Warteliste, Aufgaben, offene Timeouts, Personen und Verlauf. Einstellungen (Deck, Chancen, Wer macht die Aufgaben, Turbo …) bleiben. Zum Schutz zweimal klicken.</p>
+      <div class="form"><button id="resetBtn" type="button" class="klein gefahr" disabled>🧹 Alles zurücksetzen</button></div>
+    </section>
 
     <div class="foot">
       <button id="shareBtn" type="button" class="klein">🔗 Link für Mods kopieren</button><span>nur per DM schicken, nie in den Chat</span>
@@ -487,7 +502,7 @@ function mqttLink(url, { onMessage, onState, keepalive = 30 } = {}) {
 // Kartenkatalog (karten.json, beim Bauen eingesetzt). Ohne Katalog läuft die Seite auch, zeigt dann nur weniger Details.
 const KATALOG = (function () {
   const k = [
-[{"id":"liegestuetze","kat":"sport","titel":"Liegestütze","art":"zahl","w":[3,5,10,15,20],"wer":"eins","gew":1.92,"text":"{wer} macht {n} Liegestütze."},{"id":"squats","kat":"sport","titel":"Squats","art":"zahl","w":[5,10,15,25,40],"wer":"alle","gew":0.96,"text":"Alle im Raum machen {n} Squats."},{"id":"hampel","kat":"sport","titel":"Hampelmänner","art":"zahl","w":[10,15,20,30,null],"wer":"eins","gew":1.6,"text":"{wer} macht {n} Hampelmänner."},{"id":"planke","kat":"sport","titel":"Planke","art":"sek","w":[10,20,30,40,null],"wer":"eins","gew":1.28,"text":"{wer} hält {n} Sek die Planke."},{"id":"flamingo","kat":"sport","titel":"Flamingo","art":"sek","w":[20,30,40,60,null],"wer":"alle","gew":0.64,"text":"Alle stehen {n} Sek auf einem Bein."},{"id":"timeout","kat":"timeout","titel":"Timeout","art":"timeout","w":[1,3,5,10,20],"wer":"besitzer","gew":3.69,"text":"{besitzer} bekommt {n} Min Timeout."},{"id":"subregen","kat":"subs","titel":"Subs von Kittn","art":"subs","w":[2,3,5,25,50],"wer":"kittn","gew":9,"text":"{kittn} verschenkt {n} Subs an den Chat."},{"id":"akzent","kat":"stimme","titel":"Akzent-Zeit","art":"min","w":[3,5,8,10,15],"wer":"eins","gew":0.98,"text":"{wer} spricht {n} Min mit einem Akzent vom Chat."},{"id":"fluestern","kat":"stimme","titel":"Flüstern","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} darf {n} Min nur flüstern."},{"id":"reime","kat":"stimme","titel":"Reimzeit","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} redet {n} Min nur in Reimen."},{"id":"nasezu","kat":"stimme","titel":"Nase zu","art":"min","w":[1,2,3,4,null],"wer":"eins","gew":0.6,"text":"{wer} redet {n} Min mit zugehaltener Nase."},{"id":"kommentar","kat":"stimme","titel":"Live-Kommentar","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.6,"text":"{wer} kommentiert {n} Min alles wie beim Fußball."},{"id":"nurfragen","kat":"stimme","titel":"Nur Fragen","art":"min","w":[2,3,5,8,10],"wer":"eins","gew":0.75,"text":"{wer} darf {n} Min nur in Fragen reden."},{"id":"werbung","kat":"stimme","titel":"Werbepause","art":"sek","w":[15,20,30,40,null],"wer":"eins","gew":0.75,"text":"{wer} wirbt {n} Sek für einen Gegenstand im Raum."},{"id":"damals","kat":"stimme","titel":"Damals 2026","art":"min","w":[3,5,8,null,null],"wer":"eins","gew":0.52,"text":"{wer} beginnt {n} Min jeden Satz mit „Damals 2026“.","decks":["silvester"]},{"id":"dritte","kat":"stimme","titel":"Dritte Person","art":"min","w":[3,5,8,10,null],"wer":"alle","gew":0.26,"text":"Alle reden {n} Min von sich in der dritten Person."},{"id":"schnurrbart","kat":"aufgabe","titel":"Schnurrbart","art":"min","w":[null,null,8,15,25],"wer":"kittn","gew":1,"text":"{kittn} trägt {n} Min einen aufgeklebten Schnurrbart."},{"id":"chatrecht","kat":"aufgabe","titel":"Alle haben recht","art":"min","w":[null,5,10,15,null],"wer":"kittn","gew":0.8,"text":"{kittn} muss allen {n} Min recht geben."},{"id":"rede","kat":"aufgabe","titel":"Neujahrsrede","art":"einmal","w":[null,null,1,null,null],"wer":"besitzer","gew":1,"text":"{besitzer} wählt, wer eine Neujahrsrede hält.","decks":["silvester"]},{"id":"dinner","kat":"aufgabe","titel":"Dinner for One","art":"min","w":[null,null,null,5,null],"wer":"eins","gew":1,"sb":"SCHWARZWEISS","text":"{wer} spielt {n} Min den Butler James.","decks":["silvester"]},{"id":"socken","kat":"aufgabe","titel":"Sockenhände","art":"min","w":[null,3,5,8,15],"wer":"eins","gew":0.8,"text":"{wer} trägt {n} Min Socken über den Händen."},{"id":"kompliment","kat":"aufgabe","titel":"Kompliment-Runde","art":"einmal","w":[1,1,null,null,null],"wer":"eins","gew":1,"text":"{wer} macht jedem im Raum ein Kompliment."},{"id":"portraet","kat":"aufgabe","titel":"Porträt","art":"einmal","w":[null,1,null,null,null],"wer":"eins","gew":0.8,"text":"{wer} malt {besitzer} in 60 Sek."},{"id":"blickduell","kat":"joker","titel":"Blickduell","art":"einmal","w":[1,null,null,null,null],"wer":"zwei","gew":1,"text":"{wer} gegen {wer2}: Wer lacht, verliert."},{"id":"hampelduell","kat":"joker","titel":"Hampel-Duell","art":"einmal","w":[null,1,null,null,null],"wer":"zwei","gew":1,"text":"{wer} gegen {wer2}: 30 Sek Hampelmänner."},{"id":"tanzpause","kat":"joker","titel":"Tanzpause","art":"min","w":[1,1,2,null,null],"wer":"alle","gew":0.5,"text":"Alle im Raum tanzen {n} Min."},{"id":"pinguin","kat":"joker","titel":"Pinguin-Gang","art":"min","w":[2,3,5,8,null],"wer":"alle","gew":0.5,"text":"Alle, die aufstehen, watscheln {n} Min wie Pinguine."},{"id":"ovation","kat":"joker","titel":"Standing Ovation","art":"min","w":[3,5,8,10,15],"wer":"alle","gew":0.5,"text":"{n} Min: Bei jedem Sub stehen alle auf, jubeln und gratulieren."},{"id":"farbenjagd","kat":"joker","titel":"Farbenjagd","art":"sek","w":[30,30,null,null,null],"wer":"alle","gew":0.5,"text":"Alle holen in {n} Sek etwas in der Farbe, die der Chat wählt."},{"id":"kompliment_alle","kat":"joker","titel":"Chat-Komplimente","art":"einmal","w":[1,1,null,null,null],"wer":"alle","gew":0.5,"text":"Alle machen reihum einem Chatter ein Kompliment."},{"id":"kopfschmuck","kat":"joker","titel":"Kopfschmuck","art":"min","w":[3,5,8,10,null],"wer":"alle","gew":0.5,"text":"Alle tragen {n} Min etwas Lustiges auf dem Kopf.","decks":["silvester"]},{"id":"mundfeuerwerk","kat":"joker","titel":"Mundfeuerwerk","art":"einmal","w":[1,null,null,null,null],"wer":"alle","gew":0.45,"text":"Alle machen 30 Sek Feuerwerk nur mit der Stimme.","decks":["silvester"]},{"id":"polonaise","kat":"joker","titel":"Polonaise","art":"einmal","w":[null,1,null,null,null],"wer":"alle","gew":0.45,"text":"Alle tanzen eine Polonaise durchs Bild.","decks":["silvester"]},{"id":"wort","kat":"joker","titel":"Verbotenes Wort","art":"min","w":[null,5,8,null,null],"wer":"alle","gew":0.4,"text":"Ein Wort vom Chat ist {n} Min für alle verboten."},{"id":"freeze","kat":"joker","titel":"Freeze","art":"min","w":[null,null,8,null,null],"wer":"alle","gew":0.45,"text":"{n} Min: Schreibt ein Mod „Freeze“, erstarren alle."},{"id":"gala","kat":"joker","titel":"Gala-Abend","art":"min","w":[null,null,null,8,10],"wer":"alle","gew":0.5,"text":"Alle siezen sich {n} Min mit Adelstitel."},{"id":"luftgitarre","kat":"joker","titel":"Luftgitarre","art":"sek","w":[20,30,40,60,null],"wer":"alle","gew":0.5,"text":"Alle spielen {n} Sek Luftgitarre."},{"id":"huepfen","kat":"joker","titel":"Hüpf-Joker","art":"sek","w":[10,20,30,40,null],"wer":"alle","gew":0.5,"text":"Alle hüpfen {n} Sek auf einem Bein.","decks":["silvester"]},{"id":"augenzu","kat":"joker","titel":"Augen zu!","art":"einmal","w":[null,1,null,null,null],"wer":"eins","gew":1,"text":"{wer} versteckt etwas, die anderen müssen es finden.","decks":["silvester"]},{"id":"zeitlupe","kat":"joker","titel":"Zeitlupe","art":"min","w":[1,1,2,3,null],"wer":"alle","gew":0.5,"text":"Alle bewegen sich {n} Min in Zeitlupe.","decks":["silvester"]},{"id":"spiegel","kat":"joker","titel":"Spiegelbild","art":"sek","w":[20,40,60,80,120],"wer":"zwei","gew":1,"text":"{wer} macht {wer2} {n} Sek alles nach."},{"id":"statuen","kat":"joker","titel":"Statuen","art":"einmal","w":[1,null,null,null,null],"wer":"alle","gew":0.5,"text":"Alle erstarren 20 Sek in der lustigsten Pose.","decks":["silvester"]},{"id":"tierchor","kat":"joker","titel":"Tierchor","art":"einmal","w":[1,null,null,null,null],"wer":"alle","gew":0.45,"text":"Alle machen das Tiergeräusch, das der Chat wählt."},{"id":"platztausch","kat":"joker","titel":"Platztausch","art":"min","w":[null,null,5,10,null],"wer":"alle","gew":0.45,"text":"Alle tauschen für {n} Min die Plätze.","decks":["silvester"]},{"id":"roboter","kat":"stimme","titel":"Roboter","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} benimmt sich {n} Min wie ein Roboter."},{"id":"aluhut","kat":"stimme","titel":"Alu-Hut","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.75,"text":"{wer} spielt {n} Min Verschwörer mit Alu-Hut."},{"id":"gruppenfoto","kat":"joker","titel":"Gruppenfoto","art":"einmal","w":[null,null,1,null,null],"wer":"alle","gew":0.4,"text":"Alle stellen ein Thema vom Chat als Foto nach.","decks":["silvester"]},{"id":"m_messer","kat":"aufgabe","titel":"Nur Messer","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1.2,"text":"{kittn} kämpft {n} Min nur mit Messern.","decks":["metro"]},{"id":"m_lichtaus","kat":"aufgabe","titel":"Licht aus","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} spielt {n} Min ohne Taschenlampe.","decks":["metro"]},{"id":"m_chatwaffe","kat":"aufgabe","titel":"Chat-Waffe","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1.1,"text":"Der Chat wählt {n} Min lang {kittns} Waffe.","decks":["metro"]},{"id":"m_luftdruck","kat":"aufgabe","titel":"Luftdruck","art":"min","w":[null,5,10,15,null],"wer":"kittn","gew":0.8,"text":"{kittn} nutzt {n} Min nur Luftdruckwaffen.","decks":["metro"]},{"id":"m_rambo","kat":"aufgabe","titel":"Volle Attacke","art":"einmal","w":[1,null,null,null,null],"wer":"kittn","gew":1,"text":"{kittn} stürmt beim nächsten Kampf ohne Schleichen rein.","decks":["metro"]},{"id":"m_miautod","kat":"aufgabe","titel":"Miau-Tod","art":"einmal","w":[null,1,null,null,null],"wer":"kittn","gew":1,"text":"{kittn} miaut bis Kapitelende bei jedem Tod.","decks":["metro"]},{"id":"m_nachtsicht","kat":"aufgabe","titel":"Nachtsicht","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"sb":"NACHTSICHT","text":"{kittn} hat {n} Min Nachtsicht auf der Cam.","decks":["metro"]},{"id":"m_schwarzweiss","kat":"aufgabe","titel":"Schwarzweiß","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"sb":"SCHWARZWEISS","text":"{kittns} Cam ist {n} Min schwarzweiß.","decks":["metro"]},{"id":"m_funk","kat":"stimme","titel":"Funkspruch","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} beendet {n} Min jeden Satz mit „Over“.","decks":["metro"]},{"id":"m_vordemkrieg","kat":"stimme","titel":"Vor dem Krieg","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} beginnt {n} Min jeden Satz mit „Vor dem Krieg …“.","decks":["metro"]},{"id":"m_pengpeng","kat":"stimme","titel":"Peng Peng","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"text":"{kittn} macht {n} Min alle Schussgeräusche selbst.","decks":["metro"]},{"id":"m_fluchkasse","kat":"stimme","titel":"Fluchkasse","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1,"text":"{kittn} miaut {n} Min nach jedem Schimpfwort.","decks":["metro"]},{"id":"m_nachrichten","kat":"stimme","titel":"Nachrichten","art":"min","w":[5,10,15,null,null],"wer":"kittn","gew":0.9,"text":"{kittn} redet {n} Min wie eine Nachrichtensprecherin.","decks":["metro"]},{"id":"m_maske","kat":"stimme","titel":"Maskenstimme","art":"min","w":[null,5,10,15,null],"wer":"kittn","gew":0.8,"text":"{kittn} redet {n} Min mit schwerem Maskenatmen.","decks":["metro"]},{"id":"m_wetterfee","kat":"stimme","titel":"Wetterfee","art":"min","w":[null,5,10,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} sagt {n} Min lang das Tunnelwetter an.","decks":["metro"]},{"id":"m_einkauf","kat":"aufgabe","titel":"Subber-Einkauf","art":"einmal","w":[null,null,1,null,null],"wer":"besitzer","gew":1,"text":"{besitzer} bestimmt {kittns} nächsten Einkauf.","decks":["metro"]},{"id":"m_fuehrerin","kat":"aufgabe","titel":"Stadtführerin","art":"einmal","w":[null,1,null,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} führt den Chat bis Stationsende als Reisegruppe.","decks":["metro"]},{"id":"m_geister","kat":"aufgabe","titel":"Geisterjägerin","art":"einmal","w":[null,null,1,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} grüßt bis Level-Ende jeden Geist höflich.","decks":["metro"]},{"id":"m_emote","kat":"aufgabe","titel":"Emote-Spiegel","art":"min","w":[null,3,5,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} spielt {n} Min jedes Emote eines Mods nach.","decks":["metro"]},{"id":"m_ranger","kat":"aufgabe","titel":"Ranger-Gruß","art":"min","w":[5,10,null,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} salutiert {n} Min bei jedem neuen Sub.","decks":["metro"]}]
+[{"id":"liegestuetze","kat":"sport","titel":"Liegestütze","art":"zahl","w":[3,5,10,15,20],"wer":"eins","gew":1.92,"text":"{wer} macht {n} Liegestütze."},{"id":"squats","kat":"sport","titel":"Squats","art":"zahl","w":[5,10,15,25,40],"wer":"alle","gew":0.96,"text":"Alle im Raum machen {n} Squats."},{"id":"hampel","kat":"sport","titel":"Hampelmänner","art":"zahl","w":[10,15,20,30,null],"wer":"eins","gew":1.6,"text":"{wer} macht {n} Hampelmänner."},{"id":"planke","kat":"sport","titel":"Planke","art":"sek","w":[10,20,30,40,null],"wer":"eins","gew":1.28,"text":"{wer} hält {n} Sek die Planke."},{"id":"flamingo","kat":"sport","titel":"Flamingo","art":"sek","w":[20,30,40,60,null],"wer":"alle","gew":0.64,"text":"Alle stehen {n} Sek auf einem Bein."},{"id":"timeout","kat":"timeout","titel":"Timeout","art":"timeout","w":[1,3,5,10,20],"wer":"besitzer","gew":3.69,"text":"{besitzer} bekommt {n} Min Timeout."},{"id":"subregen","kat":"subs","titel":"Subs von Kittn","art":"subs","w":[2,3,5,25,50],"wer":"kittn","gew":9,"text":"{kittn} verschenkt {n} Subs an den Chat."},{"id":"akzent","kat":"stimme","titel":"Akzent-Zeit","art":"min","w":[3,5,8,10,15],"wer":"eins","gew":0.98,"text":"{wer} spricht {n} Min mit einem Akzent vom Chat."},{"id":"fluestern","kat":"stimme","titel":"Flüstern","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} darf {n} Min nur flüstern."},{"id":"reime","kat":"stimme","titel":"Reimzeit","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} redet {n} Min nur in Reimen."},{"id":"nasezu","kat":"stimme","titel":"Nase zu","art":"min","w":[1,2,3,4,null],"wer":"eins","gew":0.6,"text":"{wer} redet {n} Min mit zugehaltener Nase."},{"id":"kommentar","kat":"stimme","titel":"Live-Kommentar","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.6,"text":"{wer} kommentiert {n} Min alles wie beim Fußball."},{"id":"nurfragen","kat":"stimme","titel":"Nur Fragen","art":"min","w":[2,3,5,8,10],"wer":"eins","gew":0.75,"text":"{wer} darf {n} Min nur in Fragen reden."},{"id":"werbung","kat":"stimme","titel":"Werbepause","art":"sek","w":[15,20,30,40,null],"wer":"eins","gew":0.75,"text":"{wer} wirbt {n} Sek für einen Gegenstand im Raum."},{"id":"damals","kat":"stimme","titel":"Damals 2026","art":"min","w":[3,5,8,null,null],"wer":"eins","gew":0.52,"text":"{wer} beginnt {n} Min jeden Satz mit „Damals 2026“.","decks":["silvester"]},{"id":"dritte","kat":"stimme","titel":"Dritte Person","art":"min","w":[3,5,8,10,null],"wer":"alle","gew":0.26,"text":"Alle reden {n} Min von sich in der dritten Person."},{"id":"schnurrbart","kat":"aufgabe","titel":"Schnurrbart","art":"min","w":[null,null,8,15,25],"wer":"eins","gew":1,"text":"{wer} trägt {n} Min einen aufgeklebten Schnurrbart."},{"id":"chatrecht","kat":"aufgabe","titel":"Alle haben recht","art":"min","w":[null,5,10,15,null],"wer":"eins","gew":0.8,"text":"{wer} muss allen {n} Min recht geben."},{"id":"rede","kat":"aufgabe","titel":"Neujahrsrede","art":"einmal","w":[null,null,1,null,null],"wer":"besitzer","gew":1,"text":"{besitzer} wählt, wer eine Neujahrsrede hält.","decks":["silvester"]},{"id":"dinner","kat":"aufgabe","titel":"Dinner for One","art":"min","w":[null,null,null,5,null],"wer":"eins","gew":1,"sb":"SCHWARZWEISS","text":"{wer} spielt {n} Min den Butler James.","decks":["silvester"]},{"id":"socken","kat":"aufgabe","titel":"Sockenhände","art":"min","w":[null,3,5,8,15],"wer":"eins","gew":0.8,"text":"{wer} trägt {n} Min Socken über den Händen."},{"id":"kompliment","kat":"aufgabe","titel":"Kompliment-Runde","art":"einmal","w":[1,1,null,null,null],"wer":"eins","gew":1,"text":"{wer} macht jedem im Raum ein Kompliment."},{"id":"portraet","kat":"aufgabe","titel":"Porträt","art":"einmal","w":[null,1,null,null,null],"wer":"eins","gew":0.8,"text":"{wer} malt {besitzer} in 60 Sek."},{"id":"blickduell","kat":"joker","titel":"Blickduell","art":"einmal","w":[1,null,null,null,null],"wer":"zwei","gew":1,"text":"{wer} gegen {wer2}: Wer lacht, verliert."},{"id":"hampelduell","kat":"joker","titel":"Hampel-Duell","art":"einmal","w":[null,1,null,null,null],"wer":"zwei","gew":1,"text":"{wer} gegen {wer2}: 30 Sek Hampelmänner."},{"id":"tanzpause","kat":"joker","titel":"Tanzpause","art":"min","w":[1,1,2,null,null],"wer":"alle","gew":0.5,"text":"Alle im Raum tanzen {n} Min."},{"id":"pinguin","kat":"joker","titel":"Pinguin-Gang","art":"min","w":[2,3,5,8,null],"wer":"alle","gew":0.5,"text":"Alle, die aufstehen, watscheln {n} Min wie Pinguine."},{"id":"ovation","kat":"joker","titel":"Standing Ovation","art":"min","w":[3,5,8,10,15],"wer":"alle","gew":0.5,"text":"{n} Min: Bei jedem Sub stehen alle auf, jubeln und gratulieren."},{"id":"farbenjagd","kat":"joker","titel":"Farbenjagd","art":"sek","w":[30,30,null,null,null],"wer":"alle","gew":0.5,"text":"Alle holen in {n} Sek etwas in der Farbe, die der Chat wählt."},{"id":"kompliment_alle","kat":"joker","titel":"Chat-Komplimente","art":"einmal","w":[1,1,null,null,null],"wer":"alle","gew":0.5,"text":"Alle machen reihum einem Chatter ein Kompliment."},{"id":"kopfschmuck","kat":"joker","titel":"Kopfschmuck","art":"min","w":[3,5,8,10,null],"wer":"alle","gew":0.5,"text":"Alle tragen {n} Min etwas Lustiges auf dem Kopf.","decks":["silvester"]},{"id":"mundfeuerwerk","kat":"joker","titel":"Mundfeuerwerk","art":"einmal","w":[1,null,null,null,null],"wer":"alle","gew":0.45,"text":"Alle machen 30 Sek Feuerwerk nur mit der Stimme.","decks":["silvester"]},{"id":"polonaise","kat":"joker","titel":"Polonaise","art":"einmal","w":[null,1,null,null,null],"wer":"alle","gew":0.45,"text":"Alle tanzen eine Polonaise durchs Bild.","decks":["silvester"]},{"id":"wort","kat":"joker","titel":"Verbotenes Wort","art":"min","w":[null,5,8,null,null],"wer":"alle","gew":0.4,"text":"Ein Wort vom Chat ist {n} Min für alle verboten."},{"id":"freeze","kat":"joker","titel":"Freeze","art":"min","w":[null,null,8,null,null],"wer":"alle","gew":0.45,"text":"{n} Min: Schreibt ein Mod „Freeze“, erstarren alle."},{"id":"gala","kat":"joker","titel":"Gala-Abend","art":"min","w":[null,null,null,8,10],"wer":"alle","gew":0.5,"text":"Alle siezen sich {n} Min mit Adelstitel."},{"id":"luftgitarre","kat":"joker","titel":"Luftgitarre","art":"sek","w":[20,30,40,60,null],"wer":"alle","gew":0.5,"text":"Alle spielen {n} Sek Luftgitarre."},{"id":"huepfen","kat":"joker","titel":"Hüpf-Joker","art":"sek","w":[10,20,30,40,null],"wer":"alle","gew":0.5,"text":"Alle hüpfen {n} Sek auf einem Bein.","decks":["silvester"]},{"id":"augenzu","kat":"joker","titel":"Augen zu!","art":"einmal","w":[null,1,null,null,null],"wer":"eins","gew":1,"text":"{wer} versteckt etwas, die anderen müssen es finden.","decks":["silvester"]},{"id":"zeitlupe","kat":"joker","titel":"Zeitlupe","art":"min","w":[1,1,2,3,null],"wer":"alle","gew":0.5,"text":"Alle bewegen sich {n} Min in Zeitlupe.","decks":["silvester"]},{"id":"spiegel","kat":"joker","titel":"Spiegelbild","art":"sek","w":[20,40,60,80,120],"wer":"zwei","gew":1,"text":"{wer} macht {wer2} {n} Sek alles nach."},{"id":"statuen","kat":"joker","titel":"Statuen","art":"einmal","w":[1,null,null,null,null],"wer":"alle","gew":0.5,"text":"Alle erstarren 20 Sek in der lustigsten Pose.","decks":["silvester"]},{"id":"tierchor","kat":"joker","titel":"Tierchor","art":"einmal","w":[1,null,null,null,null],"wer":"alle","gew":0.45,"text":"Alle machen das Tiergeräusch, das der Chat wählt."},{"id":"platztausch","kat":"joker","titel":"Platztausch","art":"min","w":[null,null,5,10,null],"wer":"alle","gew":0.45,"text":"Alle tauschen für {n} Min die Plätze.","decks":["silvester"]},{"id":"roboter","kat":"stimme","titel":"Roboter","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} benimmt sich {n} Min wie ein Roboter."},{"id":"aluhut","kat":"stimme","titel":"Alu-Hut","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.75,"text":"{wer} spielt {n} Min Verschwörer mit Alu-Hut."},{"id":"gruppenfoto","kat":"joker","titel":"Gruppenfoto","art":"einmal","w":[null,null,1,null,null],"wer":"alle","gew":0.4,"text":"Alle stellen ein Thema vom Chat als Foto nach.","decks":["silvester"]},{"id":"m_messer","kat":"aufgabe","titel":"Nur Messer","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1.2,"text":"{kittn} kämpft {n} Min nur mit Messern.","decks":["metro"]},{"id":"m_lichtaus","kat":"aufgabe","titel":"Licht aus","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} spielt {n} Min ohne Taschenlampe.","decks":["metro"]},{"id":"m_chatwaffe","kat":"aufgabe","titel":"Chat-Waffe","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1.1,"text":"Der Chat wählt {n} Min lang {kittns} Waffe.","decks":["metro"]},{"id":"m_luftdruck","kat":"aufgabe","titel":"Luftdruck","art":"min","w":[null,5,10,15,null],"wer":"kittn","gew":0.8,"text":"{kittn} nutzt {n} Min nur Luftdruckwaffen.","decks":["metro"]},{"id":"m_rambo","kat":"aufgabe","titel":"Volle Attacke","art":"einmal","w":[1,null,null,null,null],"wer":"kittn","gew":1,"text":"{kittn} stürmt beim nächsten Kampf ohne Schleichen rein.","decks":["metro"]},{"id":"m_miautod","kat":"aufgabe","titel":"Miau-Tod","art":"einmal","w":[null,1,null,null,null],"wer":"kittn","gew":1,"text":"{kittn} miaut bis Kapitelende bei jedem Tod.","decks":["metro"]},{"id":"m_nachtsicht","kat":"aufgabe","titel":"Nachtsicht","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"sb":"NACHTSICHT","text":"{kittn} hat {n} Min Nachtsicht auf der Cam.","decks":["metro"]},{"id":"m_schwarzweiss","kat":"aufgabe","titel":"Schwarzweiß","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"sb":"SCHWARZWEISS","text":"{kittns} Cam ist {n} Min schwarzweiß.","decks":["metro"]},{"id":"m_funk","kat":"stimme","titel":"Funkspruch","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} beendet {n} Min jeden Satz mit „Over“.","decks":["metro"]},{"id":"m_vordemkrieg","kat":"stimme","titel":"Vor dem Krieg","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} beginnt {n} Min jeden Satz mit „Vor dem Krieg …“.","decks":["metro"]},{"id":"m_pengpeng","kat":"stimme","titel":"Peng Peng","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"text":"{kittn} macht {n} Min alle Schussgeräusche selbst.","decks":["metro"]},{"id":"m_fluchkasse","kat":"stimme","titel":"Fluchkasse","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1,"text":"{kittn} miaut {n} Min nach jedem Schimpfwort.","decks":["metro"]},{"id":"m_nachrichten","kat":"stimme","titel":"Nachrichten","art":"min","w":[5,10,15,null,null],"wer":"kittn","gew":0.9,"text":"{kittn} redet {n} Min wie eine Nachrichtensprecherin.","decks":["metro"]},{"id":"m_maske","kat":"stimme","titel":"Maskenstimme","art":"min","w":[null,5,10,15,null],"wer":"kittn","gew":0.8,"text":"{kittn} redet {n} Min mit schwerem Maskenatmen.","decks":["metro"]},{"id":"m_wetterfee","kat":"stimme","titel":"Wetterfee","art":"min","w":[null,5,10,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} sagt {n} Min lang das Tunnelwetter an.","decks":["metro"]},{"id":"m_einkauf","kat":"aufgabe","titel":"Subber-Einkauf","art":"einmal","w":[null,null,1,null,null],"wer":"besitzer","gew":1,"text":"{besitzer} bestimmt {kittns} nächsten Einkauf.","decks":["metro"]},{"id":"m_fuehrerin","kat":"aufgabe","titel":"Stadtführerin","art":"einmal","w":[null,1,null,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} führt den Chat bis Stationsende als Reisegruppe.","decks":["metro"]},{"id":"m_geister","kat":"aufgabe","titel":"Geisterjägerin","art":"einmal","w":[null,null,1,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} grüßt bis Level-Ende jeden Geist höflich.","decks":["metro"]},{"id":"m_emote","kat":"aufgabe","titel":"Emote-Spiegel","art":"min","w":[null,3,5,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} spielt {n} Min jedes Emote eines Mods nach.","decks":["metro"]},{"id":"m_ranger","kat":"aufgabe","titel":"Ranger-Gruß","art":"min","w":[5,10,null,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} salutiert {n} Min bei jedem neuen Sub.","decks":["metro"]}]
   ][0];
   return Array.isArray(k) ? k : [];
 })();
@@ -511,11 +526,11 @@ const RAR = [
 const KAT = { sport: "🏋️", timeout: "⏱️", subs: "💖", stimme: "🎤", aufgabe: "⭐", joker: "👥" };
 const DECKS_STD = [["standard", "Standard"], ["silvester", "Silvester"], ["metro", "Metro"]];
 const THEMES_STD = [["shop", "Shop-Stil"], ["pocket", "Pocket-Stil"], ["kristall", "Kristall"]];
-const PMODES = [["aus", "Aus: Kittn bzw. alle im Raum"], ["spiel", "Spiel lost aus (Namen unten)"], ["wir", "Wir entscheiden (hier eintragen)"], ["schenker", "Schenker entscheidet (im Chat)"]];
+const PMODES = [["spiel", "Auslosen aus den Namen (Standard: Kittn, M00ri, Nuru)"], ["aus", "Immer Kittn"], ["wir", "Wir entscheiden (hier eintragen)"], ["schenker", "Schenker entscheidet (im Chat)"]];
 const ECKEN = ["oben rechts", "unten rechts", "oben links", "unten links"];
 const ECK_FAM = [["or", "ur", "ol", "ul"], ["tr", "br", "tl", "bl"], ["oben-rechts", "unten-rechts", "oben-links", "unten-links"], ["top-right", "bottom-right", "top-left", "bottom-left"], ["ro", "ru", "lo", "lu"]];
 const ODDS_STD = { n: [52, 32, 10, 5, 1], g: [0, 0, 70, 24, 6] };
-const CFG_STD = { deck: "silvester", theme: "shop", every: 5, bomb50: 50, bomb100: 25, pmode: "aus", names: [], gem: false, ziel: 5, eckeA: 0, eckeW: 0, subs: true, leerWeg: false, tOeffnen: 100, tZeiger: 100, tKarte: 3 };
+const CFG_STD = { deck: "silvester", theme: "shop", every: 5, bomb50: 50, bomb100: 25, pmode: "spiel", names: ["Kittn", "M00ri", "Nuru"], gem: false, ziel: 5, eckeA: 0, eckeW: 0, subs: true, leerWeg: false, tOeffnen: 100, tZeiger: 100, tKarte: 3 };
 const KBYID = new Map(KATALOG.map((k) => [String(k.id), k]));
 const KBYTITEL = new Map(KATALOG.map((k) => [String(k.titel).toLowerCase(), k]));
 
@@ -745,7 +760,7 @@ function renderConn() {
 function renderAll() {
   if (!cur) return;
   const a = cur.a;
-  renderWl(a); renderAf(a); renderTo(a); renderLast(a); renderHist(a); renderPers(a); cfgFill(); renderBot(); regelLink(); renderLeer();
+  renderWl(a); renderAf(a); renderTo(a); renderLast(a); renderHist(a); renderPers(a); cfgFill(); renderBot(); regelLink(); renderLeer(); renderTurbo(); renderWer(); renderReset();
 }
 function regelLink() {
   // Link zur öffentlichen Regelseite mit den aktuellen Einstellungen (nur Zahlen, nie Codes)
@@ -780,11 +795,26 @@ function mkWl() {
   const R = { el: h("div", "row") }, tx = h("div", "tx"), bx = h("div", "btns");
   R.t = h("span", "t"); R.info = h("span", "info");
   R.open = btn("🎴 Öffnen", "go", "Den nächsten Booster dieser Person jetzt öffnen", (b) => { if (R.g.packs[0]) act("open", { id: R.g.packs[0].id }, b); });
-  R.turbo = btn("⚡ Turbo", "tb", "Alle Booster dieser Person nacheinander im Turbo öffnen", (b) => {
-    if (R.g.pid && R.g.pid !== "gem") act("open", { pid: R.g.pid, turbo: 1 }, b);
-    else R.g.packs.forEach((p, i) => act("open", { id: p.id, turbo: 1 }, i ? null : b));
+  // m00ri 17.12.: „ALLE ÖFFNEN“ (vorher „Turbo“) + „N ÖFFNEN“ (nur die ersten N Booster am Stück)
+  const reihe = (b, n) => {
+    const alle = R.g.packs.length, k = n == null ? alle : Math.min(alle, n);
+    if (R.g.pid && R.g.pid !== "gem") act("open", k < alle ? { pid: R.g.pid, turbo: 1, n: k } : { pid: R.g.pid, turbo: 1 }, b);
+    else {
+      R.g.packs.slice(k).forEach((p) => send("open", { id: p.id, turbo: 1, zurueck: 1 }));
+      R.g.packs.slice(0, k).forEach((p, i) => act("open", { id: p.id, turbo: 1 }, i ? null : b));
+    }
+  };
+  R.turbo = btn("ALLE ÖFFNEN", "tb", "Alle Booster dieser Person nacheinander öffnen", (b) => reihe(b, null));
+  R.anz = h("input", "num anz"); R.anz.type = "number"; R.anz.min = "1"; R.anz.step = "1"; R.anz.placeholder = "Anzahl"; R.anz.setAttribute("aria-label", "Wie viele Booster öffnen");
+  R.teil = btn("ANZAHL ÖFFNEN", "tb", "Nur so viele Booster dieser Person nacheinander öffnen", (b) => {
+    const n = Math.floor(Number(R.anz.value));
+    if (!(n >= 1)) { toast("b", "Erst eine Anzahl eintragen"); return; }
+    reihe(b, n); R.anz.value = ""; teilText();
   });
-  tx.append(R.t, R.info); bx.append(R.open, R.turbo); R.el.append(tx, bx);
+  const teilText = () => { const n = Math.floor(Number(R.anz.value)); if (R.teil.textContent !== "…") setTxt(R.teil, n >= 1 ? `${Math.min(n, R.g ? R.g.packs.length : n)} ÖFFNEN` : "ANZAHL ÖFFNEN"); };
+  R.anz.addEventListener("input", teilText);
+  R.teilText = teilText;
+  tx.append(R.t, R.info); bx.append(R.open, R.turbo, R.anz, R.teil); R.el.append(tx, bx);
   return R;
 }
 function upWl(R, it) {
@@ -799,6 +829,10 @@ function upWl(R, it) {
   const sig = JSON.stringify([it.p && it.p[2], n, ep, lg]);
   if (R.sig !== sig) { R.sig = sig; R.info.replaceChildren(...kids); }
   R.turbo.hidden = n < 2;
+  const teilOk = n > 2 && cfgVal("turbo") !== undefined && curCfg() && curCfg()[ckey("turbo")] !== undefined;   // alte Overlays kennen „N ÖFFNEN“ nicht
+  R.anz.hidden = R.teil.hidden = !teilOk;
+  R.anz.max = String(Math.max(1, n - 1));
+  R.teilText();
 }
 // Gemeinschafts-Booster: Leiste mit Beitragenden (Feld gem im Status, falls das Overlay es schickt)
 function renderGem(a) {
@@ -1135,7 +1169,7 @@ const CFG_KEYS = {
   pmode: ["pmode"], names: ["names"], subs: ["subs", "giftsubs", "giftSubs", "gsubs"],
   gem: ["gem", "comm", "community", "gemeinschaft", "shared"], ziel: ["gemZiel", "ziel", "goal", "commGoal", "gemGoal"],
   eckeA: ["eckeA", "cornerA", "posA", "ecke1"], eckeW: ["eckeW", "cornerW", "posW", "ecke2"],
-  leerWeg: ["leerWeg"], tOeffnen: ["tOeffnen"], tZeiger: ["tZeiger"], tKarte: ["tKarte"],
+  leerWeg: ["leerWeg"], turbo: ["turbo"], tOeffnen: ["tOeffnen"], tZeiger: ["tZeiger"], tKarte: ["tKarte"],
 };
 const ECK_PAAR = ["ecken", "corners", "ecke", "pos"];
 const curCfg = () => (cur && cur.a.cfg && typeof cur.a.cfg === "object" ? cur.a.cfg : null);
@@ -1218,6 +1252,42 @@ function tempoShow() {
   setTxt($("vZeiger"), $("cZeiger").value + " %");
   setTxt($("vKarte"), String($("cKarte").value).replace(".", ",") + " s");
 }
+// m00ri 17.12.: Schnellwahl „Wer macht die Aufgaben?“ oben auf der Seite, schaltet sofort um (eigener cfg-Befehl, unabhängig vom Formular).
+// Subs von Kittn bleiben immer bei Kittn, Timeouts beim Booster-Besitzer, Karten „für alle“ bei allen.
+const WER_HINT = {
+  spiel: (n) => `Karten für eine Person (Sport, Stimme, Aufgaben) lost das Overlay aus: ${n || "keine Namen"}. Karten nur für Kittn (z. B. Subs verschenken) bleiben bei Kittn, Timeouts beim Besitzer.`,
+  aus: () => "Alle Person-Karten gehen an Kittn.",
+  wir: () => "Ihr tragt nach dem Ziehen hier ein, wer die Aufgabe macht.",
+  schenker: () => "Der Booster-Besitzer schreibt im Chat, wer die Aufgabe macht.",
+};
+function renderWer() {
+  const c = curCfg(), pm = String(cfgVal("pmode") || "aus"), namen = arr(cfgVal("names"));
+  document.querySelectorAll("#secWer [data-pm]").forEach((b) => { if (b.textContent !== "…") { b.disabled = !c; b.classList.toggle("an", !!c && b.dataset.pm === pm); } });
+  const inp = $("werNamen");
+  if (document.activeElement !== inp && (!inp.dataset.edit || Date.now() - Number(inp.dataset.edit) > 15000)) { delete inp.dataset.edit; inp.value = namen.join(", "); }
+  $("werNamenBtn").disabled = !c;
+  setTxt($("werHint"), c ? (WER_HINT[pm] || WER_HINT.aus)(namen.join(", ")) : "Warte auf das Overlay …");
+}
+// m00ri 17.12.: Turbo an/aus (sofort, eigener cfg-Befehl). Alte Overlays kennen den Schalter nicht → Hinweis.
+function renderTurbo() {
+  const b = $("turboBtn"), c = curCfg();
+  if (b.textContent === "…") return;
+  const kennt = !!c && c[ckey("turbo")] !== undefined, an = kennt && c[ckey("turbo")] !== false;
+  b.disabled = !kennt;
+  b.classList.toggle("an", an);
+  setTxt(b, kennt ? "⚡ Turbo: " + (an ? "AN" : "AUS") : c ? "⚡ Turbo: erst Overlay in OBS neu laden" : "⚡ Turbo: warte auf das Overlay …");
+}
+// m00ri 17.12.: Reset vor einem Event. Erster Klick macht den Knopf „scharf“ (6 s), zweiter Klick setzt zurück.
+let resetScharf = 0;
+function renderReset() {
+  const b = $("resetBtn"), c = curCfg();
+  if (b.textContent === "…") return;
+  const kennt = !!c && c[ckey("turbo")] !== undefined;           // Overlays ab 17.12. kennen „reset“
+  const scharf = kennt && Date.now() < resetScharf;
+  b.disabled = !kennt;
+  b.classList.toggle("scharf", scharf);
+  setTxt(b, !kennt ? (c ? "🧹 Zurücksetzen: erst Overlay in OBS neu laden" : "🧹 Zurücksetzen: warte auf das Overlay …") : scharf ? "⚠ Wirklich ALLES löschen? Nochmal klicken" : "🧹 Alles zurücksetzen");
+}
 // Knopf „Leere Aufgaben ausblenden“: schaltet sofort um (eigener cfg-Befehl, unabhängig vom Formular)
 function renderLeer() {
   const b = $("leerBtn"), c = curCfg();
@@ -1264,9 +1334,31 @@ function cfgInit() {
     for (const k of ["tOeffnen", "tZeiger", "tKarte"]) { FIELDS[k].set($(FIELDS[k].el), CFG_STD[k]); dirty.add(k); }
     markDirty(); tempoShow();
   };
+  $("resetBtn").onclick = () => {
+    if (Date.now() >= resetScharf) { resetScharf = Date.now() + 6000; renderReset(); setTimeout(renderReset, 6100); return; }
+    resetScharf = 0;
+    act("reset", {}, $("resetBtn"), () => renderReset());
+  };
+  $("turboBtn").onclick = () => {
+    const c = curCfg(), an = !!c && c[ckey("turbo")] !== false;
+    act("cfg", { [ckey("turbo")]: !an }, $("turboBtn"), () => renderTurbo());
+  };
   $("leerBtn").onclick = () => {
     const an = cfgVal("leerWeg") === true;
     act("cfg", { [ckey("leerWeg")]: !an }, $("leerBtn"), () => renderLeer());
+  };
+  document.querySelectorAll("#secWer [data-pm]").forEach((b) => {
+    b.onclick = () => {
+      const pm = b.dataset.pm, a = { [ckey("pmode")]: pm };
+      if (pm === "spiel") { let n = namesOf($("werNamen").value).slice(0, 12); if (!n.length) n = CFG_STD.names.slice(); a[ckey("names")] = n; }
+      act("cfg", a, b, () => { delete $("werNamen").dataset.edit; renderWer(); });
+    };
+  });
+  $("werNamen").addEventListener("input", () => { $("werNamen").dataset.edit = String(Date.now()); });
+  $("werNamenBtn").onclick = () => {
+    const n = namesOf($("werNamen").value).slice(0, 12);
+    if (!n.length) { toast("b", "Mindestens einen Namen eintragen"); return; }
+    act("cfg", { [ckey("names")]: n }, $("werNamenBtn"), () => { delete $("werNamen").dataset.edit; renderWer(); });
   };
   $("cStd").onclick = () => { oddsSet(ODDS_STD); dirty.add("odds"); markDirty(); };
   $("cReset").onclick = () => { dirty.clear(); markDirty(); say("cMsg", "", ""); cfgFill(true); };
