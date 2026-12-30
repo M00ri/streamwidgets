@@ -572,7 +572,7 @@ var THEMA_VERSION = 'cf502263';
    EINSTELLUNGEN – hier alles Wichtige an einer Stelle
    ===================================================================== */
 const VERSION = 1;                  // Protokoll-Version im Status (ver); die Seite warnt bei älteren Overlays
-const VERSION_TEXT = '30.12.2026 Silvester-Check';
+const VERSION_TEXT = '30.12.2026 Silvester (2)';
 const LAUTSTAERKE = 0.38;         // Gesamtlautstärke aller Töne (0 … 1) – vor Kompressor/Begrenzer
 const HALL_ANTEIL = 0.16;         // wie viel kurzer Raumhall unter den Tönen liegt (0 = trocken)
 
@@ -948,7 +948,7 @@ function werBestimmen(pack, c, namen, letzte, vor) {
 // Chat-Duell (m00ri 17.12.): 30 s Abstimmung im Chat mit „1“ oder „2“. Jede Person eine Stimme, die letzte zählt.
 // Gleichstand oder keine Stimmen: Zufall. Danach gilt die Siegerkarte, als wäre sie gezogen worden.
 const DUELL_MS = 30000;
-const DUELL_NACHLAUF = 4000;      // nach der 0 noch Stimmen annehmen: Zuschauer sehen die Uhr mit Stream-Verzögerung
+const DUELL_NACHLAUF = 1500;      // nach der 0 noch kurz Stimmen annehmen (Stream-Verzögerung); m00ri 30.12.: vorher 4 s, ging zu langsam
 const DUELL_OHNE = ['duell', 'timeout', 'subs'];
 function duellStimme(D, uid, text) {
   if (!D || !uid) return false;
@@ -3158,7 +3158,7 @@ async function namenWalze(slot, q, sub) {
 }
 // Chat-Duell: zwei Karten nebeneinander, Chat stimmt 30 s ab (1/2), Ergebnis ersetzt die gezogene Karte im Platz
 let duellAktiv = null;
-const DUELL_DX = 250, DUELL_SKALA = .92;
+const DUELL_DX = 250, DUELL_SKALA = .92, DUELL_SIEG = DUELL_SKALA * 1.06;
 function duellAnsicht(q, d) {
   const p = { cards: [d], pick: 0, who: d.who || [], wahl: d.wahl || '', besitzer: q.besitzer, pmode: q.pmode, namen: q.namen, vorgelost: null };
   return karteAnsicht(p, 0, true);
@@ -3183,11 +3183,11 @@ async function duellLauf(B, pack, s, idx) {
   box.appendChild(uhr);
   B.appendChild(box);
   const kopfEl = $('.kopf-pos', B);                    // Pack-Kopf („Booster von …“) macht Platz für die Duell-Überschrift
-  if (reihe) anim(reihe, [{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: 'forwards' });
-  if (kopfEl) anim(kopfEl, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
-  anim(box, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: 'ease-out' });
+  if (reihe) anim(reihe, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
+  if (kopfEl) anim(kopfEl, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
+  anim(box, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
   karten.forEach((w, j) => anim(w, [{ transform: `translateY(60px) scale(${DUELL_SKALA * .8})`, opacity: 0 }, { transform: `scale(${DUELL_SKALA})`, opacity: 1 }],
-    { duration: 500, delay: 150 + j * 140, easing: 'cubic-bezier(.2,.9,.3,1.2)', fill: 'backwards' }));
+    { duration: 280, delay: 40 + j * 60, easing: 'cubic-bezier(.2,.9,.3,1.2)', fill: 'backwards' }));
   karten.forEach(textPassen);
   // Test-Packs: ein paar Test-Stimmen, damit man die Balken sieht (echte Packs nur echter Chat)
   const sim = q.test && ACTIVE ? setInterval(() => { duellStimme(D, 'test' + zufallInt(40), zufall01() < .55 ? '1' : '2'); }, 420) : null;
@@ -3234,8 +3234,8 @@ async function duellLauf(B, pack, s, idx) {
   const sieg = karten[sg.j], lv = c.duell[sg.j].lv;
   karten[1 - sg.j].classList.add('verlierer');
   ton.gezogen(lv);
-  anim(sieg, [{ transform: `scale(${DUELL_SKALA})` }, { transform: `scale(${DUELL_SKALA * 1.12})`, offset: .4 }, { transform: `scale(${DUELL_SKALA * 1.06})` }],
-    { duration: 600, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'forwards' });
+  anim(sieg, [{ transform: `scale(${DUELL_SKALA})` }, { transform: `scale(${DUELL_SKALA * 1.12})`, offset: .4 }, { transform: `scale(${DUELL_SIEG})` }],
+    { duration: 400, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'forwards' });
   const sx = MITTE_X + (sg.j ? DUELL_DX : -DUELL_DX);
   funken.burst(sx, cy, fxFarben(lv), 60, { speed: 480, dauer: 1.1, sterne: .3 });
   ring(sx, cy, lv, 1);
@@ -3243,9 +3243,9 @@ async function duellLauf(B, pack, s, idx) {
     : sg.zufall ? `Gleichstand ${z.a}:${z.b} · der Zufall nimmt <b>Karte ${sg.j + 1}</b>` : `Der Chat wählt <b>Karte ${sg.j + 1}</b> (${Math.max(z.a, z.b)}:${Math.min(z.a, z.b)})`);
   erg.style.top = `${cy + KARTE_H * DUELL_SKALA / 2 + 100}px`;
   box.appendChild(erg);
-  anim(erg, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'ease-out' });
-  await warte(2600);
-  // Siegerkarte gilt: im Platz der gezogenen Karte anzeigen, Duell ausblenden, Reihe wieder zeigen
+  anim(erg, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' });
+  await warte(1000);
+  // Siegerkarte gilt: Sie rückt direkt aus dem Duell in die Mitte. Die 5 Karten des Boosters kommen nicht wieder (m00ri 30.12.)
   duellAufloesen(q, sg.j, z);
   delete q.duellLive;
   if (ACTIVE) { save(); push(); }
@@ -3253,10 +3253,16 @@ async function duellLauf(B, pack, s, idx) {
   pack.karten[idx] = v;
   const vorne = $('.vorne', s), alt = vorne && $('.karte', vorne);
   if (alt) { vorne.replaceChild(renderCard(v), alt); rStufe(s, v.lv); textPassen(s); }
-  await anim(box, [{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' });
-  box.remove();
-  if (kopfEl) anim(kopfEl, [{ opacity: 0 }, { opacity: 1 }], { duration: 350, fill: 'forwards' });
-  if (reihe) await anim(reihe, [{ opacity: 0 }, { opacity: 1 }], { duration: 350, fill: 'forwards' });
+  pack.solo = true;
+  pack.karten.forEach((_, i) => { if (i !== idx) reihe._slots[i].style.visibility = 'hidden'; });
+  const mitte = `translate(0px,-18px) scale(${GEWAEHLT_SKALA})`;
+  const rein = anim(s, [{ transform: `translate(${sx - MITTE_X}px,${cy - MITTE_Y}px) scale(${DUELL_SIEG})` }, { transform: mitte }], { duration: 380, easing: 'cubic-bezier(.3,0,.2,1)' });
+  s._tf = mitte;
+  anim(reihe, [{ opacity: 1 }, { opacity: 1 }], { duration: 1 });
+  $('.vorne', sieg).style.visibility = 'hidden';
+  anim(box, [{ opacity: 1 }, { opacity: 0 }], { duration: 250 }).then(() => box.remove());
+  if (kopfEl) anim(kopfEl, [{ opacity: 0 }, { opacity: 1 }], { duration: 350 });
+  await rein;
 }
 async function auswahlUndTreffer(B, pack, slots) {
   const idx = pack.gewaehlt;                            // Ergebnis steht schon VOR der Öffnung fest (gespeichert)
@@ -3302,7 +3308,8 @@ async function auswahlUndTreffer(B, pack, slots) {
   const s = slots[idx], q = pack.quelle;
   let k = pack.karten[idx];
   const F = fx(k.lv);
-  const cx = REIHE_CX[idx], cy = MITTE_Y - 18;
+  let cx = REIHE_CX[idx];
+  const cy = MITTE_Y - 18;
   s.classList.remove('hoch');
   ton.gezogen(k.lv);
   s.style.zIndex = String(Z_DRAN);
@@ -3334,9 +3341,9 @@ async function auswahlUndTreffer(B, pack, slots) {
     funken.regen(cx - 150, cx + 150, cy - 250, [F.farbe, F.hell], 2200, 18 + k.lv * 8);
   }
   if (q.cards[q.pick].art === 'duell' && Array.isArray(q.cards[q.pick].duell)) {   // Chat-Duell: Chat wählt, Siegerkarte ersetzt die Duell-Karte
-    await warte(900);
+    await warte(450);
     await duellLauf(B, pack, s, idx);
-    k = pack.karten[idx];
+    k = pack.karten[idx]; cx = MITTE_X;                 // Siegerkarte steht allein in der Mitte
   }
   const lbl = rStufe(el('div', 'gez-pos da', '<div class="gezogen"><span class="gz-text">GEZOGEN!</span></div>' +
     `<div class="gz-sub"><span class="gz-sub-in">${bannerHTML(q)}</span></div>`), k.lv);
@@ -3351,6 +3358,7 @@ async function auswahlUndTreffer(B, pack, slots) {
   const erg = ergebnisAnwenden(q);                      // ab jetzt gilt das Ergebnis (Neuladen zieht nicht nochmal)
   const karteMs = (S.cfg.tKarte || 3) * 1000;
   let halten = k.lv === 4 ? Math.max(TAKT.gezogenHaltenLegendaer, karteMs + 800) : zt(karteMs);
+  if (pack.solo) halten = Math.max(1200, halten - 1000);   // Siegerkarte war im Duell schon groß zu sehen
   if (q.walze) { await warte(350); await namenWalze(s, q, sub); halten = Math.max(1100, halten - 500); }
   await warte(halten);
   return { idx, lbl, st, erg };
@@ -3371,7 +3379,7 @@ function bogenFlug(dx, tx, ty, sc) {
 // 7. Gezogene Karte fliegt in die AUFGABEN (Timeout verpufft mit Ring), die anderen blenden aus
 async function abschluss(B, pack, slots, kopf, erg) {
   const { idx, lbl, st } = erg, s = slots[idx], k = pack.karten[idx], q = pack.quelle, c = q.cards[q.pick];
-  const dx = REIHE_CX[idx] - MITTE_X;
+  const dx = pack.solo ? 0 : REIHE_CX[idx] - MITTE_X;   // solo: nach dem Chat-Duell steht nur noch die Siegerkarte da
   anim(lbl, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(16px) scale(.9)' }], { duration: 350 });
   slots.forEach((o, i) => {
     if (i !== idx) anim(o, [{ opacity: 1, transform: o._tf }, { opacity: 0, transform: reiheTf(i, 40, REIHE_SKALA * .85) }],
@@ -3382,7 +3390,7 @@ async function abschluss(B, pack, slots, kopf, erg) {
   document.body.classList.remove('oeffnet');
   if (c.art === 'timeout') {                            // Timeout wird ausgeführt und kommt NIE in die Liste
     ton.verpufft();
-    const cx = REIHE_CX[idx], cy = MITTE_Y - 18;
+    const cx = MITTE_X + dx, cy = MITTE_Y - 18;
     s.classList.add('verpufft');
     setTimeout(() => {
       ring(cx, cy, k.lv, 1.3);
@@ -4385,7 +4393,7 @@ function zuschauStandbild(q) {
   standId = id;
   const B = buehneLeeren();
   if (!id) return;
-  const v = packAnsicht(q), idx = q.pick;
+  const v = packAnsicht(q), idx = q.pick, solo = !!q.cards[idx].ausDuell;   // nach einem Chat-Duell steht auch hier nur die Siegerkarte
   v.karten[idx] = karteAnsicht(q, idx, true);
   zeigeKopf(B, v);
   const reihe = baueReihe(B, v, true);
@@ -4393,9 +4401,10 @@ function zuschauStandbild(q) {
   reihe._slots.forEach((s, i) => {
     s.classList.add(i === idx ? 'gewaehlt' : 'dunkel');
     if (i === idx) s.style.zIndex = String(Z_DRAN);
-    s.style.transform = s._tf = i === idx ? reiheTf(i, -18, GEWAEHLT_SKALA) : reiheTf(i, 12, REIHE_SKALA * .92);
+    s.style.transform = s._tf = i !== idx ? reiheTf(i, 12, REIHE_SKALA * .92) : solo ? `translate(0px,-18px) scale(${GEWAEHLT_SKALA})` : reiheTf(i, -18, GEWAEHLT_SKALA);
+    if (solo && i !== idx) s.style.visibility = 'hidden';
   });
-  const cx = REIHE_CX[idx], lbl = rStufe(el('div', 'gez-pos da', '<div class="gezogen"><span class="gz-text">GEZOGEN!</span></div>' +
+  const cx = solo ? MITTE_X : REIHE_CX[idx], lbl = rStufe(el('div', 'gez-pos da', '<div class="gezogen"><span class="gz-text">GEZOGEN!</span></div>' +
     `<div class="gz-sub"><span class="gz-sub-in">${bannerHTML(q)}</span></div>`), v.karten[idx].lv);
   lbl.style.left = `${cx - 210}px`; lbl.style.top = `${Math.round(MITTE_Y - 18 + KARTE_H * GEWAEHLT_SKALA / 2 + 22)}px`;
   B.appendChild(lbl);
