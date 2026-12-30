@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta name="robots" content="noindex">
-<script>window.ZUSCHAUER = 1;</script>
+<script>if (/[?&]probe=1(&|$)/.test(location.search)) window.PROBE = 1; else window.ZUSCHAUER = 1;</script>
 <meta charset="utf-8">
 <title>KITTN BOOSTER – Booster-Packs</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -582,7 +582,7 @@ var THEMA_VERSION = 'cf502263';
    EINSTELLUNGEN – hier alles Wichtige an einer Stelle
    ===================================================================== */
 const VERSION = 1;                  // Protokoll-Version im Status (ver); die Seite warnt bei älteren Overlays
-const VERSION_TEXT = '30.12.2026 Silvester (3)';
+const VERSION_TEXT = '30.12.2026 Silvester (4)';
 const LAUTSTAERKE = 0.38;         // Gesamtlautstärke aller Töne (0 … 1) – vor Kompressor/Begrenzer
 const HALL_ANTEIL = 0.16;         // wie viel kurzer Raumhall unter den Tönen liegt (0 = trocken)
 
@@ -891,7 +891,8 @@ function packBauen(o) {
       n: t.w[w.lv] != null ? t.w[w.lv] : 1, ...(t.ohne ? { ohne: t.ohne } : {}) };
     return k.art === 'timeout' && o.besitzer && o.besitzer.mod ? modLobKarte(k) : k;
   };
-  const cards = raritaetenZiehen(art, cfg, o.beste).map(lv => karteAus(typWaehlen(pool, lv, benutzt) || { t: ERSATZ_TYP, lv }));
+  const cards = o.fest ? o.fest.map(([id, lv]) => karteAus({ t: o.katalog.find(t => t.id === id) || ERSATZ_TYP, lv }))
+    : raritaetenZiehen(art, cfg, o.beste).map(lv => karteAus(typWaehlen(pool, lv, benutzt) || { t: ERSATZ_TYP, lv }));
   // Chat-Duell (m00ri 17.12.): zwei zufällige Karten derselben Rarität (keine Timeouts, Subs oder Duelle), der Chat wählt 1 oder 2
   const duellPool = pool.filter(t => !DUELL_OHNE.includes(t.art));
   for (const k of cards) if (k.art === 'duell') k.duell = [0, 1].map(() => karteAus(typWaehlen(duellPool, k.lv, benutzt) || { t: ERSATZ_TYP, lv: k.lv }));
@@ -1064,7 +1065,7 @@ function zustandPruefen(o) {
     ...(b.test ? { test: 1 } : {}), ...(b.bombe ? { bombe: zahl(b.bombe, 1000) } : {}), ...(b.zurueck ? { zurueck: 1 } : {}) }));
   S.act = (Array.isArray(o.act) ? o.act : []).filter(e => istObj(e) && typeof e.id === 'string' && ARTEN.includes(e.art)).slice(0, 200).map(e => ({
     id: e.id, t: String(e.t || ''), titel: nameSauber(e.titel, 24) || '?', kat: KAT[e.kat] ? e.kat : 'aufgabe', lv: ganz(e.lv, 0, 4, 0), art: e.art,
-    n: zahl(e.n, 999999), anz: zahl(e.anz, 9999), who: strs(e.who, 3, 25), wahl: nameSauber(e.wahl), ende: Number(e.ende) || 0, lauf: e.lauf ? 1 : 0, ...(e.hand ? { hand: 1 } : {}),
+    n: zahl(e.n, 999999), anz: zahl(e.anz, 9999), who: strs(e.who, 3, 25), wahl: nameSauber(e.wahl), ende: Number(e.ende) || 0, lauf: e.lauf ? 1 : 0, ...(e.hand ? { hand: 1 } : {}), ...(e.peek ? { peek: Number(e.peek) || 1 } : {}),
     besitzer: nameSauber(e.besitzer), tk: /^\d{1,20}$/.test(e.tk || '') ? e.tk : '', u: Number(e.u) || 0, sb: nameSauber(e.sb, 60), fertig: Number(e.fertig) || 0,
     ...(e.art === 'timeout' ? { claim: nameSauber(e.claim, 40), claimAt: Number(e.claimAt) || 0, ab: Number(e.ab) || 0,
       pid: typeof e.pid === 'string' ? e.pid.slice(0, 80) : '', plus: zahl(e.plus, 20160),
@@ -1291,18 +1292,18 @@ function konfliktAktiv(S, e, who, now) {
   return S.act.some(x => x !== e && !x.fertig && x.t !== e.t && KONFLIKT[x.t] === g && werUeberlappt(x.who, who) &&
     (x.art === 'min' ? !(x.ende && x.ende <= now) : x.art === 'sek' ? !(x.lauf && x.ende <= now) : false));
 }
-function aufgabeEintragen(S, c, who, wahl, besitzer, now, eigner) {
+function aufgabeEintragen(S, c, who, wahl, besitzer, now, eigner, peek) {   // peek = Sneak Peek: eigene Zeile, verschwindet zu dieser Zeit
   who = (who || []).slice(0, 3);
   let e = null;
-  if (!wahl) {
+  if (!wahl && !peek) {
     const wk = werSchluessel(who);
-    e = S.act.find(x => !x.fertig && x.art === c.art && x.art !== 'timeout' && x.t === c.t && !x.wahl &&
+    e = S.act.find(x => !x.fertig && !x.peek && x.art === c.art && x.art !== 'timeout' && x.t === c.t && !x.wahl &&
       !(x.art === 'sek' && x.lauf && x.ende <= now) && werSchluessel(x.who) === wk);   // m00ri 17.12.: nur gleiche Person(en) zusammenzählen, sonst eigene Zeile
   }
   const vorher = e ? JSON.parse(JSON.stringify(e)) : null;
   if (!e) {
     e = { id: 'a' + rid(), t: c.t, titel: c.titel, kat: c.kat, lv: c.lv, art: c.art, n: 0, anz: 0, who: [], wahl: wahl || '', ende: 0, lauf: 0,
-      besitzer: besitzer || '', tk: '', u: now, sb: '', fertig: 0, wo: [] };
+      besitzer: besitzer || '', tk: '', u: now, sb: '', fertig: 0, wo: [], ...(peek ? { peek } : {}) };
     S.act.push(e);
   }
   e.anz += 1; e.lv = Math.max(e.lv, c.lv); e.u = now; e.besitzer = besitzer || e.besitzer;
@@ -1476,6 +1477,7 @@ function aufgabenTick(S, now) {
   for (let i = S.act.length - 1; i >= 0; i--) {
     const e = S.act[i];
     if (e.art === 'timeout') continue;
+    if (e.peek && now > e.peek) { S.act.splice(i, 1); ev.push({ typ: 'weg', e }); continue; }
     if (!e.fertig && ((e.art === 'min' && e.ende && e.ende <= now) || (e.art === 'sek' && e.lauf && e.ende <= now))) { e.fertig = now; ev.push({ typ: 'ende', e }); }
     else if (e.fertig && now - e.fertig > FERTIG_MS) { S.act.splice(i, 1); ev.push({ typ: 'weg', e }); }
   }
@@ -1504,7 +1506,7 @@ function statusBauen(S, info) {
     people: Object.values(S.people).sort((a, b) => (packs[b.pid] || 0) - (packs[a.pid] || 0) || b.t - a.t).slice(0, 60)
       .map(p => [p.pid, p.name, p.subs, packs[p.pid] || 0, p.rest, p.tk || '', p.test ? 1 : 0, p.mod ? 1 : 0]),
     q: S.q.map(b => [b.id, b.pid, b.name, b.art, b.t, b.owners ? b.owners.map(o => [o.name, o.n]) : 0, b.test ? 1 : 0]),
-    busy: info.busy ? 1 : 0, qopen: info.qopen || 0, kh: 1,   // kh = dieses Overlay kennt „halt“
+    busy: info.busy ? 1 : 0, qopen: info.qopen || 0, peek: 1, kh: 1,   // kh = dieses Overlay kennt „halt“
     act: [...S.act.filter(e => !e.fertig && e.art === 'timeout'), ...S.act.filter(e => !e.fertig && e.art !== 'timeout')].slice(0, 60).map(e => [e.id, e.t, e.titel, e.lv, e.n + (e.plus || 0), e.art, e.who, e.art === 'min' || e.lauf ? e.ende : 0,
       e.besitzer, e.tk || '', e.kat, e.claim || 0, e.ab || 0, e.st || '', e.err || '', e.wahl || '', e.anz, e.lauf ? 1 : 0,
       e.art === 'timeout' ? boosterOffen(S, e) : zeitWartet(S, e), e.art === 'timeout' ? '' : zeitWartetNamen(S, e).join(', '), e.hand ? 1 : 0]),
@@ -1622,6 +1624,9 @@ const PARAM = new URLSearchParams(location.search);
 // Zuschau-Ansicht in der Fernbedienung (m00ri 30.12., zuschauen/index.html): dieselbe Animation im kleinen Fenster. Zählt nichts, sendet nichts,
 // speichert nichts, bleibt stumm. Bekommt den Stand nur von der Seite, in der sie steckt. Die Uhr läuft wie die vom Overlay (UHR = Abweichung).
 const ZUSCHAUER = !!window.ZUSCHAUER;
+// Testseite (m00ri 30.12., test/index.html): zuschauen/index.html?probe=1 = volles Overlay, aber ganz ohne Netz: kein Chat, kein MQTT, keine Timeouts,
+// nichts wird gespeichert. Befehle kommen nur von der Seite, in der es steckt; der Stand geht nur dorthin zurück.
+const PROBE = !!window.PROBE;
 let UHR = 0;
 if (ZUSCHAUER) { const echt = Date.now.bind(Date); Date.now = () => echt() - UHR; }
 
@@ -1899,13 +1904,15 @@ const ton = (() => {
     }
     return b;
   }
+  let stumm = false;
+  const leise = an => { stumm = !!an; if (ctx && bus) bus.gain.value = stumm ? 0 : LAUTSTAERKE; };   // Ton-Knopf der Testseite
   function init() {
     if (ZUSCHAUER) return null;
     if (ctx) return ctx;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     try { ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { try { ctx = new AC(); } catch (e2) { return null; } }
-    bus = ctx.createGain(); bus.gain.value = LAUTSTAERKE;
+    bus = ctx.createGain(); bus.gain.value = stumm ? 0 : LAUTSTAERKE;
     const hoehen = ctx.createBiquadFilter();                 // Wiederholungen sollen nicht zischen
     hoehen.type = 'highshelf'; hoehen.frequency.value = 8000; hoehen.gain.value = -3;
     const komp = ctx.createDynamicsCompressor();
@@ -2019,7 +2026,7 @@ const ton = (() => {
 
   /* ---------- Klänge ---------- */
   const K = {
-    init, freischalten, bereit,
+    init, freischalten, bereit, leise,
     // Pack gleitet rein: Folien-Wusch + Knistern
     packRein() { if (!bereit()) return; const t = jetzt();
       rauschen(t, .12, .12 * streu(), .25, 'bandpass', 300, 1.2, { fEnde: 1800 });
@@ -2713,7 +2720,7 @@ function zeigeKopf(B, pack) {
     `<span class="chip typ-${pack.art} ${rKlassen(lv)}" data-r="${lv}">${ic('pfote', 'chip-ic')}` +
     `<span class="chip-a">${lv === 3 ? 'EPIC' : 'LEGENDÄR'}</span><span class="chip-trenn">-</span><span class="chip-b">BOOSTER</span></span>`;
   k.style.setProperty('--nl', String(pack.besitzer.name.length));
-  k.innerHTML = '<div class="p-form"></div><div class="z0">Booster von</div>' +
+  k.innerHTML = '<div class="p-form"></div><div class="z0">' + (pack.quelle && pack.quelle.peek ? 'Sneak Peek' : 'Booster von') + '</div>' +
     `<div class="z1"><span class="name">${esc(pack.besitzer.name)}</span></div>` +
     (typ ? `<div class="z2">${typ}</div>` : '');
   pos.appendChild(k); B.appendChild(pos);
@@ -3177,6 +3184,7 @@ async function duellLauf(B, pack, s, idx) {
   const q = pack.quelle, c = q.cards[q.pick], reihe = s.parentNode;
   const D = { st: {}, ende: Date.now() + DUELL_MS };
   duellAktiv = D;
+  if (PROBE) push();
   const box = el('div', 'duell', '<div class="duell-kopf">CHAT-DUELL!<small>Schreibt <b>1</b> oder <b>2</b> in den Chat</small></div>');
   const cy = MITTE_Y + 10;
   const karten = c.duell.map((d, j) => {
@@ -3209,7 +3217,7 @@ async function duellLauf(B, pack, s, idx) {
     stimmungAus(500);
   };
   // Test-Packs: ein paar Test-Stimmen, damit man die Balken sieht (echte Packs nur echter Chat)
-  const sim = q.test && ACTIVE ? setInterval(() => { duellStimme(D, 'test' + zufallInt(40), zufall01() < .55 ? '1' : '2'); }, 420) : null;
+  const sim = (q.test || PROBE) && ACTIVE ? setInterval(() => { duellStimme(D, 'test' + zufallInt(40), zufall01() < .55 ? '1' : '2'); }, 420) : null;
   // Passive Kopie (zweite OBS-Quelle): zählt nicht selbst, zeigt die Stimmen und den Sieger der aktiven Kopie
   const aktivPack = () => !ACTIVE && S.cur && S.cur.pack && S.cur.pack.id === q.id ? S.cur.pack : null;
   const stand = () => ACTIVE ? duellZaehlen(D) : ((aktivPack() || {}).duellLive || { a: 0, b: 0 });
@@ -3493,11 +3501,11 @@ async function auswahlNochmalLauf(pack) {
    ZUSTAND – localStorage "boosterPacks:<kanal>"; nur EINE aktive Kopie zählt und hört auf die Seite
    ===================================================================== */
 const CH = (PARAM.get('channel') || 'lostkittn').toLowerCase().replace(/[^a-z0-9_]/g, '') || 'lostkittn';
-const SECRET = (PARAM.get('remote') || '').trim();
+const SECRET = PROBE ? '' : (PARAM.get('remote') || '').trim();
 const TEST = PARAM.get('test') === '1';
 const OBS = !!window.obsstudio;
-const CHAT_AN = PARAM.get('chat') !== 'aus';                    // chat=aus nur zum Testen
-const KEY = 'boosterPacks:' + CH, ALIVE = KEY + ':alive';
+const CHAT_AN = !PROBE && PARAM.get('chat') !== 'aus';                    // chat=aus nur zum Testen
+const KEY = PROBE ? 'boosterPacksProbe' : 'boosterPacks:' + CH, ALIVE = KEY + ':alive';
 const ME = rid() + rid(), LOCK = KEY + ':lock';
 let ACTIVE = false, claiming = false;
 let S = zustandLeer();
@@ -3536,6 +3544,7 @@ let saveT = 0;
 function save() {
   clearTimeout(saveT); saveT = 0;
   if (!ACTIVE) return;
+  if (PROBE) return;
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
   liveSenden();
 }
@@ -3553,7 +3562,7 @@ function ergebnisAnwenden(q, still) {
   S.hist.unshift({ id: hid, pk: q.id, aid: '', owner: b.name, at: now, art: q.art, cards: q.cards.map(k => [k.t, k.titel, k.lv, k.n, k.kat, k.art]),
     pick: q.pick, who: (q.who || []).slice(), wahl: q.wahl || '', test: q.test ? 1 : 0, to: c.art === 'timeout' ? (q.test ? 'test' : 'offen') : '' });
   S.hist = S.hist.slice(0, 20);
-  if ((q.walze || (q.vorgelost && q.vorgelost[q.pick])) && q.who) S.letzte = q.who.slice(0, 3);
+  if (!q.peek && (q.walze || (q.vorgelost && q.vorgelost[q.pick])) && q.who) S.letzte = q.who.slice(0, 3);
   if (c.art === 'timeout') {
     if (!q.test) {                                      // Test-Packs: Karte verpufft nur, niemand bekommt einen Timeout
       // Gemeinschafts-Booster: Test-Namen (Demo/Test-Subs) unter den Mitbesitzern bekommen nie einen echten Timeout
@@ -3570,14 +3579,15 @@ function ergebnisAnwenden(q, still) {
   } else {
     // m00ri 16.12.: Zeit-Aufgaben warten nur bei TURBO auf alle Booster der Besitzer; einzeln geöffnet starten sie sofort
     const eigner = q.test || !q.turbo ? [] : (b.owners && b.owners.length ? b.owners : [b]).map(o => ({ pid: o.pid || '', name: o.name || '' }));
-    const r = aufgabeEintragen(S, c, q.who || [], q.wahl || '', b.name, now, eigner);
+    const r = aufgabeEintragen(S, c, q.who || [], q.wahl || '', b.name, now, eigner, q.peek ? now + PEEK_WEG : 0);
     const e = S.act.find(x => x.id === r.id);
     erg.aid = r.id;
     S.hist[0].aid = r.id;
     if (e && !e.tk && b.tk && c.wer === 'besitzer') e.tk = b.tk;
     const sbName = c.sb ? 'Rad: ' + c.sb : 'Booster: ' + c.titel.toUpperCase();
-    if (e) e.sb = sbName;
-    if (e && e.art === 'min') { if (r.neu && e.ende) sbAction(sbName, { karte: c.titel, wert: c.n, art: c.art, wer: listeText(q.who || []), besitzer: b.name }); }   // wartende: beim Start (zeitStarten)
+    if (e && !q.peek) e.sb = sbName;
+    if (q.peek) { /* Vorzeige-Booster: nichts an Streamer.bot */ }
+    else if (e && e.art === 'min') { if (r.neu && e.ende) sbAction(sbName, { karte: c.titel, wert: c.n, art: c.art, wer: listeText(q.who || []), besitzer: b.name }); }   // wartende: beim Start (zeitStarten)
     else if (r.neu || !(e && e.lauf)) sbAction(sbName, { karte: c.titel, wert: c.n, art: c.art, wer: listeText(q.who || []), besitzer: b.name });
     if (!still) afHalten.set(r.id, { neu: r.neu, vorher: r.vorher });
   }
@@ -3711,20 +3721,32 @@ function testPack(art, opt = {}) {
   ziehen(q, cfg.names, S.letzte, S.act);
   return q;
 }
+// ✨ Sneak Peek (m00ri 30.12., Knopf in seiner Fernbedienung): fester Vorzeige-Booster, von jeder Rarität eine Karte. So ein Pack kann echt kommen
+// (eine LEGENDÄRE steckt in etwa jedem zehnten Booster). Zählt nirgends, die Aufgabe verschwindet nach PEEK_WEG von selbst.
+const PEEK = [['nasezu', 1, ['Kittn']], ['subregen', 2], ['schnurrbart', 4], ['dinner', 3, ['M00ri']], ['mundfeuerwerk', 0]];   // [Karte, Rarität, Name]; gezogen wird die mittlere
+const PEEK_WEG = 16000;
+function peekPack() {
+  const cfg = Object.assign({}, S.cfg, { deck: 'silvester', pmode: 'spiel', names: RUNDE_STANDARD.slice(), subs: true });
+  const q = packBauen({ art: 'normal', besitzer: { name: 'KITTN BOOSTER' }, cfg, katalog: KATALOG, test: 1, fest: PEEK });
+  for (let i = 0; i < 400 && q.pick !== 2; i++) ziehen(q, cfg.names, [], []);
+  q.vorgelost = PEEK.map(p => p[2] ? p[2].slice() : null);
+  q.peek = 1;
+  return q;
+}
 function testEinreihen(art, opt = {}) {
   const name = art === 'epic' ? 'Test: EPIC-BOOSTER' : art === 'legendaer' ? 'Test: LEGENDÄR-BOOSTER' : opt.beste != null ? `Test-Pack (beste: ${RARITAETEN[opt.beste].name})` : 'Test-Pack';
   einreihen(name, () => packZeigen(testPack(art, opt)));
 }
 // P: Personen-Roulette testen (Modus „Spiel lost aus“ mit den Namen aus den Einstellungen bzw. Beispielnamen)
 function personenTest() {
-  const namen = S.cfg.names.length >= 3 ? S.cfg.names : RUNDE_TEST;
+  const namen = S.cfg.names.length >= 2 ? S.cfg.names : RUNDE_TEST;
   const cfg = Object.assign({}, S.cfg, { pmode: 'spiel', names: namen });
   einreihen('Test: Personen-Roulette', () => packZeigen(testPack('normal', { cfg, nurPersonen: true })));
 }
 
 // C: Chat-Duell testen – Test-Pack, in dem der Zeiger auf dem Chat-Duell landet (Test-Stimmen laufen automatisch)
 function duellTest() {
-  const namen = S.cfg.names.length >= 3 ? S.cfg.names : RUNDE_TEST;
+  const namen = S.cfg.names.length >= 2 ? S.cfg.names : RUNDE_TEST;
   const cfg = Object.assign({}, S.cfg, { names: namen });
   let q = null;
   for (let i = 0; i < 3000 && !q; i++) {
@@ -4023,7 +4045,7 @@ const sign = p => hmacHex(SECRET, 'booster-packs|' + p);
 // EIN Link für m00ri und die Mods: im Link stecken Topic + eigener Schlüssel (aus dem Hauptcode abgeleitet)
 const KEY2 = RC.on ? hmacHex(SECRET, 'booster-packs-link|1').slice(0, 24) : '';
 const sign2 = p => hmacHex(KEY2, 'booster-packs|' + p);
-const MQ_URLS = PARAM.get('mqtt') === 'aus' ? [] : ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];   // mqtt=aus nur zum Testen
+const MQ_URLS = PROBE || PARAM.get('mqtt') === 'aus' ? [] : ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];   // mqtt=aus nur zum Testen
 // Zweiter Weg: ntfy.sh über Port 443. Befehle kommen immer auch darüber; Status nur, wenn MQTT fehlt oder der Befehl über ntfy kam.
 const NTFY = 'https://ntfy.sh';
 let ntWs = null, ntRetry = 1000, ntSince = '3m', ntLastIn = 0, ntSig = '', ntAt = 0, ntBlocked = 0;
@@ -4109,11 +4131,12 @@ function umschlag(a) {
   return JSON.stringify({ p, s: sign(p), s2: sign2(p) });     // s2 für Seiten, die nur den Link-Schlüssel haben
 }
 function push(reply, msg, via) {                                // Status an die Seite (MQTT retained auf beiden Brokern, sonst ntfy)
-  if (!RC.on || !ACTIVE) return;
+  if ((!RC.on && !PROBE) || !ACTIVE) return;
   if (!reply) { clearTimeout(pushT); if (Date.now() - lastPush < 300) { pushT = setTimeout(push, 320); return; } }
   lastPush = Date.now();
   const a = statusBauen(S, { inst: ME, ch: CH, chat: chatState, mq: mqOpen(), sb: sbState, at: Date.now(), reply: reply || null, msg: msg || '',
     busy: beschaeftigt, qopen: schlange.length });
+  if (PROBE) { a.duell = duellAktiv ? 1 : 0; parent.postMessage({ bp: 'stand', a }, location.origin); return; }
   const body = umschlag(a);
   links.forEach(l => l.publish(RC.topic + '-st', body, true));
   const sig = JSON.stringify([a.q, a.act, a.people, a.cfg, a.chat, a.busy, a.qopen, a.last && a.last.at]), now = Date.now();
@@ -4229,9 +4252,20 @@ function befehl(c, a, nonce, via) {
     return `🗑 ${weg.length === 1 ? 'Booster' : weg.length + ' Booster'} von ${weg[0].name} gelöscht`;
   }
   if (c === 'cfg') return cfgAendern(a, now);
+  if (PROBE) {                                              // nur Testseite
+    if (c === 'duell') { duellTest(); return 'Booster mit Chat-Duell kommt'; }
+    if (c === 'stimme') return duellStimme(duellAktiv, 'hand' + rid(), a.n) ? '' : 'Gerade läuft kein Chat-Duell';
+    if (c === 'gift') {
+      const n = ganz(a.n, 1, 500, 5), name = nameSauber(a.name) || freierName();
+      const x = subsEintragen('t:' + name.toLowerCase(), name, n, { bombe: n >= 50 ? n : 0 });
+      wlRender();
+      return `${name}: +${n} ${n === 1 ? 'Sub' : 'Subs'} → ${x.neu.length} Booster` + (x.bombe ? ` (einer ist ${x.bombe === 'legendaer' ? 'LEGENDÄR' : 'EPIC'})` : '');
+    }
+  }
   if (c === 'test') {
     const art = PACK_ARTEN.includes(a.art) ? a.art : 'normal', beste = a.beste != null ? ganz(a.beste, 0, 4, null) : undefined;
-    testEinreihen(art, { name: 'Test', beste });
+    if (a.art === 'peek') { einreihen('Sneak Peek', () => packZeigen(peekPack())); return '✨ Sneak Peek kommt'; }
+    testEinreihen(art, { name: PROBE ? nameSauber(a.name) || undefined : 'Test', beste });
     return `Test-Booster (${art === 'epic' ? 'EPIC' : art === 'legendaer' ? 'LEGENDÄR' : 'normal'}) kommt`;
   }
   if (c === 'catchup') {
@@ -4260,7 +4294,7 @@ function cfgAendern(a, now) {
 }
 
 /* ---------- Streamer.bot (optional: sb=1 bzw. sb=ws://…, sbpw=Passwort) ---------- */
-const SB_URL = (() => { const v = PARAM.get('sb'); if (!v) return ''; if (v === '1') return 'ws://127.0.0.1:8080/'; return /^wss?:\/\/[^\s"'<>]+$/i.test(v) ? v : ''; })();
+const SB_URL = (() => { const v = PARAM.get('sb'); if (!v || PROBE) return ''; if (v === '1') return 'ws://127.0.0.1:8080/'; return /^wss?:\/\/[^\s"'<>]+$/i.test(v) ? v : ''; })();
 const SB_PW = PARAM.get('sbpw') || '';
 let sb = null, sbRetry = 1000, sbState = SB_URL ? 'verbinde' : 'aus', sbPending = [];
 const sbMissing = new Set();
@@ -4328,7 +4362,7 @@ function activate() {
   const from = S.init ? Math.max(now - 3600000, last - 60000) : now - 3600000;   // erster Start: letzte Stunde · sonst seit dem letzten Lebenszeichen
   if (!S.init) S.init = now;
   save();
-  try { localStorage.setItem(ALIVE, String(now)); } catch (e) {}
+  if (!PROBE) try { localStorage.setItem(ALIVE, String(now)); } catch (e) {}
   allesZeigen();
   if (!CHAT_AN) chatState = 'aus (Test)';                         // war die Kopie vorher passiv, stand hier „andere Kopie zählt“
   if (CHAT_AN) {
@@ -4355,6 +4389,7 @@ function passive() {
   adopt(localStorage.getItem(KEY));                                // falls OBS das storage-Ereignis nicht weitergibt
 }
 function lockTick() {
+  if (PROBE) { if (!ACTIVE) { activate(); zuschauMelden('bereit'); } return; }
   if (claiming) return;
   const l = readLock(), now = Date.now();
   if (ACTIVE) {
@@ -4406,7 +4441,7 @@ async function passivLauf(c) {
 }
 // Zuschau-Ansicht: zwischen den Öffnungen bleibt das letzte Ergebnis stehen (gezogene Karte groß, die anderen dunkel)
 let standId = '';
-const zuschauMelden = (typ, id) => { if (ZUSCHAUER) parent.postMessage({ bp: typ, id }, location.origin); };
+const zuschauMelden = (typ, id) => { if (ZUSCHAUER || PROBE) parent.postMessage({ bp: typ, id }, location.origin); };
 function zuschauStandbild(q) {
   const id = q && Array.isArray(q.cards) && q.cards.length === PACK_GROESSE && Number.isInteger(q.pick) && istObj(q.besitzer) ? q.id : '';
   if (id && id === standId) return;
@@ -4436,7 +4471,16 @@ if (ZUSCHAUER) addEventListener('message', e => {
   UHR = Number(m.uhr) || 0;
   if (typeof m.raw === 'string') adopt(m.raw);
 });
-if (!ZUSCHAUER) addEventListener('storage', e => { if (e.key === KEY) adopt(e.newValue); });
+if (PROBE) addEventListener('message', e => {
+  const m = e.data;
+  if (e.origin !== location.origin || e.source !== parent || !istObj(m) || m.bp !== 'befehl') return;
+  if (m.ton !== undefined) { ton.leise(!m.ton); return; }
+  if (m.c !== 'hello') ton.freischalten();
+  const r = befehl(String(m.c), istObj(m.a) ? m.a : {}, String(m.n), 'probe');
+  if (r === null) return;
+  save(); push(String(m.n), r, 'probe');
+});
+if (!ZUSCHAUER && !PROBE) addEventListener('storage', e => { if (e.key === KEY) adopt(e.newValue); });
 addEventListener('pagehide', () => { if (!ACTIVE) return; if (saveT) save(); const l = readLock(); if (l && l.id === ME) try { localStorage.removeItem(LOCK); } catch (e) {} });
 
 /* ---------- Sekundentakt ---------- */
@@ -4600,8 +4644,8 @@ function start() {
     zuschauMelden('bereit');
     return;
   }
-  if (!OBS && PARAM.get('bg') !== '0') document.body.classList.add('vorschau');
-  if (!OBS && PARAM.get('leiste') !== '0') { document.body.classList.add('demo'); demoleisteBauen(); }
+  if (!OBS && PARAM.get('bg') !== '0') document.body.classList.add(PROBE ? 'zuschauer' : 'vorschau');
+  if (!OBS && !PROBE && PARAM.get('leiste') !== '0') { document.body.classList.add('demo'); demoleisteBauen(); }
   if (TEST && !OBS && PARAM.get('leiste') !== '0') $('#testleiste').hidden = false;
   designAnzeigen();
   $('#tl15').textContent = `Test-Pack, beste Karte ${RARITAETEN[0].name} … ${RARITAETEN[4].name}`;

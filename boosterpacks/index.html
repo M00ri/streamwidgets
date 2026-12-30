@@ -151,6 +151,7 @@
   .feld input[type=range] { padding: 0; min-height: 30px; border: 0; background: none; accent-color: var(--lila); }
   .feld .wert { color: var(--txt); font-weight: 800; margin-left: 4px; }
   .schnell { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 10px; font-size: 14px; color: var(--dim); }
+  .schnell button.peek:not(:disabled) { background: linear-gradient(90deg, #b45cff, #ff4fb8 55%, #ffb03c); border-color: #ffd76a; color: #fff; font-weight: 900; text-shadow: 0 1px 3px rgba(40, 0, 60, .7); }
   .schnell button.an { background: #1c6a3b; border-color: #3fdd6e; font-weight: 800; }
   .row input.anz { width: 76px; }
   .weg-frage { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
@@ -184,13 +185,20 @@
   .oben > div { margin: 0; }
   .dash { display: flex; flex-direction: column; }
   .sp { display: contents; }
-  #secWer { order: 1; } #secLive { order: 2; } #secWl { order: 3; } #secAf { order: 4; } #toBox { order: 5; } #secLast { order: 6; }
+  #secWer { order: 1; } #secLive { order: 2; } #secTest { order: 2; } #secWl { order: 3; } #secAf { order: 4; } #toBox { order: 5; } #secLast { order: 6; }
   #secBot { order: 7; } #secPers { order: 8; } #secReset { order: 9; }
   .lv:not(.gross) { width: min(100%, calc(62vh * 16 / 9)); margin-left: auto; margin-right: auto; }
   .gruppen { columns: 400px; column-gap: 30px; margin-top: 6px; }   /* so viele Spalten, wie hinpassen, ohne Löcher */
   .gr { break-inside: avoid; padding-bottom: 14px; }
   .gr > h3 { margin-top: 0; }
   .gr .grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  body.probe :is(.nicht-probe, #dW, #tW, #tw, #who, #lvAn, #secBot, #shareBtn, #shareBtn + span, #app > details.klein) { display: none !important; }   /* Testseite */
+  body.probe #secLive { order: 1; } body.probe #secWer { order: 6; }
+  .pr-typ, .pr-duell { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .pr-typ button { padding: 12px 6px; font-size: 15px; font-weight: 900; line-height: 1.2; } .pr-typ small { display: block; margin-top: 4px; font-size: 12px; font-weight: 600; opacity: .85; }
+  .pr-n { background: #4a35b8; border-color: #8f7bff; } .pr-e { background: #d3a1ff; border-color: #f0d6ff; color: #24103d; } .pr-l { background: linear-gradient(180deg, #fff1b8, #ffc93c); border-color: #fff6cc; color: #3a2600; }
+  .pr-duell button { min-height: 52px; line-height: 1.2; padding: 8px 6px; font-weight: 800; } .pr-d { background: linear-gradient(90deg, #ff5f6d, #7a4dff); border-color: #ffb0c4; }
+  .pr-s:not(:disabled) { background: #ffd76a; border-color: #fff0b8; color: #2a1c00; }
   body.mods .nur-chef { display: none !important; }   /* Mod-Link #m=: ohne Einstellungen, Bot-Konto, Personen, Zurücksetzen */
   @media (min-width: 900px) {
     main { padding: 12px 16px 80px; }
@@ -276,7 +284,7 @@
     <div class="msg b" id="warn"></div>
     <div class="msg" id="twMsg"></div>
 
-    <div class="schnell nur-chef"><button id="turboBtn" type="button" class="klein" disabled>⚡ Turbo: …</button><button id="leerBtn" type="button" class="klein" disabled>Leere Aufgaben ausblenden: …</button><span id="leerHint">AUFGABEN verschwindet im Stream, solange sie leer ist. Die BOOSTER-WARTELISTE bleibt immer sichtbar.</span></div>
+    <div class="schnell nur-chef"><button id="peekBtn" type="button" class="klein peek nicht-probe" title="Zeigt einen festen Vorzeige-Booster: von jeder Rarität eine Karte, gezogen wird der LEGENDÄRE Schnurrbart. Läuft auch im Stream. Zählt nirgends, die Aufgabe verschwindet von selbst." disabled>✨ Sneak Peek</button><button id="turboBtn" type="button" class="klein" disabled>⚡ Turbo: …</button><button id="leerBtn" type="button" class="klein" disabled>Leere Aufgaben ausblenden: …</button><span id="leerHint">AUFGABEN verschwindet im Stream, solange sie leer ist. Die BOOSTER-WARTELISTE bleibt immer sichtbar.</span></div>
     <div class="anbar" id="anBar" hidden><b>✥ Kästen anordnen</b><span id="anTxt"></span><button id="anZur" type="button" class="klein" disabled>↶ Zurück</button><button id="anStd" type="button" class="klein">Standard</button><button id="anFertig" type="button" class="klein ok">✓ Fertig</button></div>
     <div class="dash">
     <div class="sp sp1">
@@ -404,7 +412,7 @@
       <h3>Karten</h3>
       <label class="feld quer" data-k="subs"><input id="cSubs" type="checkbox"> Gift-Sub-Karten im Deck („Kittn verschenkt N Subs an den Chat“)</label>
       </div>
-      <div class="gr">
+      <div class="gr nicht-probe">
       <h3>Test (ohne Besitzer, zählt nicht für Personen)</h3>
       <div class="form"><button type="button" class="klein" data-test="normal">Test-Booster</button><button type="button" class="klein" data-test="epic">Test EPIC-BOOSTER</button><button type="button" class="klein" data-test="legendaer">Test LEGENDÄR-BOOSTER</button></div>
       </div>
@@ -618,9 +626,13 @@ const SEITE_VERSION = "30.12.";
 const $ = (id) => document.getElementById(id);
 const QS = new URLSearchParams(location.search);
 // Nur zum Testen: ?netz=aus = kein MQTT, kein ntfy; Befehle landen in TESTLOG (Konsole)
-const NETZ_AUS = QS.get("netz") === "aus";
+// Testseite (m00ri 30.12., test/index.html): dieselbe Seite ohne Code und ohne Netz. „Booster live“ ist hier das Overlay selbst (zuschauen/?probe=1),
+// Befehle gehen direkt dorthin. Eigener Speicher (LS), damit nichts mit der echten Fernbedienung im selben Browser durcheinanderkommt; kein Twitch.
+const PROBE = !!window.PROBE;
+const NETZ_AUS = PROBE || QS.get("netz") === "aus";
 const TESTLOG = [];
-const LS = "boosterPacksSeite";
+const LS = PROBE ? "boosterPacksProbe" : "boosterPacksSeite";
+document.body.classList.toggle("probe", PROBE);
 
 // Raritäten (Farben laut recherche.md, kräftig) und Kategorien (nur Symbol, nie Raritätsfarbe)
 const RAR = [
@@ -725,7 +737,7 @@ function parseCode(raw) {
 }
 // #p= ist m00ris Link (alles), #m= der Link für die Mods: gleicher Zugang, aber ohne Einstellungen, Personen, Bot-Konto und Zurücksetzen.
 // Das blendet nur aus: Wer #m= in #p= ändert, sieht wieder alles.
-const HASH = parseCode(location.hash);
+const HASH = PROBE ? {} : parseCode(location.hash);
 const MODSICHT = HASH.link ? !!HASH.mod : !!(store.link && store.mod);
 const ANMELDEN = "Zum Ausführen oben mit Twitch anmelden (als Mod)" + (MODSICHT ? "" : " oder das Bot-Konto anmelden");
 document.body.classList.toggle("mods", MODSICHT);
@@ -807,6 +819,7 @@ function ntPost(body) {
   return fetch(NTFY + "/" + TOPIC + "-cmd", { method: "POST", body }).then((r) => r.ok).catch(() => false).then((ok) => { ntZu = !ok; renderConn(); return ok; });
 }
 function send(c, a) {
+  if (PROBE) { const n = rid(); if (LV.fr) LV.fr.contentWindow.postMessage({ bp: "befehl", c, a: a || {}, n }, location.origin); return { n, body: "", nt: true }; }
   // Befehl signiert über MQTT (beide Broker) und/oder ntfy; das Overlay nimmt jede Nonce nur einmal
   // Geht eine Uhr falsch, zählt die Uhr des Overlays (es verwirft Befehle, die mehr als 3 Min abweichen)
   const n = rid(), p = JSON.stringify({ c, a: a || {}, t: Date.now() - (Math.abs(skew) > 60000 ? Math.round(skew) : 0), n });
@@ -832,7 +845,9 @@ function onStatus(text, live) {
   if (typeof text !== "string" || text.length > 300000) return;
   let env, p; try { env = JSON.parse(text); p = JSON.parse(env.p); } catch (e) { return; }
   if (!p || p.c !== "status" || !p.a || typeof p.a !== "object" || !statusOk(env)) return;
-  const a = p.a;
+  statusNehmen(p.a, p.t, live);
+}
+function statusNehmen(a, t, live) {
   if (a.inst) {
     const at = Number(a.at) || 0, i = insts[a.inst] || (insts[a.inst] = { f: at, l: at });
     i.f = Math.min(i.f, at); i.l = Math.max(i.l, at);
@@ -844,10 +859,10 @@ function onStatus(text, live) {
     skews.push(Date.now() - Number(a.at)); if (skews.length > 6) skews.shift();
     skew = Math.min(...skews); liveAt = Date.now(); lvSenden(false);
   }
-  if (cur && Number(p.t) < cur.t) return;
+  if (cur && Number(t) < cur.t) return;
   // ntfy-Kurzform lässt große Teile weg: dann gilt der letzte bekannte Stand
   if (cur) for (const k of ["cfg", "people", "q", "act", "last", "hist", "gem"]) if (a[k] === undefined && cur.a[k] !== undefined) a[k] = cur.a[k];
-  cur = { t: Number(p.t) || 0, a, seen: Date.now() };
+  cur = { t: Number(t) || 0, a, seen: Date.now() };
   const r = a.reply && pend.get(a.reply);
   if (r) {
     pend.delete(a.reply); clearTimeout(r.to); clearTimeout(r.fb); r.back();
@@ -858,6 +873,7 @@ function onStatus(text, live) {
   renderConn();
 }
 function renderConn() {
+  if (PROBE) { $("dMq").className = "dot ok"; $("tMq").textContent = "Testseite: läuft nur in diesem Browser"; $("tVer").textContent = "Seite " + SEITE_VERSION + (cur ? " · Overlay " + String(cur.a.vt || "").slice(0, 30) : ""); return; }
   const o = links.filter((l) => l.state === "open").length, nt = ntOpen();
   if (NETZ_AUS) { $("dMq").className = "dot warn"; $("tMq").textContent = "Test ohne Netz (netz=aus)"; }
   else {
@@ -875,7 +891,7 @@ function renderConn() {
 function renderAll() {
   if (!cur) return;
   const a = cur.a;
-  renderWl(a); renderAf(a); renderTo(a); renderLast(a); renderHist(a); renderPers(a); cfgFill(); renderBot(); regelLink(); renderLeer(); renderTurbo(); renderWer(); renderReset();
+  renderWl(a); renderAf(a); renderTo(a); renderLast(a); renderHist(a); renderPers(a); cfgFill(); renderBot(); regelLink(); renderLeer(); renderTurbo(); renderPeek(); renderWer(); renderReset();
 }
 function regelLink() {
   // Link zur öffentlichen Regelseite mit den aktuellen Einstellungen (nur Zahlen, nie Codes)
@@ -885,7 +901,7 @@ function regelLink() {
     e: String(everyNow()), d: String(cfgVal("deck") || ""), s: cfgVal("subs") === false || cfgVal("subs") === 0 ? "0" : "1", m: String(cfgVal("pmode") || "aus") });
   if (cfgVal("gem") === true) { p.set("t", "1"); p.set("z", String(Math.max(1, Number(cfgVal("ziel")) || 5))); }   // alle zusammen: Regeln dazu zeigen
   const nm = arr(cfgVal("names")); p.set("a", String(nm.length)); p.set("k", String(nm.filter((x) => String(x).toLowerCase() !== "kittn").length));
-  const base = /\.html$/.test(location.pathname) ? "regeln.html" : "regeln/";
+  const base = PROBE ? "../regeln/" : /\.html$/.test(location.pathname) ? "regeln.html" : "regeln/";
   $("regelLink").href = base + "#" + p.toString().replace(/%2C/g, ",");
 }
 function peopleMap(a) { const m = new Map(); arr(a.people).forEach((e) => { if (Array.isArray(e) && e[0] != null) m.set(String(e[0]), e); }); return m; }
@@ -1101,7 +1117,7 @@ $("toAlle").onclick = async () => {
   const erg = await Promise.all(l.map((e, i) => new Promise((ok) => setTimeout(() => runTimeout(e, acc, "hand", null, ok), i * 150))));
   toLauf = 0; toStill = Date.now() + 3000;
   const n = erg.filter((r) => r.ok).length, mods = erg.filter((r) => r.mod).map((r) => r.name), nein = erg.filter((r) => !r.ok && !r.mod && r.err).map((r) => `${r.name} (${r.err})`);
-  toast(nein.length ? "b" : "g", `Twitch: ${n} ${n === 1 ? "Person" : "Leute"} getimeoutet${n ? " ✓" : ""}` + (mods.length ? ` · Mod, macht Komplimente: ${mods.join(", ")}` : "") + (nein.length ? ` · ging nicht: ${nein.join(", ")}` : ""));
+  toast(nein.length ? "b" : "g", `${PROBE ? "Nur zum Test" : "Twitch"}: ${n} ${n === 1 ? "Person" : "Leute"} getimeoutet${n ? " ✓" : ""}` + (mods.length ? ` · Mod, macht Komplimente: ${mods.join(", ")}` : "") + (nein.length ? ` · ging nicht: ${nein.join(", ")}` : ""));
   renderAll();
 };
 function mkTo() {
@@ -1166,7 +1182,7 @@ function runTimeout(e, acc, how, b, done) {
     if (r.ok) {
       tState[id] = { st: "ok", t: Date.now() };
       act("tx", { id });
-      if (!fertig) toast("g", acc ? `Twitch: ${x.name} ist ${x.min} Min getimeoutet ✓` : `Abgehakt: Timeout für ${x.name}`);
+      if (!fertig) toast("g", acc ? `${PROBE ? "Nur zum Test" : "Twitch"}: ${x.name} ist ${x.min} Min getimeoutet ✓` : `Abgehakt: Timeout für ${x.name}`);
     } else {
       tState[id] = { st: "fail", t: Date.now(), err: String(r.err || "Fehler").slice(0, 100) };
       act("tfail", r.mod ? { id, err: tState[id].err, mod: 1 } : { id, err: tState[id].err });
@@ -1208,13 +1224,13 @@ function lvZeigen() {
   $("lvBtns").hidden = !da; $("lvGross").hidden = !auf; $("lvBox").hidden = !auf;
   setTxt($("lvAn"), LV.an ? "Ausblenden" : "Animation zeigen");
   if (auf && !LV.fr) {
-    LV.fr = h("iframe"); LV.fr.title = "Booster-Animation"; LV.fr.src = "zuschauen/index.html?v=cf502263"; LV.bereit = false;
+    LV.fr = h("iframe"); LV.fr.title = "Booster-Animation"; LV.fr.src = PROBE ? "../zuschauen/index.html?probe=1&v=cf502263" : "zuschauen/index.html?v=cf502263"; if (PROBE) LV.fr.allow = "autoplay"; LV.bereit = false;
     $("lvBox").prepend(LV.fr);
   } else if (!auf && LV.fr) { LV.fr.remove(); LV.fr = null; LV.bereit = false; LV.lauf = ""; lvGross(false); }
   if (cur) renderLast(cur.a);
 }
 function lvSenden(alles) {
-  if (LV.fr && LV.bereit) LV.fr.contentWindow.postMessage({ bp: "live", uhr: skew, ...(alles ? { raw: LV.raw } : {}) }, location.origin);
+  if (LV.fr && LV.bereit && !PROBE) LV.fr.contentWindow.postMessage({ bp: "live", uhr: skew, ...(alles ? { raw: LV.raw } : {}) }, location.origin);
 }
 function lvGross(auf) {
   const b = $("lvBox");
@@ -1225,7 +1241,8 @@ function lvGross(auf) {
 addEventListener("message", (e) => {
   if (!LV.fr || e.source !== LV.fr.contentWindow || e.origin !== location.origin || !e.data) return;
   const m = e.data;
-  if (m.bp === "bereit") { LV.bereit = true; lvSenden(true); return; }
+  if (PROBE && m.bp === "stand") { statusNehmen(m.a, Date.now(), true); probeStand(m.a); return; }
+  if (m.bp === "bereit") { LV.bereit = true; if (PROBE) { probeTon(); send("hello"); } else lvSenden(true); return; }
   if (m.bp === "start") { LV.lauf = String(m.id); LV.gez = false; }
   else if (m.bp === "gezogen") LV.gez = true;
   else if (m.bp === "ende") LV.lauf = "";
@@ -1456,6 +1473,13 @@ function renderWer() {
   setTxt($("werHint"), c ? (WER_HINT[pm] || WER_HINT.aus)(namen.join(", ")) : "Warte auf das Overlay …");
 }
 // m00ri 17.12.: Turbo an/aus (sofort, eigener cfg-Befehl). Alte Overlays kennen den Schalter nicht → Hinweis.
+// ✨ Sneak Peek (m00ri 30.12.): nur in seiner Ansicht. Ältere Overlays kennen ihn nicht, dann bleibt der Knopf grau.
+function renderPeek() {
+  const b = $("peekBtn"); if (b.textContent === "…") return;
+  const ok = !!cur && Number(cur.a.peek) === 1;
+  b.disabled = !ok; setTxt(b, ok || !cur ? "✨ Sneak Peek" : "✨ Sneak Peek: erst Overlay in OBS neu laden");
+}
+$("peekBtn").onclick = () => act("test", { art: "peek" }, $("peekBtn"));
 function renderTurbo() {
   const b = $("turboBtn"), c = curCfg();
   if (b.textContent === "…") return;
@@ -1685,6 +1709,43 @@ function twGone(acc, why) {
   if (acc.fromBl) { twM = { key: TW_M }; twNotes.push(["twMsg", "b", why + " (Anmeldung der Booster-Liste, dort neu anmelden oder hier)"]); return; }
   acc.token = ""; acc.login = acc.uid = acc.bid = acc.mod = ""; twSave(acc); twNotes.push([acc.bot ? "botMsg" : "twMsg", "b", why]);
 }
+// ---------- Testseite ----------
+if (PROBE) {
+  document.title = "Kittn Booster · Testseite";
+  document.querySelector(".titel .sub").textContent = "Testseite: Hier kannst du alles gefahrlos ausprobieren. Nichts davon landet im Stream oder im Chat, und niemand bekommt einen Timeout. Neu laden setzt alles zurück.";
+  const k = h("section", "card"); k.id = "secTest";
+  k.innerHTML = `<div class="kopf"><h2>🧪 Testen</h2><div class="btns"><button type="button" class="klein" id="prTon"></button></div></div>
+    <h3>Booster öffnen</h3>
+    <div class="pr-typ"><button type="button" class="pr-n" data-c="test" data-a='{"art":"normal"}'>NORMALER BOOSTER<small>echte Chancen</small></button><button type="button" class="pr-e" data-c="test" data-a='{"art":"epic"}'>EPIC-BOOSTER<small>ab EPISCH</small></button><button type="button" class="pr-l" data-c="test" data-a='{"art":"legendaer"}'>LEGENDÄR-BOOSTER<small>5× LEGENDÄR</small></button></div>
+    <h3>Chat-Duell</h3>
+    <div class="pr-duell"><button type="button" class="pr-d" data-c="duell">⚔ Chat-Duell starten</button><button type="button" class="pr-s" data-c="stimme" data-a='{"n":1}' disabled>Stimme für 1</button><button type="button" class="pr-s" data-c="stimme" data-a='{"n":2}' disabled>Stimme für 2</button></div>
+    <p class="hint">Im Duell stimmen erfundene Zuschauer mit ab. Mit den zwei Knöpfen stimmst du selbst mit, jeder Klick ist eine Stimme.</p>
+    <h3>Normaler Booster, beste Karte ist …</h3>
+    <div class="form pr-rar"></div>
+    <h3>Subs verschenken (wie im Stream)</h3>
+    <div class="form"><input id="prName" class="name" maxlength="25" placeholder="Name (leer = zufällig)" aria-label="Name"></div>
+    <div class="form pr-gift"></div>
+    <p class="hint">Die Booster landen in der Warteliste und warten dort aufs Öffnen. Ab 50 Subs auf einmal kann einer ein EPIC-BOOSTER sein, ab 100 ein LEGENDÄR-BOOSTER.</p>`;
+  document.querySelector(".sp2").prepend(k); document.querySelector(".sp3").prepend($("secWl"), $("toBox"));   // Warteliste daneben, nicht darunter
+  RAR.forEach((r, i) => { const b = btn(r.n, "klein", "", null); b.dataset.c = "test"; b.dataset.a = JSON.stringify({ art: "normal", beste: i }); b.style.cssText = `background:${r.c};color:#171226;font-weight:800`; k.querySelector(".pr-rar").append(b); });
+  [4, 5, 10, 20, 50, 100].forEach((n) => { const b = btn(`${n} Subs`, "klein", "", null); b.dataset.c = "gift"; b.dataset.a = JSON.stringify({ n }); k.querySelector(".pr-gift").append(b); });
+  k.querySelectorAll("[data-c]").forEach((b) => { b.onclick = () => {
+    const a = JSON.parse(b.dataset.a || "{}"), name = $("prName").value.trim(); if (name && b.dataset.c !== "stimme") a.name = name;
+    if (b.dataset.c === "stimme") send("stimme", a); else act(b.dataset.c, a);
+  }; });
+  $("prTon").onclick = () => { store.stumm = store.stumm ? 0 : 1; saveStore(); probeTon(); };
+}
+function probeTon() {
+  $("prTon").textContent = store.stumm ? "🔇 Ton aus" : "🔊 Ton an";
+  if (LV.fr && LV.bereit) LV.fr.contentWindow.postMessage({ bp: "befehl", ton: store.stumm ? 0 : 1 }, location.origin);
+}
+function probeStand(a) { document.querySelectorAll("#secTest .pr-s").forEach((b) => { b.disabled = !a.duell; }); }
+function startProbe() {
+  $("setup").hidden = true; $("app").hidden = false; anLegen(); probeTon();
+  LV.raw = "probe"; LV.an = true; lvZeigen();
+  setInterval(renderConn, 2000); setInterval(tick, 1000);
+  renderConn(); cfgInit();
+}
 function twFromUrl() {
   // Rückkehr von Twitch: Token aus der Adresszeile holen und sofort entfernen
   const hs = new URLSearchParams(location.hash.replace(/^#/, "")), q = new URLSearchParams(location.search);
@@ -1757,8 +1818,9 @@ async function twCheck(acc) {
 }
 const accReady = (acc) => !!(acc && acc.token && acc.uid && acc.bid && acc.mod !== "no");
 const botAutoOn = () => accReady(twB) && twB.auto === true;
-function manAcc() { if (twM.token && twM.mod !== "no") return twM; if (accReady(twB)) return twB; return null; }
+function manAcc() { if (PROBE) return { probe: 1 }; if (twM.token && twM.mod !== "no") return twM; if (accReady(twB)) return twB; return null; }
 async function twTimeout(acc, x) {
+  if (PROBE) { await new Promise((ok) => setTimeout(ok, 400)); return { ok: true }; }   // Testseite: nur so tun
   if (!acc.bid || !acc.uid) await twCheck(acc);
   if (!acc.token) return { ok: false, err: "Twitch-Anmeldung fehlt" };
   if (acc.mod === "no") return { ok: false, err: (acc.login || "Konto") + " ist kein Mod bei " + twCh() };
@@ -1979,11 +2041,13 @@ anDash.prepend(anMass);
 anStart();
 
 // ---------- Start ----------
-twFromUrl();
+if (!PROBE) twFromUrl();
 const own = parseCode(store.secret || "");
 const hl = HASH.link || "";
-if (hl && !(own.code && linkOf(own.code) === hl)) { store = { link: hl, mod: HASH.mod, liveAus: store.liveAus }; saveStore(); }
-if (store.link && /^[0-9a-f]{48}$/.test(store.link)) start({ link: store.link }, "link");
+if (PROBE) startProbe();
+else if (hl && !(own.code && linkOf(own.code) === hl)) { store = { link: hl, mod: HASH.mod, liveAus: store.liveAus }; saveStore(); }
+if (PROBE) { /* schon gestartet */ }
+else if (store.link && /^[0-9a-f]{48}$/.test(store.link)) start({ link: store.link }, "link");
 else if (own.code) start({ code: own.code }, "own");
 else {
   // Nur ohne Link und ohne eigenen Code: Hauptcode aus der Fernbedienung im selben Browser übernehmen
