@@ -8,16 +8,16 @@
 <!--
   Öffentliche Regelseite der Booster-Packs (15.12.2026, Wunsch m00ri, SPEC §8 „Fairness“).
   Später unter https://m00ri.github.io/streamwidgets/boosterpacks/regeln/ . Enthält KEINE Codes, keine Links mit Codes, keine Fotos.
-  Die Karten kommen beim Bauen aus src/karten.json. Die Chancen sind die Standard-Werte; die Fernbedienung kann einen Link mit
-  den aktuellen Werten erzeugen (#n=…&g=…&b=…&e=…&d=…&s=…&m=…), dann zeigt die Seite diese.
+  Die Karten kommen beim Bauen aus src/karten.json. Alle Werte (Subs pro Booster, Chancen, Deck …)
+  kommen live und unterschrieben aus dem Overlay (m00ri 30.12.), sonst aus dem Link der Fernbedienung, sonst Standard ohne Sub-Zahl.
 -->
 <style>
   :root { --gold: #ffc93c; --bg: #0f0b22; --card: #1b1540; --card2: #251c55; --line: #3d3278; --txt: #f6f3ff; --dim: #aea6d2; --lila: #9147ff; }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: radial-gradient(1100px 520px at 50% -180px, #3a1d7a 0%, rgba(15, 11, 34, 0) 70%), var(--bg); color: var(--txt);
+  body { margin: 0; min-height: 100vh; background: radial-gradient(1100px 520px at 50% -180px, #3a1d7a 0%, rgba(15, 11, 34, 0) 70%), var(--bg); color: var(--txt);
          font: 16px/1.55 "Segoe UI", system-ui, Arial, sans-serif; }
-  main { max-width: 900px; margin: 0 auto; padding: 18px 12px 60px; }
+  main { margin: 0; padding: 18px clamp(12px, 1.6vw, 36px) 60px; }
   h1 { margin: 0 0 4px; font-size: 28px; font-weight: 900; }
   h1 span { background: linear-gradient(90deg, #ffd76a, #ff4fb8 55%, #b45cff); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .sub { margin: 0 0 14px; color: var(--dim); }
@@ -30,116 +30,258 @@
   .hint { color: var(--dim); font-size: 14px; }
   .note { margin: 0 0 14px; padding: 9px 12px; border-radius: 12px; background: rgba(255, 201, 60, .1); border: 1px solid rgba(255, 201, 60, .45); color: #ffe08a; font-size: 14px; }
   .r { color: var(--rc); font-weight: 900; letter-spacing: .4px; white-space: nowrap; }
-  .gems { color: var(--rc); letter-spacing: 1px; font-size: 12px; }
   .tbl { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   table { border-collapse: collapse; width: 100%; }
   th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: center; font-variant-numeric: tabular-nums; }
   th { font-size: 12px; letter-spacing: .5px; color: var(--rc, var(--dim)); font-weight: 900; }
   th.l, td.l { text-align: left; }
   td.v { font-weight: 800; color: var(--rc); white-space: nowrap; }
-  td.v small { display: block; font-weight: 600; font-size: 11px; color: var(--dim); }
   td.x { color: #4a4372; }
   td.k { min-width: 210px; }
   td.k b { font-size: 15px; }
   td.k .s { display: block; color: var(--dim); font-size: 13px; line-height: 1.35; }
   td.c { font-weight: 800; color: #9fe8ff; white-space: nowrap; }
   .eff td.v { font-size: 18px; }
-  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
-  .tabs button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: #2c2468; color: var(--txt); padding: 7px 14px; font-weight: 700; }
-  .tabs button.an { background: linear-gradient(180deg, #7d3dff, #5a22d6); border-color: #a77bff; }
-  .cnt { color: var(--dim); font-size: 14px; margin: 0 0 6px; }
-  .rleiste { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
-  .rk { border: 2px solid var(--rc); border-radius: 12px; padding: 8px 10px; background: #191233; background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 22%, #0d0a1f), #0d0a1f); }
-  .rk .r { display: block; font-size: 14px; }
+  .card > .hint:first-of-type { margin: 0 0 4px; }
+  /* volle Browser-Breite: Regeln nebeneinander (2 ab 900 px, 4 ab 1700 px), Karten in so vielen Tabellen, wie hinpassen */
+  .regeln { display: grid; gap: 14px; margin-bottom: 14px; }
+  .regeln .card { margin: 0; min-width: 0; }
+  .karten { display: grid; grid-template-columns: repeat(var(--sp, 1), minmax(0, 1fr)); gap: 0 28px; align-items: start; }
+  .regeln th { font-size: 11px; letter-spacing: 0; padding-left: 4px; padding-right: 4px; }
+  .karten table { table-layout: fixed; }
+  .karten th, .karten td { padding-left: 3px; padding-right: 3px; }
+  .karten th:not(.l) { width: 61px; font-size: 11px; letter-spacing: 0; }
+  .karten td.k { min-width: 0; padding-right: 10px; overflow-wrap: anywhere; }
+  .karten td.v, .karten td.c { font-size: 14px; }
+  /* schmal (Handy): Karte oben, Werte darunter, kein seitliches Wischen */
+  .karten.schmal tbody, .karten.schmal table { display: block; }
+  .karten.schmal tr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+  .karten.schmal td, .karten.schmal th { border-bottom: 0; }
+  .karten.schmal td.k { grid-column: 1 / -1; padding-bottom: 0; }
+  .karten.schmal th.l { display: none; } .karten.schmal th:not(.l) { width: auto; }
+  .karten.schmal td.v, .karten.schmal td.c { font-size: 14px; white-space: normal; }
+  @media (min-width: 900px) { .regeln { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1700px) { .regeln { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1fr); } }
+  details > summary { cursor: pointer; font-weight: 700; color: #ffe08a; padding: 4px 0; }
+  details[open] > summary { margin-bottom: 8px; }
   footer { color: var(--dim); font-size: 13px; text-align: center; margin-top: 20px; }
-  @media (max-width: 480px) { main { padding: 12px 8px 40px; } .card { padding: 12px 10px; } th, td { padding: 6px 5px; } td.k { min-width: 170px; } }
+  @media (max-width: 480px) { main { padding: 12px 8px 40px; } .card { padding: 12px 10px; } th, td { padding: 6px 5px; } td.k { min-width: 170px; }
+    .eff th { font-size: 9.5px; letter-spacing: 0; padding: 4px 1px; } .eff td.v { font-size: 15px; padding: 6px 1px; } }
 </style>
 </head>
 <body>
 <main>
   <h1>🎴 <span>Kittn Booster</span></h1>
-  <p class="sub">Regeln und Chancen der Booster im Stream von lostkittn. Alles offen, nichts versteckt.</p>
-  <div class="note" id="stand" hidden></div>
+  <p class="sub">Regeln und Chancen im Stream von lostkittn</p>
 
+  <div class="regeln">
   <section class="card">
-    <h2>Kurz gesagt</h2>
+    <h2>So geht's</h2>
     <ul>
-      <li>Pro Gift-Bombe gibt es je <b class="hl" id="every">5</b> Subs einen <b>Booster mit 5 Karten</b>. Subs werden <b>nicht gesammelt</b>: Was übrig bleibt, verfällt. Beispiel: 9 Subs auf einmal = 1 Booster, die 4 übrigen verfallen; ein einzelner Sub danach gibt nichts.</li>
-      <li>Subs zählen pro Person: Gift-Subs zählen für den, der schenkt. Dein eigener Sub oder Resub zählt für dich, ist aber nur 1 Sub auf einmal. Anonyme Gifts zählen nicht. Mods bekommen ihre Booster wie alle anderen. Subs, die Kittn selbst verschenkt, geben keine Booster.</li>
-      <li><b>Mods bekommen keine Timeouts:</b> Statt der Timeout-Karte machen sie genauso viele Minuten Komplimente an <b>Kittn, M00ri oder Nuru</b> (wer, entscheidet der Zufall). Ob jemand Mod ist, sieht das Overlay im Chat.</li>
-      <li>Der Booster wird im Stream geöffnet. Dann läuft ein Zeiger über die 5 Karten und bleibt auf <b>EINER</b> stehen. Jede der 5 Karten ist gleich wahrscheinlich (1 von 5). <b>Nur diese eine Karte gilt.</b></li>
-      <li>Die gezogene Karte wird zur Aufgabe (z. B. Liegestütze, Akzent, Spiel-Aufgabe) oder zum Spaß-Timeout für dich.</li>
-      <li><b>Subs sind freiwillig. Niemand muss für Booster bezahlen.</b> Booster kann man nicht kaufen, tauschen oder auszahlen lassen.</li>
-      <li id="gemLi">Manchmal läuft der <b>Gemeinschafts-Booster</b>: Dann füllen alle Subs zusammen eine Leiste. Ist sie voll, gehört der Booster allen, die etwas beigetragen haben.</li>
-    </ul>
-  </section>
-
-  <section class="card">
-    <h2>So ist ein Booster aufgebaut</h2>
-    <p>Ein Booster hat <b>4 normale Plätze</b> und <b>1 Garantie-Platz</b> mit mindestens SELTEN. Keine Karte kommt doppelt in denselben Booster. Die Karten liegen nach Rarität sortiert, die seltenste rechts. Leuchtet das Pack vor dem Öffnen, zeigt es immer ehrlich die höchste Rarität darin.</p>
-    <div class="rleiste" id="rleiste"></div>
-    <h3>Chance je Platz</h3>
-    <div class="tbl"><table id="tPlatz"></table></div>
-    <h3>Chance für die gezogene Karte</h3>
-    <p class="hint">Weil der Zeiger jede der 5 Karten gleich oft trifft, ist die Chance der gezogenen Karte der Durchschnitt über alle 5 Plätze.</p>
-    <div class="tbl"><table id="tEff" class="eff"></table></div>
-    <p class="hint" id="legInfo"></p>
-  </section>
-
-  <section class="card">
-    <h2>EPIC- und LEGENDÄR-Booster</h2>
-    <ul>
-      <li><b>EPIC-BOOSTER:</b> jede Karte ist mindestens EPISCH (EPISCH 85 %, LEGENDÄR 15 %).</li>
-      <li><b>LEGENDÄR-BOOSTER:</b> alle 5 Karten sind LEGENDÄR.</li>
-      <li>Schenkt jemand <b>50 oder mehr Subs auf einmal</b>: Mit <b class="hl" id="b50">50</b> % wird einer der Booster aus dieser Gift-Bombe ein EPIC-BOOSTER.</li>
-      <li>Ab <b>100 Subs auf einmal</b>: Mit <b class="hl" id="b100">25</b> % wird einer davon ein LEGENDÄR-BOOSTER, sonst ein EPIC-BOOSTER.</li>
-    </ul>
-  </section>
-
-  <section class="card">
-    <h2>Fair und nachvollziehbar</h2>
-    <ul>
-      <li>Der Zufall kommt vom Zufallsgenerator des Browsers (crypto.getRandomValues). Booster-Inhalt und gezogene Karte stehen fest, bevor die Animation startet. Der Zeiger zeigt das Ergebnis nur an.</li>
-      <li>Der Zeiger läuft immer in eine Richtung, springt nie zurück und bremst nicht gezielt kurz vor einer Karte.</li>
-      <li><b>Mods geben nur frei, wählen nichts aus.</b> Sie drücken „Öffnen“ und haken Aufgaben ab. Welche Karte zählt, kann niemand bestimmen.</li>
-      <li>Jede Öffnung wird mit Uhrzeit, Name, allen 5 Karten und der gezogenen Karte im Verlauf gespeichert. Serien (z. B. dreimal Timeout) kommen bei echtem Zufall vor und werden nicht korrigiert.</li>
+      <li id="subZahl">Wer genug Subs <b>auf einmal</b> verschenkt, bekommt einen <b>Booster mit 5 Karten</b>. Wie viele Subs es sind, sagt Kittn im Stream.</li>
+      <li>Ein Zeiger zieht zufällig <b>eine</b> der 5 Karten. Nur die gilt.</li>
+      <li>Das gibt eine Aufgabe für <b>Kittn oder M00ri</b> oder einen Spaß-Timeout für <span data-einzel>dich</span><b data-gem hidden>alle, die mitgemacht haben</b>. Bei <b>🃏 Joker</b> machen alle im Raum mit.</li>
+      <li data-einzel>Übrige Subs verfallen.</li>
+      <li data-gem hidden>Übrige Subs zählen schon für den nächsten Booster.</li>
     </ul>
   </section>
 
   <section class="card">
     <h2>Timeouts</h2>
     <ul>
-      <li>Die Timeout-Karte trifft nur den Besitzer des Boosters (beim Gemeinschafts-Booster alle, die beigetragen haben, jeden einzeln). Höchstens 20 Minuten pro Karte.</li>
-      <li><b>🃏 Joker</b> sind Karten, bei denen alle im Raum mitmachen. Sie haben einen Regenbogen-Rahmen.</li>
-      <li>Zeit-Aufgaben (z. B. 10 Min Flüstern oder 30 s Flamingo) starten sofort. Werden mehrere Booster einer Person am Stück geöffnet, starten sie erst nach dem letzten davon. Gleiche Zeit-Karten zählen zusammen.</li>
-      <li>Hast du mehrere Booster, kommt der Timeout erst, wenn alle deine Booster offen sind. Alle Timeout-Minuten werden zusammengezählt und du bekommst einen Timeout am Stück (z. B. 5 + 10 = 15 Min).</li>
-      <li>Das ist ein Spaß-Timeout, kein Regelverstoß. Er kommt erst, nachdem die Karte im Stream zu sehen war, mit dem Grund „Booster-Karte TIMEOUT … Min“.</li>
-      <li>Timeouts führt ein Mod oder der Bot aus. Sie stehen nicht in der Aufgaben-Liste im Stream.</li>
+      <li data-einzel>Nur für den, dem der Booster gehört. Höchstens 20 Minuten pro Karte.</li>
+      <li data-einzel>Hast du mehrere Booster, werden die Minuten zusammengezählt und kommen nach dem letzten.</li>
+      <li data-gem hidden>Den Timeout bekommen <b>alle, die für diesen Booster Subs gegeben haben</b>. Höchstens 20 Minuten pro Karte.</li>
+      <li data-gem hidden>Bist du bei mehreren Boostern dabei, werden die Minuten zusammengezählt und kommen nach dem letzten.</li>
+      <li>Mods bekommen keinen Timeout, sie machen Kittn oder M00ri so lange Komplimente.</li>
     </ul>
   </section>
 
-  <section class="card" id="subsCard">
-    <h2>Gift-Sub-Karte</h2>
-    <p>Die Karte „<b>Kittn verschenkt N Subs an den Chat</b>“ ist ein Community-Gift: Twitch verteilt die Subs zufällig an Leute im Chat, nicht gezielt an den Booster-Besitzer. Die Karte kann auch ausgeschaltet sein.</p>
-    <p class="hint">Diese Aktion ist von Kittn. Twitch sponsert sie nicht, unterstützt sie nicht und ist nicht für sie verantwortlich. (Twitch is not a sponsor of this promotion and is not responsible for it.)</p>
+  <section class="card">
+    <h2>Chancen</h2>
+    <p class="hint">So oft ist die gezogene Karte …</p>
+    <div class="tbl"><table id="tEff" class="eff"></table></div>
+    <ul>
+      <li><b>Ab 50 Subs auf einmal:</b> <b class="hl" id="b50">50</b> % Chance, dass ein Booster davon ein <b>EPIC-BOOSTER</b> wird (nur EPISCH und LEGENDÄR).</li>
+      <li><b>Ab 100 Subs auf einmal:</b> <b class="hl" id="b100">25</b> % Chance auf einen <b>LEGENDÄR-BOOSTER</b> (nur LEGENDÄR), sonst gibt es einen EPIC-BOOSTER.</li>
+    </ul>
+    <details>
+      <summary>Genauer</summary>
+      <div class="tbl"><table id="tPlatz"></table></div>
+      <p class="hint" id="legInfo"></p>
+    </details>
   </section>
 
   <section class="card">
-    <h2>Alle Karten</h2>
-    <p class="hint">Je Deck alle Karten mit ihrem Wert in jeder Rarität („–“ = gibt es in dieser Rarität nicht). Klein darunter: Anteil innerhalb der Rarität. „Chance“ = Chance, dass genau diese Karte die gezogene ist. Jede Karte kommt höchstens einmal pro Pack vor, das ist eingerechnet (deshalb ist z. B. Timeout etwas seltener, als sein Gewicht allein vermuten lässt). Karten für 2 oder 3 Personen kommen nur ins Pack, wenn Namen für die Runde eingetragen sind (sonst sind sie hier nicht mitgerechnet).</p>
-    <div class="tabs" id="tabs"></div>
-    <p class="cnt" id="cnt"></p>
-    <div class="tbl"><table id="tKarten"></table></div>
+    <h2>Fair</h2>
+    <ul>
+      <li>Alles ist Zufall. Nur beim <b>Chat-Duell</b> stimmt der Chat zwischen zwei Karten ab.</li>
+      <li><b>Subs sind freiwillig. Niemand muss für Booster bezahlen.</b> Man kann sie nicht kaufen, tauschen oder auszahlen lassen.</li>
+    </ul>
+    <p class="hint">Eine Aktion von Kittn. Twitch ist kein Sponsor und nicht dafür verantwortlich.</p>
   </section>
 
-  <footer>Kittn Booster · Regeln, Stand 15.12.2026 · Fragen? Frag im Chat einen Mod.</footer>
+  </div>
+
+  <section class="card">
+    <div class="karten" id="tKarten"></div>
+  </section>
+
+  <footer>Kittn Booster · Regeln, Stand 30.12.2026 · Fragen? Frag im Chat einen Mod.</footer>
 </main>
 <script>
 "use strict";
+/* mqtt-mini.js – winziger MQTT-3.1.1-Client für den Browser über WebSocket (Subprotokoll "mqtt").
+ * Senden nur mit QoS 0, Abos mit QoS 0, Clean Session, kein Login. Keine Module, nur EINE globale Funktion.
+ *
+ *   const l = mqttLink("wss://broker.example:8884/mqtt", {
+ *     onMessage(topic, text, retained) {}, onState(s) {} // s = "connecting" | "open" | "closed"
+ *   });
+ *   l.subscribe("a/b");  l.publish("a/b", "hallo", true);  l.state;  l.url;  l.close();
+ */
+function mqttLink(url, { onMessage, onState, keepalive = 30 } = {}) {
+  const enc = new TextEncoder(), dec = new TextDecoder("utf-8", { ignoreBOM: true }); // BOM nicht schlucken
+  const ka = Math.min(65535, Math.max(1, Math.round(+keepalive) || 30)); // Keepalive in Sekunden (u16)
+  const subs = new Set();                    // gemerkte Topics → nach jedem (Re-)Connect neu abonnieren
+  let cid = "mr-";                           // zufällige Client-ID: "mr-" + 10 Zeichen (13 ≤ 23)
+  for (let i = 0; i < 10; i++) cid += "abcdefghijklmnopqrstuvwxyz0123456789"[Math.random() * 36 | 0];
+
+  let ws = null, state = "closed", ready = false, ended = false;
+  let rx = new Uint8Array(0);                // Eingangspuffer für unvollständige Pakete
+  let backoff = 1000, retryT = 0, tick = 0, lastRx = 0, lastPing = 0, pid = 0;
+
+  // Zustand melden – nur bei Änderung, Fehler im Callback bleiben drinnen
+  function setState(s) {
+    if (s === state) return;
+    state = s;
+    try { onState && onState(s); } catch (e) { console.error("mqttLink onState:", e); }
+  }
+
+  // ---------- Paketbau ----------
+  const u16 = (n) => Uint8Array.of(n >> 8 & 255, n & 255);
+  function str(s) {                          // UTF-8-String mit 2-Byte-Längenpräfix
+    const b = enc.encode(s);
+    if (b.length > 65535) throw new Error("zu lang");
+    const o = new Uint8Array(b.length + 2); o.set(u16(b.length)); o.set(b, 2); return o;
+  }
+  function pkt(head, ...parts) {             // fester Header + Remaining Length (Varint, 1–4 Byte) + Teile
+    let n = 0; for (const p of parts) n += p.length;
+    const h = [head];
+    let r = n; do { h.push(r > 127 ? (r & 127) | 128 : r); r = Math.floor(r / 128); } while (r > 0);
+    const out = new Uint8Array(h.length + n); out.set(h);
+    let o = h.length; for (const p of parts) { out.set(p, o); o += p.length; }
+    return out;
+  }
+  function send(bytes) {                     // true, wenn an einen offenen Socket übergeben
+    try { if (ws && ws.readyState === 1) { ws.send(bytes); return true; } } catch (e) {}
+    return false;
+  }
+  function sendSubs(topics) {                // EIN SUBSCRIBE mit allen Topics, jeweils QoS 0
+    if (!topics.length) return;
+    pid = pid % 65535 + 1;                   // Packet-ID 1…65535
+    const parts = []; for (const t of topics) parts.push(str(t), Uint8Array.of(0));
+    send(pkt(0x82, u16(pid), ...parts));
+  }
+
+  // ---------- Verbindung ----------
+  function connect() {
+    if (ended) return;
+    retryT = 0; ready = false; rx = new Uint8Array(0); lastRx = lastPing = Date.now();
+    setState("connecting");
+    let s;
+    try { s = new WebSocket(url, "mqtt"); s.binaryType = "arraybuffer"; } catch (e) { return drop(null); }
+    ws = s;
+    // CONNECT: "MQTT", Level 4, Flags 0x02 (Clean Session), Keepalive, Client-ID
+    s.onopen = () => { if (s === ws) send(pkt(0x10, str("MQTT"), Uint8Array.of(4, 2), u16(ka), str(cid))); };
+    s.onmessage = (e) => {
+      if (s !== ws || !(e.data instanceof ArrayBuffer)) return;
+      lastRx = Date.now();                   // jedes eingehende Byte zählt als Lebenszeichen
+      try { onData(new Uint8Array(e.data)); } catch (err) { drop(s); }
+    };
+    s.onclose = s.onerror = () => drop(s);
+    clearInterval(tick);                     // Wächter läuft ab Verbindungsversuch (fängt auch hängende Connects)
+    tick = setInterval(() => {
+      const now = Date.now();
+      if (now - lastRx > 2000 * ka) return drop(ws);                     // 2× Keepalive Funkstille → neu
+      if (ready && now - lastPing >= 800 * ka) { lastPing = now; send(Uint8Array.of(0xc0, 0)); } // PINGREQ
+    }, Math.min(1000, 200 * ka));
+  }
+
+  // Verbindung verwerfen; wenn nicht endgültig geschlossen: Neuversuch mit Backoff 1, 2, 4 … 30 s
+  function drop(s) {
+    if (s !== ws) return;                    // Ereignis eines alten Sockets → ignorieren
+    ws = null; ready = false; clearInterval(tick);
+    if (s) { s.onopen = s.onmessage = s.onclose = s.onerror = null; try { s.close(); } catch (e) {} }
+    setState("closed");
+    if (!ended && !retryT) { retryT = setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 30000); }
+  }
+
+  // Eingangspuffer: Bytes sammeln und in ganze MQTT-Pakete zerlegen
+  // (mehrere Pakete in einem WS-Frame UND ein Paket über mehrere Frames verteilt)
+  function onData(d) {
+    if (rx.length) { const t = new Uint8Array(rx.length + d.length); t.set(rx); t.set(d, rx.length); d = t; }
+    const s = ws; let o = 0;
+    while (s === ws && d.length - o >= 2) {
+      let len = 0, mul = 1, i = o + 1, c = 128;
+      while (c & 128 && i < d.length && i - o <= 4) { c = d[i++]; len += (c & 127) * mul; mul *= 128; }
+      if (c & 128) { if (i - o > 4) return drop(s); break; } // Länge kaputt (>4 Byte) bzw. noch unvollständig
+      if (d.length < i + len) break;                          // Rest des Pakets kommt mit späteren Frames
+      handle(d[o], d.subarray(i, i + len));
+      o = i + len;
+    }
+    if (s === ws) rx = o ? d.slice(o) : d;
+  }
+
+  function handle(h, p) {
+    const type = h >> 4;
+    if (type === 2) {                        // CONNACK: Byte 2 = Returncode, ≠ 0 → Fehler, Reconnect
+      if (p.length < 2 || p[1] !== 0) return drop(ws);
+      ready = true; backoff = 1000;
+      sendSubs([...subs]);                   // erst neu abonnieren, dann "open" melden
+      setState("open");
+    } else if (type === 3) {                 // PUBLISH: Topic, bei QoS 1/2 Packet-ID überspringen
+      const qos = h >> 1 & 3, tl = p[0] << 8 | p[1];
+      let o = 2 + tl;
+      const topic = dec.decode(p.subarray(2, o));
+      if (qos) { send(pkt(qos === 1 ? 0x40 : 0x50, p.subarray(o, o + 2))); o += 2; } // PUBACK bzw. PUBREC
+      try { onMessage && onMessage(topic, dec.decode(p.subarray(o)), (h & 1) === 1); }
+      catch (e) { console.error("mqttLink onMessage:", e); }
+    } else if (type === 6) {                 // PUBREL (QoS 2) → PUBCOMP
+      send(pkt(0x70, p.subarray(0, 2)));
+    }                                        // SUBACK/PINGRESP: nichts zu tun (lastRx ist schon gesetzt)
+  }
+
+  setTimeout(connect, 0);                    // erst nach der Rückgabe verbinden (Callbacks kennen das Objekt)
+
+  return {
+    // QoS 0; false, wenn gerade nicht verbunden (es wird nichts zwischengespeichert)
+    publish(topic, text, retain = false) {
+      if (!ready) return false;
+      try { return send(pkt(retain ? 0x31 : 0x30, str(String(topic)), enc.encode(String(text ?? "")))); }
+      catch (e) { return false; }
+    },
+    // Topic merken; sofort abonnieren, falls verbunden, sonst beim nächsten Connect
+    subscribe(topic) {
+      try {
+        topic = String(topic); str(topic);
+        if (!subs.has(topic)) { subs.add(topic); if (ready) sendSubs([topic]); }
+      } catch (e) {}
+    },
+    // endgültig beenden: DISCONNECT, Socket zu, kein Reconnect mehr
+    close() {
+      ended = true; clearTimeout(retryT); retryT = 0;
+      if (ws) { send(Uint8Array.of(0xe0, 0)); drop(ws); } else setState("closed");
+    },
+    get state() { return state; },
+    get url() { return url; },
+  };
+}
+// Öffentlicher Schlüssel + Topic für die Live-Werte aus dem Overlay (src/regeln-oeffentlich.json, kein Geheimnis)
+const LIVE = {"topic":"bpr-66d1ab794197f4a15f01d6ad","x":"3c1034de123338e2a56b44415ec043d867c3feb47e34da079a3b26d29d36d4eb","y":"9a2be78f3881936360db15b0fd1a7b8b341a7b96492703c8d9683ce53f018e84"};
 // Kartenkatalog (karten.json, beim Bauen eingesetzt)
 const KATALOG = (function () {
   const k = [
-[{"id":"liegestuetze","kat":"sport","titel":"Liegestütze","art":"zahl","w":[3,5,10,15,20],"wer":"eins","gew":1.92,"text":"{wer} macht {n} Liegestütze."},{"id":"squats","kat":"sport","titel":"Squats","art":"zahl","w":[5,10,15,25,40],"wer":"alle","gew":0.96,"text":"Alle im Raum machen {n} Squats."},{"id":"hampel","kat":"sport","titel":"Hampelmänner","art":"zahl","w":[10,15,20,30,null],"wer":"eins","gew":1.6,"text":"{wer} macht {n} Hampelmänner."},{"id":"planke","kat":"sport","titel":"Planke","art":"sek","w":[10,20,30,40,null],"wer":"eins","gew":1.28,"text":"{wer} hält {n} Sek die Planke."},{"id":"flamingo","kat":"sport","titel":"Flamingo","art":"sek","w":[20,30,40,60,null],"wer":"alle","gew":0.64,"text":"Alle stehen {n} Sek auf einem Bein."},{"id":"timeout","kat":"timeout","titel":"Timeout","art":"timeout","w":[1,3,5,10,20],"wer":"besitzer","gew":3.69,"text":"{besitzer} bekommt {n} Min Timeout."},{"id":"subregen","kat":"subs","titel":"Subs von Kittn","art":"subs","w":[2,3,5,25,50],"wer":"kittn","gew":9,"text":"{kittn} verschenkt {n} Subs an den Chat."},{"id":"akzent","kat":"stimme","titel":"Akzent-Zeit","art":"min","w":[3,5,8,10,15],"wer":"eins","gew":0.98,"text":"{wer} spricht {n} Min mit einem Akzent vom Chat."},{"id":"fluestern","kat":"stimme","titel":"Flüstern","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} darf {n} Min nur flüstern."},{"id":"reime","kat":"stimme","titel":"Reimzeit","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} redet {n} Min nur in Reimen."},{"id":"nasezu","kat":"stimme","titel":"Nase zu","art":"min","w":[1,2,3,4,null],"wer":"eins","gew":0.6,"text":"{wer} redet {n} Min mit zugehaltener Nase."},{"id":"kommentar","kat":"stimme","titel":"Live-Kommentar","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.6,"text":"{wer} kommentiert {n} Min alles wie beim Fußball."},{"id":"nurfragen","kat":"stimme","titel":"Nur Fragen","art":"min","w":[2,3,5,8,10],"wer":"eins","gew":0.75,"text":"{wer} darf {n} Min nur in Fragen reden."},{"id":"werbung","kat":"stimme","titel":"Werbepause","art":"sek","w":[15,20,30,40,null],"wer":"eins","gew":0.75,"text":"{wer} wirbt {n} Sek für einen Gegenstand im Raum."},{"id":"damals","kat":"stimme","titel":"Damals 2026","art":"min","w":[3,5,8,null,null],"wer":"eins","gew":0.52,"text":"{wer} beginnt {n} Min jeden Satz mit „Damals 2026“.","decks":["silvester"]},{"id":"dritte","kat":"stimme","titel":"Dritte Person","art":"min","w":[3,5,8,10,null],"wer":"alle","gew":0.26,"text":"Alle reden {n} Min von sich in der dritten Person."},{"id":"schnurrbart","kat":"aufgabe","titel":"Schnurrbart","art":"min","w":[null,null,8,15,25],"wer":"kittn","gew":1,"text":"{kittn} trägt {n} Min einen aufgeklebten Schnurrbart."},{"id":"chatrecht","kat":"aufgabe","titel":"Alle haben recht","art":"min","w":[null,5,10,15,null],"wer":"eins","gew":0.8,"text":"{wer} muss allen {n} Min recht geben."},{"id":"rede","kat":"aufgabe","titel":"Neujahrsrede","art":"einmal","w":[null,null,1,null,null],"wer":"besitzer","gew":1,"text":"{besitzer} wählt, wer eine Neujahrsrede hält.","decks":["silvester"]},{"id":"dinner","kat":"aufgabe","titel":"Dinner for One","art":"min","w":[null,null,null,5,null],"wer":"eins","gew":1,"sb":"SCHWARZWEISS","text":"{wer} spielt {n} Min den Butler James.","decks":["silvester"]},{"id":"socken","kat":"aufgabe","titel":"Sockenhände","art":"min","w":[null,3,5,8,15],"wer":"eins","gew":0.8,"text":"{wer} trägt {n} Min Socken über den Händen."},{"id":"kompliment","kat":"aufgabe","titel":"Kompliment-Runde","art":"einmal","w":[1,1,null,null,null],"wer":"eins","gew":1,"text":"{wer} macht jedem im Raum ein Kompliment."},{"id":"portraet","kat":"aufgabe","titel":"Porträt","art":"einmal","w":[null,1,null,null,null],"wer":"eins","gew":0.8,"text":"{wer} malt {besitzer} in 60 Sek."},{"id":"blickduell","kat":"joker","titel":"Blickduell","art":"einmal","w":[1,null,null,null,null],"wer":"zwei","gew":1,"text":"{wer} gegen {wer2}: Wer lacht, verliert."},{"id":"hampelduell","kat":"joker","titel":"Hampel-Duell","art":"einmal","w":[null,1,null,null,null],"wer":"zwei","gew":1,"text":"{wer} gegen {wer2}: 30 Sek Hampelmänner."},{"id":"tanzpause","kat":"joker","titel":"Tanzpause","art":"min","w":[1,1,2,null,null],"wer":"alle","gew":0.5,"text":"Alle im Raum tanzen {n} Min."},{"id":"pinguin","kat":"joker","titel":"Pinguin-Gang","art":"min","w":[2,3,5,8,null],"wer":"alle","gew":0.5,"text":"Alle, die aufstehen, watscheln {n} Min wie Pinguine."},{"id":"ovation","kat":"joker","titel":"Standing Ovation","art":"min","w":[3,5,8,10,15],"wer":"alle","gew":0.5,"text":"{n} Min: Bei jedem Sub stehen alle auf, jubeln und gratulieren."},{"id":"farbenjagd","kat":"joker","titel":"Farbenjagd","art":"sek","w":[30,30,null,null,null],"wer":"alle","gew":0.5,"text":"Alle holen in {n} Sek etwas in der Farbe, die der Chat wählt."},{"id":"kompliment_alle","kat":"joker","titel":"Chat-Komplimente","art":"einmal","w":[1,1,null,null,null],"wer":"alle","gew":0.5,"text":"Alle machen reihum einem Chatter ein Kompliment."},{"id":"kopfschmuck","kat":"joker","titel":"Kopfschmuck","art":"min","w":[3,5,8,10,null],"wer":"alle","gew":0.5,"text":"Alle tragen {n} Min etwas Lustiges auf dem Kopf.","decks":["silvester"]},{"id":"mundfeuerwerk","kat":"joker","titel":"Mundfeuerwerk","art":"einmal","w":[1,null,null,null,null],"wer":"alle","gew":0.45,"text":"Alle machen 30 Sek Feuerwerk nur mit der Stimme.","decks":["silvester"]},{"id":"polonaise","kat":"joker","titel":"Polonaise","art":"einmal","w":[null,1,null,null,null],"wer":"alle","gew":0.45,"text":"Alle tanzen eine Polonaise durchs Bild.","decks":["silvester"]},{"id":"wort","kat":"joker","titel":"Verbotenes Wort","art":"min","w":[null,5,8,null,null],"wer":"alle","gew":0.4,"text":"Ein Wort vom Chat ist {n} Min für alle verboten."},{"id":"freeze","kat":"joker","titel":"Freeze","art":"min","w":[null,null,8,null,null],"wer":"alle","gew":0.45,"text":"{n} Min: Schreibt ein Mod „Freeze“, erstarren alle."},{"id":"gala","kat":"joker","titel":"Gala-Abend","art":"min","w":[null,null,null,8,10],"wer":"alle","gew":0.5,"text":"Alle siezen sich {n} Min mit Adelstitel."},{"id":"luftgitarre","kat":"joker","titel":"Luftgitarre","art":"sek","w":[20,30,40,60,null],"wer":"alle","gew":0.5,"text":"Alle spielen {n} Sek Luftgitarre."},{"id":"huepfen","kat":"joker","titel":"Hüpf-Joker","art":"sek","w":[10,20,30,40,null],"wer":"alle","gew":0.5,"text":"Alle hüpfen {n} Sek auf einem Bein.","decks":["silvester"]},{"id":"augenzu","kat":"joker","titel":"Augen zu!","art":"einmal","w":[null,1,null,null,null],"wer":"eins","gew":1,"text":"{wer} versteckt etwas, die anderen müssen es finden.","decks":["silvester"]},{"id":"zeitlupe","kat":"joker","titel":"Zeitlupe","art":"min","w":[1,1,2,3,null],"wer":"alle","gew":0.5,"text":"Alle bewegen sich {n} Min in Zeitlupe.","decks":["silvester"]},{"id":"spiegel","kat":"joker","titel":"Spiegelbild","art":"sek","w":[20,40,60,80,120],"wer":"zwei","gew":1,"text":"{wer} macht {wer2} {n} Sek alles nach."},{"id":"statuen","kat":"joker","titel":"Statuen","art":"einmal","w":[1,null,null,null,null],"wer":"alle","gew":0.5,"text":"Alle erstarren 20 Sek in der lustigsten Pose.","decks":["silvester"]},{"id":"tierchor","kat":"joker","titel":"Tierchor","art":"einmal","w":[1,null,null,null,null],"wer":"alle","gew":0.45,"text":"Alle machen das Tiergeräusch, das der Chat wählt."},{"id":"platztausch","kat":"joker","titel":"Platztausch","art":"min","w":[null,null,5,10,null],"wer":"alle","gew":0.45,"text":"Alle tauschen für {n} Min die Plätze.","decks":["silvester"]},{"id":"roboter","kat":"stimme","titel":"Roboter","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} benimmt sich {n} Min wie ein Roboter."},{"id":"aluhut","kat":"stimme","titel":"Alu-Hut","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.75,"text":"{wer} spielt {n} Min Verschwörer mit Alu-Hut."},{"id":"gruppenfoto","kat":"joker","titel":"Gruppenfoto","art":"einmal","w":[null,null,1,null,null],"wer":"alle","gew":0.4,"text":"Alle stellen ein Thema vom Chat als Foto nach.","decks":["silvester"]},{"id":"chatduell","kat":"joker","titel":"Chat-Duell","art":"duell","w":[30,30,30,30,null],"wer":"alle","gew":0.5,"text":"Zwei Karten: Alle im Chat stimmen {n} Sek mit 1 oder 2 ab."},{"id":"m_messer","kat":"aufgabe","titel":"Nur Messer","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1.2,"text":"{kittn} kämpft {n} Min nur mit Messern.","decks":["metro"]},{"id":"m_lichtaus","kat":"aufgabe","titel":"Licht aus","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} spielt {n} Min ohne Taschenlampe.","decks":["metro"]},{"id":"m_chatwaffe","kat":"aufgabe","titel":"Chat-Waffe","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1.1,"text":"Der Chat wählt {n} Min lang {kittns} Waffe.","decks":["metro"]},{"id":"m_luftdruck","kat":"aufgabe","titel":"Luftdruck","art":"min","w":[null,5,10,15,null],"wer":"kittn","gew":0.8,"text":"{kittn} nutzt {n} Min nur Luftdruckwaffen.","decks":["metro"]},{"id":"m_rambo","kat":"aufgabe","titel":"Volle Attacke","art":"einmal","w":[1,null,null,null,null],"wer":"kittn","gew":1,"text":"{kittn} stürmt beim nächsten Kampf ohne Schleichen rein.","decks":["metro"]},{"id":"m_miautod","kat":"aufgabe","titel":"Miau-Tod","art":"einmal","w":[null,1,null,null,null],"wer":"kittn","gew":1,"text":"{kittn} miaut bis Kapitelende bei jedem Tod.","decks":["metro"]},{"id":"m_nachtsicht","kat":"aufgabe","titel":"Nachtsicht","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"sb":"NACHTSICHT","text":"{kittn} hat {n} Min Nachtsicht auf der Cam.","decks":["metro"]},{"id":"m_schwarzweiss","kat":"aufgabe","titel":"Schwarzweiß","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"sb":"SCHWARZWEISS","text":"{kittns} Cam ist {n} Min schwarzweiß.","decks":["metro"]},{"id":"m_funk","kat":"stimme","titel":"Funkspruch","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} beendet {n} Min jeden Satz mit „Over“.","decks":["metro"]},{"id":"m_vordemkrieg","kat":"stimme","titel":"Vor dem Krieg","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} beginnt {n} Min jeden Satz mit „Vor dem Krieg …“.","decks":["metro"]},{"id":"m_pengpeng","kat":"stimme","titel":"Peng Peng","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"text":"{kittn} macht {n} Min alle Schussgeräusche selbst.","decks":["metro"]},{"id":"m_fluchkasse","kat":"stimme","titel":"Fluchkasse","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1,"text":"{kittn} miaut {n} Min nach jedem Schimpfwort.","decks":["metro"]},{"id":"m_nachrichten","kat":"stimme","titel":"Nachrichten","art":"min","w":[5,10,15,null,null],"wer":"kittn","gew":0.9,"text":"{kittn} redet {n} Min wie eine Nachrichtensprecherin.","decks":["metro"]},{"id":"m_maske","kat":"stimme","titel":"Maskenstimme","art":"min","w":[null,5,10,15,null],"wer":"kittn","gew":0.8,"text":"{kittn} redet {n} Min mit schwerem Maskenatmen.","decks":["metro"]},{"id":"m_wetterfee","kat":"stimme","titel":"Wetterfee","art":"min","w":[null,5,10,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} sagt {n} Min lang das Tunnelwetter an.","decks":["metro"]},{"id":"m_einkauf","kat":"aufgabe","titel":"Subber-Einkauf","art":"einmal","w":[null,null,1,null,null],"wer":"besitzer","gew":1,"text":"{besitzer} bestimmt {kittns} nächsten Einkauf.","decks":["metro"]},{"id":"m_fuehrerin","kat":"aufgabe","titel":"Stadtführerin","art":"einmal","w":[null,1,null,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} führt den Chat bis Stationsende als Reisegruppe.","decks":["metro"]},{"id":"m_geister","kat":"aufgabe","titel":"Geisterjägerin","art":"einmal","w":[null,null,1,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} grüßt bis Level-Ende jeden Geist höflich.","decks":["metro"]},{"id":"m_emote","kat":"aufgabe","titel":"Emote-Spiegel","art":"min","w":[null,3,5,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} spielt {n} Min jedes Emote eines Mods nach.","decks":["metro"]},{"id":"m_ranger","kat":"aufgabe","titel":"Ranger-Gruß","art":"min","w":[5,10,null,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} salutiert {n} Min bei jedem neuen Sub.","decks":["metro"]}]
+[{"id":"liegestuetze","kat":"sport","titel":"Liegestütze","art":"zahl","w":[3,5,10,15,20],"wer":"eins","gew":1.92,"text":"{wer} macht {n} Liegestütze."},{"id":"squats","kat":"sport","titel":"Squats","art":"zahl","w":[5,10,15,25,40],"wer":"alle","gew":0.96,"text":"Alle im Raum machen {n} Squats."},{"id":"hampel","ohne":["Kittn"],"kat":"sport","titel":"Hampelmänner","art":"zahl","w":[10,15,20,30,null],"wer":"eins","gew":1.6,"text":"{wer} macht {n} Hampelmänner."},{"id":"planke","kat":"sport","titel":"Planke","art":"sek","w":[10,20,30,40,null],"wer":"eins","gew":1.28,"text":"{wer} hält {n} Sek die Planke."},{"id":"flamingo","kat":"sport","titel":"Flamingo","art":"sek","w":[20,30,40,60,null],"wer":"alle","gew":0.64,"text":"Alle stehen {n} Sek auf einem Bein."},{"id":"timeout","kat":"timeout","titel":"Timeout","art":"timeout","w":[1,3,5,10,20],"wer":"besitzer","gew":3.69,"text":"{besitzer} bekommt {n} Min Timeout."},{"id":"subregen","kat":"subs","titel":"Subs von Kittn","art":"subs","w":[2,3,5,25,50],"wer":"kittn","gew":9,"text":"{kittn} verschenkt {n} Subs an den Chat."},{"id":"fluestern","kat":"stimme","titel":"Flüstern","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} darf {n} Min nur flüstern."},{"id":"reime","kat":"stimme","titel":"Reimzeit","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} redet {n} Min nur in Reimen."},{"id":"nasezu","kat":"stimme","titel":"Nase zu","art":"min","w":[1,2,3,4,null],"wer":"eins","gew":0.6,"text":"{wer} redet {n} Min mit zugehaltener Nase."},{"id":"kommentar","kat":"stimme","titel":"Live-Kommentar","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.6,"text":"{wer} kommentiert {n} Min alles wie beim Fußball."},{"id":"nurfragen","kat":"stimme","titel":"Nur Fragen","art":"min","w":[2,3,5,8,10],"wer":"eins","gew":0.75,"text":"{wer} darf {n} Min nur in Fragen reden."},{"id":"werbung","kat":"stimme","titel":"Werbepause","art":"sek","w":[15,20,30,40,null],"wer":"eins","gew":0.75,"text":"{wer} wirbt {n} Sek für einen Gegenstand im Raum."},{"id":"damals","kat":"stimme","titel":"Damals 2026","art":"min","w":[3,5,8,null,null],"wer":"eins","gew":0.52,"text":"{wer} beginnt {n} Min jeden Satz mit „Damals 2026“.","decks":["silvester"]},{"id":"dritte","kat":"stimme","titel":"Dritte Person","art":"min","w":[3,5,8,10,null],"wer":"alle","gew":0.26,"text":"Alle reden {n} Min von sich in der dritten Person."},{"id":"schnurrbart","kat":"aufgabe","titel":"Schnurrbart","art":"min","w":[null,null,8,15,25],"wer":"kittn","gew":1,"text":"{kittn} trägt {n} Min einen aufgeklebten Schnurrbart."},{"id":"chatrecht","kat":"aufgabe","titel":"Alle haben recht","art":"min","w":[null,5,10,15,null],"wer":"eins","gew":0.8,"text":"{wer} muss allen {n} Min recht geben."},{"id":"rede","kat":"aufgabe","titel":"Neujahrsrede","art":"einmal","w":[null,null,1,null,null],"wer":"besitzer","gew":1,"text":"{besitzer} wählt, wer eine Neujahrsrede hält.","decks":["silvester"]},{"id":"dinner","kat":"aufgabe","titel":"Dinner for One","art":"min","w":[null,null,null,5,null],"wer":"eins","gew":1,"sb":"SCHWARZWEISS","text":"{wer} spielt {n} Min den Butler James.","decks":["silvester"]},{"id":"socken","kat":"aufgabe","titel":"Sockenhände","art":"min","w":[null,3,5,8,15],"wer":"eins","gew":0.8,"text":"{wer} trägt {n} Min Socken über den Händen."},{"id":"kompliment","kat":"aufgabe","titel":"Kompliment-Runde","art":"einmal","w":[1,1,null,null,null],"wer":"eins","gew":1,"text":"{wer} macht jedem im Raum ein Kompliment."},{"id":"portraet","kat":"aufgabe","titel":"Porträt","art":"einmal","w":[null,1,null,null,null],"wer":"eins","gew":0.8,"text":"{wer} malt {besitzer} in 60 Sek."},{"id":"blickduell","kat":"joker","titel":"Blickduell","art":"einmal","w":[1,null,null,null,null],"wer":"zwei","gew":1,"text":"{wer} gegen {wer2}: Wer lacht, verliert."},{"id":"tanzpause","kat":"joker","titel":"Tanzpause","art":"min","w":[1,1,2,null,null],"wer":"alle","gew":0.5,"text":"Alle im Raum tanzen {n} Min."},{"id":"pinguin","kat":"joker","titel":"Pinguin-Gang","art":"min","w":[2,3,5,8,null],"wer":"alle","gew":0.5,"text":"Alle, die aufstehen, watscheln {n} Min wie Pinguine."},{"id":"ovation","kat":"joker","titel":"Standing Ovation","art":"min","w":[3,5,8,10,15],"wer":"alle","gew":0.5,"text":"{n} Min: Bei jedem Sub stehen alle auf, jubeln und gratulieren."},{"id":"farbenjagd","kat":"joker","titel":"Farbenjagd","art":"sek","w":[30,30,null,null,null],"wer":"alle","gew":0.5,"text":"Alle holen in {n} Sek etwas in der Farbe, die der Chat wählt."},{"id":"kompliment_alle","kat":"joker","titel":"Chat-Komplimente","art":"einmal","w":[1,1,null,null,null],"wer":"alle","gew":0.5,"text":"Alle machen reihum einem Chatter ein Kompliment."},{"id":"kopfschmuck","kat":"joker","titel":"Kopfschmuck","art":"min","w":[3,5,8,10,null],"wer":"alle","gew":0.5,"text":"Alle tragen {n} Min etwas Lustiges auf dem Kopf.","decks":["silvester"]},{"id":"mundfeuerwerk","kat":"joker","titel":"Mundfeuerwerk","art":"einmal","w":[1,null,null,null,null],"wer":"alle","gew":0.45,"text":"Alle machen 30 Sek Feuerwerk nur mit der Stimme.","decks":["silvester"]},{"id":"polonaise","kat":"joker","titel":"Polonaise","art":"einmal","w":[null,1,null,null,null],"wer":"alle","gew":0.45,"text":"Alle tanzen eine Polonaise durchs Bild.","decks":["silvester"]},{"id":"wort","kat":"joker","titel":"Verbotenes Wort","art":"min","w":[null,5,8,null,null],"wer":"alle","gew":0.4,"text":"Ein Wort vom Chat ist {n} Min für alle verboten."},{"id":"freeze","kat":"joker","titel":"Freeze","art":"min","w":[null,null,8,null,null],"wer":"alle","gew":0.45,"text":"{n} Min: Schreibt ein Mod „Freeze“, erstarren alle."},{"id":"gala","kat":"joker","titel":"Gala-Abend","art":"min","w":[null,null,null,8,10],"wer":"alle","gew":0.5,"text":"Alle siezen sich {n} Min mit Adelstitel."},{"id":"luftgitarre","kat":"joker","titel":"Luftgitarre","art":"sek","w":[20,30,40,60,null],"wer":"alle","gew":0.5,"text":"Alle spielen {n} Sek Luftgitarre."},{"id":"augenzu","kat":"joker","titel":"Augen zu!","art":"einmal","w":[null,1,null,null,null],"wer":"eins","gew":1,"text":"{wer} versteckt etwas, die anderen müssen es finden.","decks":["silvester"]},{"id":"zeitlupe","kat":"joker","titel":"Zeitlupe","art":"min","w":[1,1,2,3,null],"wer":"alle","gew":0.5,"text":"Alle bewegen sich {n} Min in Zeitlupe.","decks":["silvester"]},{"id":"spiegel","kat":"joker","titel":"Spiegelbild","art":"sek","w":[20,40,60,80,120],"wer":"zwei","gew":1,"text":"{wer} macht {wer2} {n} Sek alles nach."},{"id":"statuen","kat":"joker","titel":"Statuen","art":"einmal","w":[1,null,null,null,null],"wer":"alle","gew":0.5,"text":"Alle erstarren 20 Sek in der lustigsten Pose.","decks":["silvester"]},{"id":"tierchor","kat":"joker","titel":"Tierchor","art":"einmal","w":[1,null,null,null,null],"wer":"alle","gew":0.45,"text":"Alle machen das Tiergeräusch, das der Chat wählt."},{"id":"platztausch","kat":"joker","titel":"Platztausch","art":"min","w":[null,null,5,10,null],"wer":"alle","gew":0.45,"text":"Alle tauschen für {n} Min die Plätze.","decks":["silvester"]},{"id":"roboter","kat":"stimme","titel":"Roboter","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} benimmt sich {n} Min wie ein Roboter."},{"id":"aluhut","kat":"stimme","titel":"Alu-Hut","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.75,"text":"{wer} spielt {n} Min Verschwörer mit Alu-Hut."},{"id":"gruppenfoto","kat":"joker","titel":"Gruppenfoto","art":"einmal","w":[null,null,1,null,null],"wer":"alle","gew":0.4,"text":"Alle stellen ein Thema vom Chat als Foto nach.","decks":["silvester"]},{"id":"chatduell","kat":"joker","titel":"Chat-Duell","art":"duell","w":[30,30,30,30,null],"wer":"alle","gew":0.5,"text":"Zwei Karten: Alle im Chat stimmen {n} Sek mit 1 oder 2 ab."},{"id":"m_messer","kat":"aufgabe","titel":"Nur Messer","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1.2,"text":"{kittn} kämpft {n} Min nur mit Messern.","decks":["metro"]},{"id":"m_lichtaus","kat":"aufgabe","titel":"Licht aus","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} spielt {n} Min ohne Taschenlampe.","decks":["metro"]},{"id":"m_chatwaffe","kat":"aufgabe","titel":"Chat-Waffe","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1.1,"text":"Der Chat wählt {n} Min lang {kittns} Waffe.","decks":["metro"]},{"id":"m_luftdruck","kat":"aufgabe","titel":"Luftdruck","art":"min","w":[null,5,10,15,null],"wer":"kittn","gew":0.8,"text":"{kittn} nutzt {n} Min nur Luftdruckwaffen.","decks":["metro"]},{"id":"m_rambo","kat":"aufgabe","titel":"Volle Attacke","art":"einmal","w":[1,null,null,null,null],"wer":"kittn","gew":1,"text":"{kittn} stürmt beim nächsten Kampf ohne Schleichen rein.","decks":["metro"]},{"id":"m_miautod","kat":"aufgabe","titel":"Miau-Tod","art":"einmal","w":[null,1,null,null,null],"wer":"kittn","gew":1,"text":"{kittn} miaut bis Kapitelende bei jedem Tod.","decks":["metro"]},{"id":"m_nachtsicht","kat":"aufgabe","titel":"Nachtsicht","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"sb":"NACHTSICHT","text":"{kittn} hat {n} Min Nachtsicht auf der Cam.","decks":["metro"]},{"id":"m_schwarzweiss","kat":"aufgabe","titel":"Schwarzweiß","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"sb":"SCHWARZWEISS","text":"{kittns} Cam ist {n} Min schwarzweiß.","decks":["metro"]},{"id":"m_funk","kat":"stimme","titel":"Funkspruch","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} beendet {n} Min jeden Satz mit „Over“.","decks":["metro"]},{"id":"m_vordemkrieg","kat":"stimme","titel":"Vor dem Krieg","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} beginnt {n} Min jeden Satz mit „Vor dem Krieg …“.","decks":["metro"]},{"id":"m_pengpeng","kat":"stimme","titel":"Peng Peng","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"text":"{kittn} macht {n} Min alle Schussgeräusche selbst.","decks":["metro"]},{"id":"m_fluchkasse","kat":"stimme","titel":"Fluchkasse","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1,"text":"{kittn} miaut {n} Min nach jedem Schimpfwort.","decks":["metro"]},{"id":"m_nachrichten","kat":"stimme","titel":"Nachrichten","art":"min","w":[5,10,15,null,null],"wer":"kittn","gew":0.9,"text":"{kittn} redet {n} Min wie eine Nachrichtensprecherin.","decks":["metro"]},{"id":"m_maske","kat":"stimme","titel":"Maskenstimme","art":"min","w":[null,5,10,15,null],"wer":"kittn","gew":0.8,"text":"{kittn} redet {n} Min mit schwerem Maskenatmen.","decks":["metro"]},{"id":"m_wetterfee","kat":"stimme","titel":"Wetterfee","art":"min","w":[null,5,10,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} sagt {n} Min lang das Tunnelwetter an.","decks":["metro"]},{"id":"m_einkauf","kat":"aufgabe","titel":"Subber-Einkauf","art":"einmal","w":[null,null,1,null,null],"wer":"besitzer","gew":1,"text":"{besitzer} bestimmt {kittns} nächsten Einkauf.","decks":["metro"]},{"id":"m_fuehrerin","kat":"aufgabe","titel":"Stadtführerin","art":"einmal","w":[null,1,null,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} führt den Chat bis Stationsende als Reisegruppe.","decks":["metro"]},{"id":"m_geister","kat":"aufgabe","titel":"Geisterjägerin","art":"einmal","w":[null,null,1,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} grüßt bis Level-Ende jeden Geist höflich.","decks":["metro"]},{"id":"m_emote","kat":"aufgabe","titel":"Emote-Spiegel","art":"min","w":[null,3,5,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} spielt {n} Min jedes Emote eines Mods nach.","decks":["metro"]},{"id":"m_ranger","kat":"aufgabe","titel":"Ranger-Gruß","art":"min","w":[5,10,null,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} salutiert {n} Min bei jedem neuen Sub.","decks":["metro"]}]
   ][0];
   return Array.isArray(k) ? k : [];
 })();
@@ -150,61 +292,67 @@ const RAR = [
   { n: "EPISCH", c: "#b45cff" }, { n: "LEGENDÄR", c: "#ffd76a" },
 ];
 const KAT = { sport: ["🏋️", "Sport"], timeout: ["⏱️", "Timeout"], subs: ["💖", "Subs"], stimme: ["🎤", "Stimme"], aufgabe: ["⭐", "Aufgabe"], joker: ["👥", "Gruppe"] };
-const DECKS = [["standard", "Standard"], ["silvester", "Silvester"], ["metro", "Metro"]];
+const DECKS = ["standard", "silvester", "metro"];   // gezeigt wird nur das eingestellte Deck, ohne seinen Namen (m00ri 30.12.)
 function h(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = String(txt); return e; }
 const fmt = (x, d) => (Math.round(x * Math.pow(10, d == null ? 1 : d)) / Math.pow(10, d == null ? 1 : d)).toLocaleString("de-DE");
 
-// Standard-Werte (SPEC §8). Ein Link der Fernbedienung kann aktuelle Werte mitgeben: #n=52,32,10,5,1&g=70,24,6&b=50,25&e=5&d=silvester&s=1&m=aus
-const C = { n: [52, 32, 10, 5, 1], g: [0, 0, 70, 24, 6], b50: 50, b100: 25, every: 5, deck: "silvester", subs: true, pmode: "spiel", ausLink: false };
-(function () {
-  const p = new URLSearchParams(location.hash.replace(/^#/, ""));
+// Werte: Standard, dann (falls dabei) aus dem Link der Fernbedienung (#n=…&e=…), dann live aus dem Overlay (gilt immer)
+const STANDARD = { n: [52, 32, 10, 5, 1], g: [0, 0, 70, 24, 6], b50: 50, b100: 25, every: 0, deck: "silvester", subs: true, pmode: "spiel", anz: 2, ohneK: 1, gem: false, ziel: 0 };
+let C = STANDARD;
+function lesen(text) {
+  const o = { ...STANDARD }, p = new URLSearchParams(text);
   const nums = (s) => String(s || "").split(/[,_ ]+/).map(Number).filter((x) => Number.isFinite(x) && x >= 0);
-  const sum = (a) => a.reduce((x, y) => x + y, 0);
-  const n = nums(p.get("n")), g = nums(p.get("g")), b = nums(p.get("b")), e = Math.round(Number(p.get("e")));
-  if (n.length === 5 && Math.abs(sum(n) - 100) < 0.05) { C.n = n; C.ausLink = true; }
-  if ((g.length === 3 || g.length === 5) && Math.abs(sum(g) - 100) < 0.05) { C.g = g.length === 3 ? [0, 0, ...g] : g; C.ausLink = true; }
-  if (b.length === 2 && b[0] <= 100 && b[1] <= 100) { C.b50 = b[0]; C.b100 = b[1]; C.ausLink = true; }
-  if (e >= 1 && e <= 50) { C.every = e; C.ausLink = true; }
-  if (DECKS.some((d) => d[0] === p.get("d"))) { C.deck = p.get("d"); C.ausLink = true; }
-  if (p.get("s") === "0" || p.get("s") === "1") { C.subs = p.get("s") === "1"; C.ausLink = true; }
-  if (["aus", "spiel", "wir", "schenker"].includes(p.get("m"))) { C.pmode = p.get("m"); C.ausLink = true; }
-})();
-if (C.ausLink) { $("stand").hidden = false; $("stand").textContent = "Diese Seite zeigt die Einstellungen aus dem Link (so wie sie im Stream gerade eingestellt sind)."; }
-$("every").textContent = String(C.every);
-$("b50").textContent = fmt(C.b50);
-$("b100").textContent = fmt(C.b100);
-if (!C.subs) $("subsCard").querySelector("p").append(" Gerade ist sie ausgeschaltet.");
-
-const EFF = [0, 1, 2, 3, 4].map((i) => (4 * C.n[i] + C.g[i]) / 5);
-
-// Raritäten-Leiste (Name + Edelsteine + Farbe: Rarität immer doppelt erkennbar)
-$("rleiste").replaceChildren(...RAR.map((r, i) => {
-  const d = h("div", "rk"); d.style.setProperty("--rc", r.c);
-  d.append(h("span", "r", r.n), h("span", "gems", "◆".repeat(i + 1) + "◇".repeat(4 - i)));
-  return d;
-}));
+  const sum = (a) => a.reduce((x, y) => x + y, 0), zahl = (k, min, max, d) => { const x = Math.round(Number(p.get(k))); return p.get(k) && x >= min && x <= max ? x : d; };
+  const n = nums(p.get("n")), g = nums(p.get("g")), b = nums(p.get("b"));
+  if (n.length === 5 && Math.abs(sum(n) - 100) < 0.05) o.n = n;
+  if ((g.length === 3 || g.length === 5) && Math.abs(sum(g) - 100) < 0.05) o.g = g.length === 3 ? [0, 0, ...g] : g;
+  if (b.length === 2 && b[0] <= 100 && b[1] <= 100) { o.b50 = b[0]; o.b100 = b[1]; }
+  o.every = zahl("e", 1, 50, 0); o.anz = zahl("a", 0, 50, 2); o.ohneK = zahl("k", 0, 50, Math.max(0, o.anz - 1)); o.ziel = zahl("z", 1, 1000, 0);
+  if (DECKS.includes(p.get("d"))) o.deck = p.get("d");
+  if (p.get("s") === "0") o.subs = false;
+  if (["aus", "spiel", "wir", "schenker"].includes(p.get("m"))) o.pmode = p.get("m");
+  o.gem = p.get("t") === "1";
+  return o;
+}
+let EFF = [];
+const SUBZAHL = [...$("subZahl").childNodes].map((x) => x.cloneNode(true));   // Text ohne feste Zahl, solange keine bekannt ist
+function zeigen() {
+  // Alle zusammen (Gemeinschafts-Booster) oder jeder für sich: Texte stellen sich live um
+  document.querySelectorAll("[data-einzel]").forEach((e) => { e.hidden = C.gem; });
+  document.querySelectorAll("[data-gem]").forEach((e) => { e.hidden = !C.gem; });
+  if (C.gem) $("subZahl").replaceChildren(h("b", "", "Alle Subs zählen zusammen."), ...(C.ziel === 1 ? [" Jeder Sub gibt einen "] : C.ziel ? [" Bei je ", h("b", "hl", C.ziel), " Subs gibt es einen "] : [" Sind es genug, gibt es einen "]), h("b", "", "Booster mit 5 Karten"), ".");
+  else if (C.every) $("subZahl").replaceChildren("Je ", h("b", "hl", C.every), C.every === 1 ? " Sub gibt es einen " : " Subs auf einmal gibt es einen ", h("b", "", "Booster mit 5 Karten"), ".");
+  else $("subZahl").replaceChildren(...SUBZAHL.map((x) => x.cloneNode(true)));
+  $("b50").textContent = fmt(C.b50);
+  $("b100").textContent = fmt(C.b100);
+  EFF = [0, 1, 2, 3, 4].map((i) => (4 * C.n[i] + C.g[i]) / 5);
+  $("tPlatz").replaceChildren(kopfZeile("Platz"), zahlZeile("Karte 1 bis 4", C.n), zahlZeile("Karte 5", C.g));
+  $("tEff").replaceChildren(kopfZeile(), zahlZeile(null, EFF));
+  const pLeg = 1 - Math.pow(1 - C.n[4] / 100, 4) * (1 - C.g[4] / 100);
+  $("legInfo").textContent = `Karte 5 ist immer mindestens SELTEN. In etwa ${fmt(pLeg * 100)} % der Booster steckt eine LEGENDÄRE Karte.`;
+}
+const KURZ = ["GEW.", "UNGEW.", "SELTEN", "EPISCH", "LEGEND."];
 function kopfZeile(first, extra) {
-  const tr = h("tr"); tr.append(h("th", "l", first));
-  RAR.forEach((r) => { const th = h("th", "", r.n); th.style.setProperty("--rc", r.c); tr.append(th); });
+  const tr = h("tr"); if (first) tr.append(h("th", "l", first));
+  RAR.forEach((r, i) => { const th = h("th", "", first ? KURZ[i] : r.n); th.style.setProperty("--rc", r.c); tr.append(th); });
   if (extra) tr.append(h("th", "", extra));
   return tr;
 }
 function zahlZeile(label, vals) {
-  const tr = h("tr"); tr.append(h("td", "l", label));
+  const tr = h("tr"); if (label) tr.append(h("td", "l", label));
   vals.forEach((v, i) => { const td = h("td", v > 0 ? "v" : "v x", v > 0 ? fmt(v) + " %" : "–"); td.style.setProperty("--rc", RAR[i].c); tr.append(td); });
   return tr;
 }
-$("tPlatz").replaceChildren(kopfZeile("Platz"), zahlZeile("4 normale Plätze (je)", C.n), zahlZeile("Garantie-Platz", C.g));
-$("tEff").replaceChildren(kopfZeile(""), zahlZeile("gezogene Karte", EFF));
-const pLeg = 1 - Math.pow(1 - C.n[4] / 100, 4) * (1 - C.g[4] / 100);
-$("legInfo").textContent = `In etwa ${fmt(pLeg * 100)} % der normalen Booster steckt mindestens eine LEGENDÄRE Karte. Gezogen wird sie dann mit 1 von 5.`;
-
 // Karten je Deck
 const inDeck = (k, d) => !Array.isArray(k.decks) || !k.decks.length || k.decks.includes(d);
-const mitzaehlen = (k) => (C.subs || k.kat !== "subs") && (C.pmode !== "aus" || (k.wer !== "zwei" && k.wer !== "drei"));
+const leute = (k) => (k.ohne ? C.ohneK : C.anz);   // ohne = Karte nie für Kittn
+const mitzaehlen = (k) => (C.subs || k.kat !== "subs") && (C.pmode === "wir" || C.pmode === "schenker" || (C.pmode === "aus" ? k.wer !== "zwei" && k.wer !== "drei" && !k.ohne
+  : k.wer === "zwei" ? leute(k) >= 2 : k.wer === "drei" ? leute(k) >= 3 : !k.ohne || leute(k) >= 1));
 function satz(k) {
-  const wer = k.wer === "zwei" ? "Person A" : k.wer === "drei" ? "Drei Leute" : k.wer === "besitzer" ? "Booster-Besitzer" : k.wer === "kittn" ? "Kittn" : k.wer === "alle" ? "Alle" : "Jemand";
-  let t = String(k.text || "").replace("{kittns}", "Kittns").replace(/\{kittn\}/g, "Kittn").replace(/\{wer2\}/g, "Person B").replace(/\{wer\}/g, wer)
+  const wer = k.wer === "zwei" ? "Person A" : k.wer === "drei" ? "Drei Leute" : k.wer === "besitzer" ? "Booster-Besitzer" : k.wer === "kittn" ? "Kittn" : k.wer === "alle" ? "Alle" : k.ohne ? "Jemand außer Kittn" : "Jemand";
+  let t = String(k.text || "");
+  if (C.gem) t = t.replace(/\{besitzer\} (bekommt|wählt|bestimmt)/, (m, v) => "alle, die mitgemacht haben, " + { bekommt: "bekommen", wählt: "wählen", bestimmt: "bestimmen" }[v]).replace("{besitzer}", "alle, die mitgemacht haben,");
+  t = t.replace("{kittns}", "Kittns").replace(/\{kittn\}/g, "Kittn").replace(/\{wer2\}/g, "Person B").replace(/\{wer\}/g, wer)
     .replace(/\{besitzer\}/g, "Booster-Besitzer").replace(/\{n\}/g, "N");
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
@@ -212,7 +360,7 @@ function wertTxt(art, w) {
   if (art === "zahl") return w + "×";
   if (art === "min" || art === "timeout") return w + " Min";
   if (art === "sek") return w + " s";
-  if (art === "duell") return w + " s Abstimmung";
+  if (art === "duell") return w + " s";
   if (art === "subs") return w + " Subs";
   return "✓";
 }
@@ -245,43 +393,75 @@ function packErwartung(pool, packs = 40000) {
   }
   return E;
 }
-let deckNow = C.deck;
 function zeigeDeck(d) {
-  deckNow = d;
-  [...$("tabs").children].forEach((b) => b.classList.toggle("an", b.dataset.d === d));
-  const ks = KATALOG.filter((k) => inDeck(k, d));
+  const ks = KATALOG.filter((k) => inDeck(k, d) && mitzaehlen(k));   // nur Karten, die gerade wirklich drankommen können
   // Chancen wie im Overlay gerechnet: 4 normale Plätze + Garantie-Platz, je Platz Karte nach Gewicht,
   // keine Karte doppelt im Pack (dadurch kommen schwere Karten wie Timeout seltener, als das Gewicht allein sagt)
-  const E = packErwartung(ks.filter((k) => mitzaehlen(k) && Array.isArray(k.w)));
-  const sumR = [0, 1, 2, 3, 4].map((r) => [...E.values()].reduce((s, v) => s + v[r], 0));
-  const zeilen = ks.map((k) => {
-    const e = E.get(k) || [0, 0, 0, 0, 0];
-    const sh = e.map((v, r) => (sumR[r] > 0 ? v / sumR[r] : 0));
-    return { k, sh, ch: e.reduce((s, v) => s + v, 0) / 5 * 100 };
-  });
+  const E = packErwartung(ks.filter((k) => Array.isArray(k.w)));
+  const zeilen = ks.map((k) => ({ k, ch: (E.get(k) || [0]).reduce((s, v) => s + v, 0) / 5 * 100 }));
   zeilen.sort((a, b) => (a.k.kat === b.k.kat ? 0 : Object.keys(KAT).indexOf(a.k.kat) - Object.keys(KAT).indexOf(b.k.kat)));
-  const trs = [kopfZeile("Karte", "Chance")];
+  const trs = [];
   for (const z of zeilen) {
     const k = z.k, tr = h("tr"), td = h("td", "l k"), kat = KAT[k.kat] || ["⭐", ""];
-    td.append(h("b", "", kat[0] + " " + k.titel + (k.wer === "alle" ? " · 🃏 JOKER" : "")), h("span", "s", satz(k) + (mitzaehlen(k) ? "" : " (gerade nicht im Pack)")));
+    td.append(h("b", "", kat[0] + " " + k.titel + (k.wer === "alle" ? " · 🃏 JOKER" : "")), h("span", "s", satz(k)));
     tr.append(td);
     for (let r = 0; r < 5; r++) {
       const w = Array.isArray(k.w) ? k.w[r] : null, c = h("td", w == null ? "v x" : "v");
       c.style.setProperty("--rc", RAR[r].c);
-      if (w == null) c.textContent = "–";
-      else { c.append(wertTxt(k.art, w)); if (z.sh[r] > 0) c.append(h("small", "", fmt(z.sh[r] * 100, z.sh[r] < 0.1 ? 1 : 0) + " %")); }
+      c.textContent = w == null ? "–" : wertTxt(k.art, w);
       tr.append(c);
     }
-    tr.append(h("td", "c", z.ch > 0 ? "ca. " + fmt(z.ch, z.ch < 1 ? 2 : 1) + " %" : "–"));
+    tr.append(h("td", "c", z.ch > 0 ? fmt(z.ch, z.ch < 1 ? 2 : 1) + " %" : "–"));
     trs.push(tr);
   }
-  $("tKarten").replaceChildren(...trs);
-  const proR = [0, 1, 2, 3, 4].map((r) => ks.filter((k) => mitzaehlen(k) && Array.isArray(k.w) && k.w[r] != null).length);
-  $("cnt").textContent = `${ks.length} Karten im Deck „${(DECKS.find((x) => x[0] === d) || [d, d])[1]}“ · im Pack möglich je Rarität: ` + RAR.map((r, i) => `${r.n} ${proR[i]}`).join(" · ");
+  KARTEN = trs;
+  spalten(true);
 }
-$("tabs").replaceChildren(...DECKS.map(([id, name]) => { const b = h("button", "", name); b.type = "button"; b.dataset.d = id; b.onclick = () => zeigeDeck(id); return b; }));
-if (!KATALOG.length) $("cnt").textContent = "Kartenliste fehlt (Seite neu bauen).";
-else zeigeDeck(deckNow);
+// Karten auf so viele Tabellen nebeneinander verteilen, wie in die Breite passen
+let KARTEN = [], SPALTEN = 0;
+function spalten(neu) {
+  const box = $("tKarten"), n = Math.max(1, Math.min(4, Math.floor((box.clientWidth + 28) / 560)));
+  box.classList.toggle("schmal", box.clientWidth < 500);
+  if (!neu && n === SPALTEN) return;
+  SPALTEN = n;
+  box.style.setProperty("--sp", n);
+  const je = Math.ceil(KARTEN.length / n);
+  box.replaceChildren(...Array.from({ length: n }, (_, i) => {
+    const d = h("div", "tbl"), t = h("table");
+    t.append(kopfZeile("Karte", "Chance"), ...KARTEN.slice(i * je, (i + 1) * je));
+    d.append(t);
+    return d;
+  }));
+}
+addEventListener("resize", () => spalten());
+function anwenden(text) {
+  C = lesen(text);
+  zeigen();
+  zeigeDeck(C.deck);
+}
+let jetztText = location.hash.replace(/^#/, "");
+anwenden(jetztText);
+
+// Live: Das Overlay schickt die eingestellten Werte unterschrieben. Nur echte und neuere Nachrichten zählen.
+(async function live() {
+  if (!LIVE || !window.crypto || !crypto.subtle) return;
+  const b64 = (x) => btoa(String.fromCharCode(...x.match(/../g).map((y) => parseInt(y, 16)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const key = await crypto.subtle.importKey("jwk", { kty: "EC", crv: "P-256", x: b64(LIVE.x), y: b64(LIVE.y) }, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+  let stand = 0;
+  async function nimm(text) {
+    try {
+      if (typeof text !== "string" || text.length > 2000) return;
+      const m = JSON.parse(text);
+      if (typeof m.p !== "string" || !/^[0-9a-f]{128}$/.test(m.s)) return;
+      const ok = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, Uint8Array.from(m.s.match(/../g), (y) => parseInt(y, 16)), new TextEncoder().encode(m.p));
+      const p = ok ? JSON.parse(m.p) : null;
+      if (!p || !(p.t > stand) || typeof p.v !== "string") return;
+      stand = p.t;
+      if (p.v !== jetztText) { jetztText = p.v; anwenden(p.v); }
+    } catch (e) { /* unbrauchbare Nachricht: alter Stand bleibt */ }
+  }
+  ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"].forEach((u) => mqttLink(u, { onMessage: (t, x) => { if (t === LIVE.topic) nimm(x); } }).subscribe(LIVE.topic));
+})();
 </script>
 </body>
 </html>

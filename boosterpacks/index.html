@@ -10,6 +10,7 @@
   (booster/src/abhaken.tpl.html): Link-Zugang, MQTT + ntfy, signierte Befehle, Twitch-Anmeldung, Mods-Anwesenheit.
   Öffentlich unter https://m00ri.github.io/streamwidgets/boosterpacks/ (ohne Code). Zugang nur über den Link
   …/boosterpacks/#p=<Topic 24 hex><Schlüssel 24 hex> (per DM) oder den Hauptcode. Beides bleibt nur in diesem Browser.
+  Link für die Mods: …/boosterpacks/#m=<dieselben 48 hex>: gleicher Zugang, aber ohne Einstellungen, Personen, Bot-Konto, Zurücksetzen.
   Protokoll: SPEC.md Abschnitt 7 (Bereich „booster-packs|“, Topics „bp-…“). Gebaut mit src/build.js.
   Test ohne Netz: ?netz=aus (kein MQTT, kein ntfy, Befehle landen in TESTLOG).
 -->
@@ -18,9 +19,9 @@
           --ok: #3fdd6e; --warn: #ff9f43; --bad: #ff4d64; --lila: #9147ff; --pink: #ff4fb8; }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: radial-gradient(1100px 520px at 50% -180px, #3a1d7a 0%, rgba(15, 11, 34, 0) 70%), var(--bg); color: var(--txt);
+  body { margin: 0; min-height: 100vh; background: radial-gradient(1100px 520px at 50% -180px, #3a1d7a 0%, rgba(15, 11, 34, 0) 70%), var(--bg); color: var(--txt);
          font: 16px/1.45 "Segoe UI", system-ui, Arial, sans-serif; }
-  main { max-width: 820px; margin: 0 auto; padding: 16px 12px 96px; }
+  main { margin: 0; padding: 16px 12px 96px; }
   h1 { margin: 0 0 2px; font-size: 27px; font-weight: 900; letter-spacing: .4px; }
   h1 span { background: linear-gradient(90deg, #ffd76a, #ff4fb8 55%, #b45cff); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .sub { margin: 0 0 12px; color: var(--dim); font-size: 14px; }
@@ -51,13 +52,17 @@
   button.to { background: #a3202d; border-color: #ff4d64; font-weight: 800; }
   button.to:hover:not(:disabled) { background: #bf2734; }
   button.klein { padding: 6px 10px; min-height: 36px; font-size: 14px; }
-  button.klein.an { background: #1c6a3b; border-color: #3fdd6e; font-weight: 800; }   /* Mod-Schalter an (m00ri 16.12.) */
+  button.klein.an { background: #1c6a3b; border-color: #3fdd6e; font-weight: 800; }   /* Schalter an */
   button.gross { display: block; width: 100%; padding: 12px; font-size: 18px; font-weight: 900; letter-spacing: .5px; margin: 2px 0 8px; }
   button.twb { background: #6441a5; border-color: #9147ff; color: #fff; font-weight: 700; }
   input, select, textarea { font: inherit; background: #0c0920; color: var(--txt); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; min-height: 40px; }
   input[type=checkbox] { width: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; accent-color: var(--lila); vertical-align: middle; }
   input.num { width: 72px; text-align: center; }
   input.name { flex: 1 1 160px; min-width: 0; }
+  .start { display: flex; flex-wrap: wrap; gap: 0 8px; }
+  .start #nextBtn { flex: 3 1 260px; width: auto; }
+  .start .halt { flex: 1 1 170px; width: auto; font-size: 16px; }
+  .halt:not(:disabled) { background: linear-gradient(180deg, #c7374a, #8f1f33); border-color: #ff7a8a; }
   .empty { padding: 14px 8px; color: var(--dim); text-align: center; }
   .busy { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255, 201, 60, .12); border: 1px solid rgba(255, 201, 60, .45); color: #ffe08a; font-weight: 700; }
   .badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 6px; font-size: 12px; font-weight: 900; letter-spacing: .6px; vertical-align: 1px; }
@@ -82,6 +87,12 @@
   .to-row { border-left: 6px solid var(--bad); border-radius: 12px; margin: 7px 0; background: rgba(255, 77, 100, .08); }
   .to-row .st { display: block; font-size: 14px; color: var(--dim); }
   .to-row .st.b { color: var(--bad); } .to-row .st.g { color: var(--ok); }
+  .lv { position: relative; aspect-ratio: 16 / 9; margin: 0 0 8px; border-radius: 10px; overflow: hidden; background: #141823; }
+  .lv iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+  .lv .zu { display: none; }
+  .lv.gross { position: fixed; inset: 0; z-index: 1000; aspect-ratio: auto; margin: 0; border-radius: 0; background: #0b0d14; }
+  .lv.gross .zu { display: block; position: absolute; left: 10px; bottom: 10px; z-index: 2; opacity: .75; }
+  body.lv-gross { overflow: hidden; }
   .lhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0 2px 8px; font-size: 16px; }
   .lhead b { font-size: 18px; }
   .lhead .zt { margin-left: auto; color: var(--dim); font-size: 13px; }
@@ -142,6 +153,9 @@
   .schnell { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 10px; font-size: 14px; color: var(--dim); }
   .schnell button.an { background: #1c6a3b; border-color: #3fdd6e; font-weight: 800; }
   .row input.anz { width: 76px; }
+  .weg-frage { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+  .weg-frage button.ja { background: #8a1f2b; border-color: #ff5a6e; font-weight: 800; }
+  #toAlle { margin: 4px 0 8px; }
   button.gefahr.scharf { background: #8a1f2b; border-color: #ff5a6e; font-weight: 800; }
   .wer-wahl button.an { background: #1c6a3b; border-color: #3fdd6e; font-weight: 800; }
   .feld.dirty select, .feld.dirty input, .odds.dirty input { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
@@ -163,12 +177,43 @@
   #toast.b { border-color: var(--bad); background: #3a1420; } #toast.g { border-color: var(--ok); background: #123222; }
   .row.joker { box-shadow: inset 5px 0 0 #ffd76a; background: linear-gradient(90deg, rgba(255,77,109,.16), rgba(255,230,109,.12), rgba(77,201,255,.16), rgba(143,123,255,.14)); }
   .row.joker .wer::before { content: "🃏 JOKER · "; color: #ffd76a; font-weight: 900; }
+  /* ---------- Dashboard: schmal = alles untereinander, ab 900 px zwei Spalten, ab 1400 px drei, immer volle Breite ---------- */
+  .titel { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; margin: 0 2px 8px; }
+  .titel .sub { margin: 0; }
+  .oben { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin: 0 2px 8px; }
+  .oben > div { margin: 0; }
+  .dash { display: flex; flex-direction: column; }
+  .sp { display: contents; }
+  #secWer { order: 1; } #secLive { order: 2; } #secWl { order: 3; } #secAf { order: 4; } #toBox { order: 5; } #secLast { order: 6; }
+  #secBot { order: 7; } #secPers { order: 8; } #secReset { order: 9; }
+  .lv:not(.gross) { width: min(100%, calc(62vh * 16 / 9)); margin-left: auto; margin-right: auto; }
+  .gruppen { columns: 400px; column-gap: 30px; margin-top: 6px; }   /* so viele Spalten, wie hinpassen, ohne Löcher */
+  .gr { break-inside: avoid; padding-bottom: 14px; }
+  .gr > h3 { margin-top: 0; }
+  .gr .grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  body.mods .nur-chef { display: none !important; }   /* Mod-Link #m=: ohne Einstellungen, Bot-Konto, Personen, Zurücksetzen */
+  @media (min-width: 900px) {
+    main { padding: 12px 16px 80px; }
+    .dash { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 14px; align-items: start; }
+    .sp { display: flex; flex-direction: column; min-width: 0; }
+    .sp > * { order: 0 !important; }
+    .sp1 { grid-column: 1; grid-row: 1 / 3; } .sp2 { grid-column: 2; grid-row: 1; } .sp3 { grid-column: 2; grid-row: 2; }
+    #wlList .btns { gap: 5px; } #wlList .btns button { padding: 6px 8px; font-size: 13.5px; min-height: 38px; } #wlList input.anz { width: 60px; font-size: 13.5px; min-height: 38px; padding: 6px 4px; } #wlList .row { padding-left: 2px; padding-right: 4px; }
+    #wlList, #afList, #toList, #histList, #persList { max-height: max(240px, 44vh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #4a3f8f transparent; }
+  }
+  @media (min-width: 1400px) {
+    .dash { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: none; }
+    .sp1, .sp2, .sp3 { grid-row: 1; } .sp3 { grid-column: 3; }
+    body.mods #afList { max-height: max(240px, calc(100vh - 210px)); }
+    body.mods .sp2:has(#toBox[hidden]) #wlList { max-height: max(240px, calc(100vh - 290px)); }
+  }
   [hidden] { display: none !important; }
   @media (max-width: 480px) {
     main { padding: 12px 8px 96px; }
     .card { padding: 10px 8px; }
     .row { padding: 9px 4px; }
     .t { font-size: 17px; }
+    #secLive h2 { font-size: 15px; letter-spacing: .5px; white-space: nowrap; } #lvBtns { flex-wrap: nowrap; gap: 4px; } #lvBtns button { padding: 6px 7px; font-size: 13px; white-space: nowrap; }
     .btns { margin-left: 0; justify-content: flex-start; }
     .af .btns, .to-row .btns { width: 100%; }
     .mks { gap: 4px; }
@@ -180,76 +225,94 @@
 </head>
 <body>
 <main>
-  <h1>🎴 <span>Kittn Booster</span></h1>
-  <p class="sub">Fernbedienung für m00ri und die Mods: Booster öffnen, Aufgaben abhaken, Verlauf sehen. Welche Karte zählt, entscheidet allein der Zufall im Overlay. Mods geben nur frei, wählen nichts aus.</p>
+  <div class="titel"><h1>🎴 <span>Kittn Booster</span></h1><p class="sub">Booster öffnen, Aufgaben abhaken, Timeouts ausführen. Welche Karte zählt, entscheidet allein der Zufall.</p></div>
 
-  <section id="setup" class="card" hidden>
+  <section id="setup" class="card" style="max-width:820px" hidden>
     <b>Einrichtung</b>
-    <p class="hint">Am einfachsten: den Booster-Link von m00ri öffnen (kommt per DM), dann muss hier nichts rein. Sonst den Geheimcode oder den ganzen OBS-Link einfügen. Bleibt nur in diesem Browser.</p>
-    <div class="form"><input id="codeIn" class="name" type="password" autocomplete="off" placeholder="Booster-Link, Geheimcode oder OBS-Link"><button id="codeBtn" type="button">Speichern</button></div>
+    <p class="hint">Hier einmal den <b>ganzen Fernbedienungs-Link</b> einfügen (aus der DM oder der Textdatei). Bleibt nur in diesem Browser.</p>
+    <div class="form"><input id="codeIn" class="name" type="password" autocomplete="off" placeholder="Ganzen Link einfügen"><button id="codeBtn" type="button">Speichern</button></div>
     <div class="msg" id="codeMsg"></div>
   </section>
 
   <div id="app" hidden>
+    <div class="oben">
     <div class="conn"><span><span class="dot" id="dMq"></span><span id="tMq">verbinde …</span></span><span><span class="dot" id="dW"></span><span id="tW">Overlay: noch keine Meldung</span></span><span class="ver" id="tVer"></span></div>
     <div class="who" id="who" title="Grün = in den letzten 30 Sekunden auf der Seite · grau = mit Twitch angemeldet, aber gerade nicht auf der Seite"></div>
     <div class="tw" id="tw"></div>
+    </div>
     <div class="msg b" id="warn"></div>
     <div class="msg" id="twMsg"></div>
 
-    <div class="schnell"><button id="turboBtn" type="button" class="klein" disabled>⚡ Turbo: …</button><button id="leerBtn" type="button" class="klein" disabled>Leere Aufgaben ausblenden: …</button><span id="leerHint">AUFGABEN verschwindet im Stream, solange sie leer ist. Die BOOSTER-WARTELISTE bleibt immer sichtbar.</span></div>
-    <section class="card" id="secWer">
+    <div class="schnell nur-chef"><button id="turboBtn" type="button" class="klein" disabled>⚡ Turbo: …</button><button id="leerBtn" type="button" class="klein" disabled>Leere Aufgaben ausblenden: …</button><span id="leerHint">AUFGABEN verschwindet im Stream, solange sie leer ist. Die BOOSTER-WARTELISTE bleibt immer sichtbar.</span></div>
+    <div class="dash">
+    <div class="sp sp1">
+    <section class="card" id="secLive">
+      <div class="kopf"><h2>🃏 Booster live</h2><div class="btns" id="lvBtns" hidden><button id="lvGross" type="button" class="klein" title="Animation auf den ganzen Bildschirm">⛶ Groß</button><button id="lvAn" type="button" class="klein"></button></div></div>
+      <div class="lv" id="lvBox" hidden><button type="button" class="klein zu" id="lvZu">✕ Klein</button></div>
+      <div id="lastBox"><div class="empty">Noch kein Booster geöffnet.</div></div>
+    </section>
+    <section class="card nur-chef" id="secWer">
       <div class="kopf"><h2>🎲 Wer macht die Aufgaben?</h2></div>
       <div class="form wer-wahl"><button type="button" class="klein" data-pm="spiel" disabled>🎲 Auslosen</button><button type="button" class="klein" data-pm="aus" disabled>🐱 Immer Kittn</button><button type="button" class="klein" data-pm="wir" disabled>🗳 Wir entscheiden</button><button type="button" class="klein" data-pm="schenker" disabled>🎁 Schenker entscheidet</button></div>
-      <div class="form"><input id="werNamen" class="name" type="text" maxlength="260" placeholder="Kittn, M00ri, Nuru" aria-label="Namen zum Auslosen"><button id="werNamenBtn" type="button" class="klein" disabled>Namen übernehmen</button></div>
+      <div class="form"><input id="werNamen" class="name" type="text" maxlength="260" placeholder="Kittn, M00ri" aria-label="Namen zum Auslosen"><button id="werNamenBtn" type="button" class="klein" disabled>Namen übernehmen</button></div>
       <p class="hint" id="werHint">Warte auf das Overlay …</p>
     </section>
-    <section class="card" id="secWl">
-      <div class="kopf"><h2>🎴 Warteliste</h2><span class="zahl" id="wlZahl"></span></div>
-      <div class="busy" id="busy" hidden></div>
-      <div class="gem" id="gemBox" hidden></div>
-      <button id="nextBtn" class="go gross" type="button" disabled>▶ Nächsten Booster öffnen</button>
-      <div id="wlList"><div class="empty">Warte auf das Overlay …</div></div>
-    </section>
-
-    <section class="card" id="secAf">
-      <div class="kopf"><h2>📋 Aufgaben</h2><span class="zahl" id="afZahl"></span></div>
-      <div id="afList"><div class="empty">Warte auf das Overlay …</div></div>
-    </section>
-
     <section class="card" id="secLast">
-      <div class="kopf"><h2>🃏 Letzter Booster</h2></div>
-      <div id="lastBox"><div class="empty">Noch kein Booster geöffnet.</div></div>
-      <div id="toBox" hidden>
-        <h3>⏱ Timeouts</h3>
-        <div id="toList"></div>
-      </div>
-      <h3>Verlauf (letzte 20)</h3>
+      <div class="kopf"><h2>🕘 Verlauf (letzte 20)</h2></div>
       <div id="histList" class="hist"><div class="empty">Noch nichts geöffnet.</div></div>
     </section>
-
-    <section class="card" id="secBot">
+    <section class="card nur-chef" id="secBot">
       <div class="kopf"><h2>🤖 Bot-Konto</h2></div>
       <div class="bot" id="botBox"></div>
       <div class="msg" id="botMsg"></div>
       <p class="hint">Automatische Timeouts: Mit einem eigenen Bot-Konto anmelden (muss Mod bei Kittn sein) und den Schalter anmachen. Dann führt DIESE Seite jeden neuen Timeout selbst aus: erst wenn alle Booster der Person offen sind (alle Timeout-Minuten zusammen), frühestens 4 s nach ihrem letzten Ziehen. Mehrere offene Seiten timeouten trotzdem nur einmal. Das Bot-Konto bleibt nur in diesem Browser, getrennt von deiner eigenen Twitch-Anmeldung.</p>
     </section>
-
-    <section class="card" id="secPers">
+    </div>
+    <div class="sp sp2">
+    <section class="card" id="secWl">
+      <div class="kopf"><h2>🎴 Warteliste</h2><span class="zahl" id="wlZahl"></span></div>
+      <div class="busy" id="busy" hidden></div>
+      <div class="gem" id="gemBox" hidden></div>
+      <div class="start"><button id="nextBtn" class="go gross" type="button" disabled>▶ Nächsten Booster öffnen</button><button id="haltBtn" class="gross halt" type="button" title="Der laufende Booster geht zu Ende, danach startet keiner mehr" disabled>⏹ Reihe anhalten</button></div>
+      <div id="wlList"><div class="empty">Warte auf das Overlay …</div></div>
+    </section>
+    <section class="card" id="toBox" hidden>
+      <div class="kopf"><h2>⏱ Timeouts</h2></div>
+      <button id="toAlle" class="gross to" type="button" title="Alle offenen Timeouts nacheinander auf Twitch ausführen" hidden></button>
+      <div id="toList"></div>
+    </section>
+    </div>
+    <div class="sp sp3">
+    <section class="card" id="secAf">
+      <div class="kopf"><h2>📋 Aufgaben</h2><span class="zahl" id="afZahl"></span></div>
+      <div id="afList"><div class="empty">Warte auf das Overlay …</div></div>
+    </section>
+    <section class="card nur-chef" id="secPers">
       <div class="kopf"><h2>👥 Personen &amp; Subs</h2></div>
       <div id="persList"><div class="empty">Noch niemand.</div></div>
       <div class="form"><input id="addName" class="name" maxlength="25" placeholder="Name"><input id="addN" class="num" type="number" min="1" max="500" value="5" aria-label="Subs"><button id="addBtn" type="button">Person hinzufügen</button></div>
       <p class="hint">Wie eine Gift-Bomb: je volle Booster-Menge entsteht ein Booster in der Warteliste, der Rest verfällt (Subs werden nicht gesammelt). Beim Gemeinschafts-Booster kommen die Subs in die Leiste.</p>
-      <details class="klein"><summary>Booster aus der Warteliste löschen</summary><div id="delList"></div></details>
     </section>
+    <section class="card nur-chef" id="secReset">
+      <div class="kopf"><h2>🧹 Vor dem Event: alles zurücksetzen</h2></div>
+      <p class="hint">Leert Warteliste, Aufgaben, offene Timeouts, Personen und Verlauf. Einstellungen (Deck, Chancen, Wer macht die Aufgaben, Turbo …) bleiben. Zum Schutz zweimal klicken.</p>
+      <div class="form"><button id="resetBtn" type="button" class="klein gefahr" disabled>🧹 Alles zurücksetzen</button></div>
+    </section>
+    </div>
+    </div>
 
-    <details class="card" id="secCfg">
+    <details class="card nur-chef" id="secCfg">
       <summary class="kopf">⚙ Einstellungen</summary>
-      <div class="grid" style="margin-top:10px">
+      <div class="gruppen">
+      <div class="gr">
+      <h3>Grundlagen</h3>
+      <div class="grid">
         <label class="feld" data-k="deck">Deck (Kartenauswahl)<select id="cDeck"></select></label>
         <label class="feld" data-k="theme">Design<select id="cTheme"></select></label>
         <label class="feld" data-k="every">Subs pro Booster (1–50)<input id="cEvery" type="number" min="1" max="50" step="1"></label>
       </div>
+      </div>
+      <div class="gr">
       <h3>Chancen je Karte</h3>
       <p class="hint">Ein Booster hat 4 normale Plätze und 1 Garantie-Platz (mindestens SELTEN). Jede Zeile zusammen 100 %. Unten steht, was das für die gezogene Karte heißt.</p>
       <div class="odds" id="oddsBox">
@@ -263,22 +326,30 @@
         </table>
       </div>
       <div class="form"><button id="cStd" type="button" class="klein">Standard (52/32/10/5/1 + 70/24/6)</button></div>
+      </div>
+      <div class="gr">
       <h3>Gift-Bombs</h3>
       <div class="grid">
         <label class="feld" data-k="bomb50">Ab 50 Subs: Chance auf EPIC-BOOSTER (%)<input id="cB50" type="number" min="0" max="100" step="1"></label>
         <label class="feld" data-k="bomb100">Ab 100 Subs: Chance auf LEGENDÄR-BOOSTER (%, sonst EPIC)<input id="cB100" type="number" min="0" max="100" step="1"></label>
       </div>
+      </div>
+      <div class="gr">
       <h3>Personen</h3>
       <div class="grid">
         <label class="feld" data-k="pmode">Wer macht die Aufgaben?<select id="cPmode"></select></label>
         <label class="feld" data-k="names">Namen der Runde (bis 12, mit Komma)<input id="cNames" type="text" maxlength="260" placeholder="Kittn, m00ri, Lea"></label>
       </div>
-      <h3>Gemeinschafts-Booster</h3>
-      <div class="grid">
-        <label class="feld quer" data-k="gem"><input id="cGem" type="checkbox"> Gemeinschafts-Booster (alle Subs füllen EINE Leiste)</label>
-        <label class="feld" data-k="ziel">Ziel der Leiste (Subs)<input id="cZiel" type="number" min="2" max="50" step="1"></label>
       </div>
-      <p class="hint">Aus = jede Person sammelt eigene Booster. An = alle füllen zusammen eine Leiste, der Booster gehört allen, die beigetragen haben (Timeout trifft jeden davon).</p>
+      <div class="gr">
+      <h3>Alle zusammen (Gemeinschafts-Booster)</h3>
+      <div class="grid">
+        <label class="feld quer" data-k="gem"><input id="cGem" type="checkbox"> Alle zusammen (alle Subs füllen EINE Leiste)</label>
+        <label class="feld" data-k="ziel">So viele Subs geben 1 Booster<input id="cZiel" type="number" min="2" max="50" step="1"></label>
+      </div>
+      <p class="hint">Aus = jeder Booster gehört einer Person. An = alle füllen zusammen eine Leiste, der Booster gehört allen, die mitgemacht haben. Ein Timeout trifft dann jeden davon, ausgeführt mit einem Klick („Alle Timeouts ausführen“). Die Regelseite stellt sich von selbst um.</p>
+      </div>
+      <div class="gr">
       <h3>Tempo</h3>
       <div class="grid">
         <label class="feld" data-k="tOeffnen"><span>Booster öffnen <b class="wert" id="vOeffnen"></b></span><input id="cOeffnen" type="range" min="50" max="300" step="10"></label>
@@ -287,26 +358,28 @@
       </div>
       <p class="hint">100 % = normal, 200 % = doppelt so schnell, 50 % = halb so schnell. LEGENDÄR bleibt immer etwas länger stehen. Ist ⚡ Turbo an (Knopf oben), läuft es bei ALLE ÖFFNEN und wenn dieselbe Person direkt nacheinander öffnet zusätzlich schneller. Gilt ab dem nächsten Booster.</p>
       <div class="form"><button id="cTempoStd" type="button" class="klein">Standard (100 % · 100 % · 3 s)</button></div>
+      </div>
+      <div class="gr">
       <h3>Anzeige im Stream</h3>
       <div class="grid">
         <label class="feld" data-k="eckeA">Aufgaben-Liste<select id="cEckeA"></select></label>
         <label class="feld" data-k="eckeW">Booster-Warteliste<select id="cEckeW"></select></label>
       </div>
+      </div>
+      <div class="gr">
       <h3>Karten</h3>
       <label class="feld quer" data-k="subs"><input id="cSubs" type="checkbox"> Gift-Sub-Karten im Deck („Kittn verschenkt N Subs an den Chat“)</label>
-      <div class="save"><button id="cSave" class="ok" type="button">✔ Übernehmen</button><button id="cReset" type="button">Verwerfen</button><span class="msg" id="cMsg"></span></div>
+      </div>
+      <div class="gr">
       <h3>Test (ohne Besitzer, zählt nicht für Personen)</h3>
       <div class="form"><button type="button" class="klein" data-test="normal">Test-Booster</button><button type="button" class="klein" data-test="epic">Test EPIC-BOOSTER</button><button type="button" class="klein" data-test="legendaer">Test LEGENDÄR-BOOSTER</button></div>
+      </div>
+      </div>
+      <div class="save"><button id="cSave" class="ok" type="button">✔ Übernehmen</button><button id="cReset" type="button">Verwerfen</button><span class="msg" id="cMsg"></span></div>
     </details>
 
-    <section class="card" id="secReset">
-      <div class="kopf"><h2>🧹 Vor dem Event: alles zurücksetzen</h2></div>
-      <p class="hint">Leert Warteliste, Aufgaben, offene Timeouts, Personen und Verlauf. Einstellungen (Deck, Chancen, Wer macht die Aufgaben, Turbo …) bleiben. Zum Schutz zweimal klicken.</p>
-      <div class="form"><button id="resetBtn" type="button" class="klein gefahr" disabled>🧹 Alles zurücksetzen</button></div>
-    </section>
-
     <div class="foot">
-      <button id="shareBtn" type="button" class="klein">🔗 Link für Mods kopieren</button><span>nur per DM schicken, nie in den Chat</span>
+      <button id="shareBtn" type="button" class="klein nur-chef">🔗 Link für Mods kopieren</button><span class="nur-chef">ohne Einstellungen, Personen, Bot und Zurücksetzen · nur per DM schicken, nie in den Chat</span>
       <a id="regelLink" href="regeln/" target="_blank" rel="noopener">Regeln &amp; Chancen (öffentlich)</a>
     </div>
     <details class="klein">
@@ -502,12 +575,12 @@ function mqttLink(url, { onMessage, onState, keepalive = 30 } = {}) {
 // Kartenkatalog (karten.json, beim Bauen eingesetzt). Ohne Katalog läuft die Seite auch, zeigt dann nur weniger Details.
 const KATALOG = (function () {
   const k = [
-[{"id":"liegestuetze","kat":"sport","titel":"Liegestütze","art":"zahl","w":[3,5,10,15,20],"wer":"eins","gew":1.92,"text":"{wer} macht {n} Liegestütze."},{"id":"squats","kat":"sport","titel":"Squats","art":"zahl","w":[5,10,15,25,40],"wer":"alle","gew":0.96,"text":"Alle im Raum machen {n} Squats."},{"id":"hampel","kat":"sport","titel":"Hampelmänner","art":"zahl","w":[10,15,20,30,null],"wer":"eins","gew":1.6,"text":"{wer} macht {n} Hampelmänner."},{"id":"planke","kat":"sport","titel":"Planke","art":"sek","w":[10,20,30,40,null],"wer":"eins","gew":1.28,"text":"{wer} hält {n} Sek die Planke."},{"id":"flamingo","kat":"sport","titel":"Flamingo","art":"sek","w":[20,30,40,60,null],"wer":"alle","gew":0.64,"text":"Alle stehen {n} Sek auf einem Bein."},{"id":"timeout","kat":"timeout","titel":"Timeout","art":"timeout","w":[1,3,5,10,20],"wer":"besitzer","gew":3.69,"text":"{besitzer} bekommt {n} Min Timeout."},{"id":"subregen","kat":"subs","titel":"Subs von Kittn","art":"subs","w":[2,3,5,25,50],"wer":"kittn","gew":9,"text":"{kittn} verschenkt {n} Subs an den Chat."},{"id":"akzent","kat":"stimme","titel":"Akzent-Zeit","art":"min","w":[3,5,8,10,15],"wer":"eins","gew":0.98,"text":"{wer} spricht {n} Min mit einem Akzent vom Chat."},{"id":"fluestern","kat":"stimme","titel":"Flüstern","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} darf {n} Min nur flüstern."},{"id":"reime","kat":"stimme","titel":"Reimzeit","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} redet {n} Min nur in Reimen."},{"id":"nasezu","kat":"stimme","titel":"Nase zu","art":"min","w":[1,2,3,4,null],"wer":"eins","gew":0.6,"text":"{wer} redet {n} Min mit zugehaltener Nase."},{"id":"kommentar","kat":"stimme","titel":"Live-Kommentar","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.6,"text":"{wer} kommentiert {n} Min alles wie beim Fußball."},{"id":"nurfragen","kat":"stimme","titel":"Nur Fragen","art":"min","w":[2,3,5,8,10],"wer":"eins","gew":0.75,"text":"{wer} darf {n} Min nur in Fragen reden."},{"id":"werbung","kat":"stimme","titel":"Werbepause","art":"sek","w":[15,20,30,40,null],"wer":"eins","gew":0.75,"text":"{wer} wirbt {n} Sek für einen Gegenstand im Raum."},{"id":"damals","kat":"stimme","titel":"Damals 2026","art":"min","w":[3,5,8,null,null],"wer":"eins","gew":0.52,"text":"{wer} beginnt {n} Min jeden Satz mit „Damals 2026“.","decks":["silvester"]},{"id":"dritte","kat":"stimme","titel":"Dritte Person","art":"min","w":[3,5,8,10,null],"wer":"alle","gew":0.26,"text":"Alle reden {n} Min von sich in der dritten Person."},{"id":"schnurrbart","kat":"aufgabe","titel":"Schnurrbart","art":"min","w":[null,null,8,15,25],"wer":"kittn","gew":1,"text":"{kittn} trägt {n} Min einen aufgeklebten Schnurrbart."},{"id":"chatrecht","kat":"aufgabe","titel":"Alle haben recht","art":"min","w":[null,5,10,15,null],"wer":"eins","gew":0.8,"text":"{wer} muss allen {n} Min recht geben."},{"id":"rede","kat":"aufgabe","titel":"Neujahrsrede","art":"einmal","w":[null,null,1,null,null],"wer":"besitzer","gew":1,"text":"{besitzer} wählt, wer eine Neujahrsrede hält.","decks":["silvester"]},{"id":"dinner","kat":"aufgabe","titel":"Dinner for One","art":"min","w":[null,null,null,5,null],"wer":"eins","gew":1,"sb":"SCHWARZWEISS","text":"{wer} spielt {n} Min den Butler James.","decks":["silvester"]},{"id":"socken","kat":"aufgabe","titel":"Sockenhände","art":"min","w":[null,3,5,8,15],"wer":"eins","gew":0.8,"text":"{wer} trägt {n} Min Socken über den Händen."},{"id":"kompliment","kat":"aufgabe","titel":"Kompliment-Runde","art":"einmal","w":[1,1,null,null,null],"wer":"eins","gew":1,"text":"{wer} macht jedem im Raum ein Kompliment."},{"id":"portraet","kat":"aufgabe","titel":"Porträt","art":"einmal","w":[null,1,null,null,null],"wer":"eins","gew":0.8,"text":"{wer} malt {besitzer} in 60 Sek."},{"id":"blickduell","kat":"joker","titel":"Blickduell","art":"einmal","w":[1,null,null,null,null],"wer":"zwei","gew":1,"text":"{wer} gegen {wer2}: Wer lacht, verliert."},{"id":"hampelduell","kat":"joker","titel":"Hampel-Duell","art":"einmal","w":[null,1,null,null,null],"wer":"zwei","gew":1,"text":"{wer} gegen {wer2}: 30 Sek Hampelmänner."},{"id":"tanzpause","kat":"joker","titel":"Tanzpause","art":"min","w":[1,1,2,null,null],"wer":"alle","gew":0.5,"text":"Alle im Raum tanzen {n} Min."},{"id":"pinguin","kat":"joker","titel":"Pinguin-Gang","art":"min","w":[2,3,5,8,null],"wer":"alle","gew":0.5,"text":"Alle, die aufstehen, watscheln {n} Min wie Pinguine."},{"id":"ovation","kat":"joker","titel":"Standing Ovation","art":"min","w":[3,5,8,10,15],"wer":"alle","gew":0.5,"text":"{n} Min: Bei jedem Sub stehen alle auf, jubeln und gratulieren."},{"id":"farbenjagd","kat":"joker","titel":"Farbenjagd","art":"sek","w":[30,30,null,null,null],"wer":"alle","gew":0.5,"text":"Alle holen in {n} Sek etwas in der Farbe, die der Chat wählt."},{"id":"kompliment_alle","kat":"joker","titel":"Chat-Komplimente","art":"einmal","w":[1,1,null,null,null],"wer":"alle","gew":0.5,"text":"Alle machen reihum einem Chatter ein Kompliment."},{"id":"kopfschmuck","kat":"joker","titel":"Kopfschmuck","art":"min","w":[3,5,8,10,null],"wer":"alle","gew":0.5,"text":"Alle tragen {n} Min etwas Lustiges auf dem Kopf.","decks":["silvester"]},{"id":"mundfeuerwerk","kat":"joker","titel":"Mundfeuerwerk","art":"einmal","w":[1,null,null,null,null],"wer":"alle","gew":0.45,"text":"Alle machen 30 Sek Feuerwerk nur mit der Stimme.","decks":["silvester"]},{"id":"polonaise","kat":"joker","titel":"Polonaise","art":"einmal","w":[null,1,null,null,null],"wer":"alle","gew":0.45,"text":"Alle tanzen eine Polonaise durchs Bild.","decks":["silvester"]},{"id":"wort","kat":"joker","titel":"Verbotenes Wort","art":"min","w":[null,5,8,null,null],"wer":"alle","gew":0.4,"text":"Ein Wort vom Chat ist {n} Min für alle verboten."},{"id":"freeze","kat":"joker","titel":"Freeze","art":"min","w":[null,null,8,null,null],"wer":"alle","gew":0.45,"text":"{n} Min: Schreibt ein Mod „Freeze“, erstarren alle."},{"id":"gala","kat":"joker","titel":"Gala-Abend","art":"min","w":[null,null,null,8,10],"wer":"alle","gew":0.5,"text":"Alle siezen sich {n} Min mit Adelstitel."},{"id":"luftgitarre","kat":"joker","titel":"Luftgitarre","art":"sek","w":[20,30,40,60,null],"wer":"alle","gew":0.5,"text":"Alle spielen {n} Sek Luftgitarre."},{"id":"huepfen","kat":"joker","titel":"Hüpf-Joker","art":"sek","w":[10,20,30,40,null],"wer":"alle","gew":0.5,"text":"Alle hüpfen {n} Sek auf einem Bein.","decks":["silvester"]},{"id":"augenzu","kat":"joker","titel":"Augen zu!","art":"einmal","w":[null,1,null,null,null],"wer":"eins","gew":1,"text":"{wer} versteckt etwas, die anderen müssen es finden.","decks":["silvester"]},{"id":"zeitlupe","kat":"joker","titel":"Zeitlupe","art":"min","w":[1,1,2,3,null],"wer":"alle","gew":0.5,"text":"Alle bewegen sich {n} Min in Zeitlupe.","decks":["silvester"]},{"id":"spiegel","kat":"joker","titel":"Spiegelbild","art":"sek","w":[20,40,60,80,120],"wer":"zwei","gew":1,"text":"{wer} macht {wer2} {n} Sek alles nach."},{"id":"statuen","kat":"joker","titel":"Statuen","art":"einmal","w":[1,null,null,null,null],"wer":"alle","gew":0.5,"text":"Alle erstarren 20 Sek in der lustigsten Pose.","decks":["silvester"]},{"id":"tierchor","kat":"joker","titel":"Tierchor","art":"einmal","w":[1,null,null,null,null],"wer":"alle","gew":0.45,"text":"Alle machen das Tiergeräusch, das der Chat wählt."},{"id":"platztausch","kat":"joker","titel":"Platztausch","art":"min","w":[null,null,5,10,null],"wer":"alle","gew":0.45,"text":"Alle tauschen für {n} Min die Plätze.","decks":["silvester"]},{"id":"roboter","kat":"stimme","titel":"Roboter","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} benimmt sich {n} Min wie ein Roboter."},{"id":"aluhut","kat":"stimme","titel":"Alu-Hut","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.75,"text":"{wer} spielt {n} Min Verschwörer mit Alu-Hut."},{"id":"gruppenfoto","kat":"joker","titel":"Gruppenfoto","art":"einmal","w":[null,null,1,null,null],"wer":"alle","gew":0.4,"text":"Alle stellen ein Thema vom Chat als Foto nach.","decks":["silvester"]},{"id":"chatduell","kat":"joker","titel":"Chat-Duell","art":"duell","w":[30,30,30,30,null],"wer":"alle","gew":0.5,"text":"Zwei Karten: Alle im Chat stimmen {n} Sek mit 1 oder 2 ab."},{"id":"m_messer","kat":"aufgabe","titel":"Nur Messer","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1.2,"text":"{kittn} kämpft {n} Min nur mit Messern.","decks":["metro"]},{"id":"m_lichtaus","kat":"aufgabe","titel":"Licht aus","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} spielt {n} Min ohne Taschenlampe.","decks":["metro"]},{"id":"m_chatwaffe","kat":"aufgabe","titel":"Chat-Waffe","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1.1,"text":"Der Chat wählt {n} Min lang {kittns} Waffe.","decks":["metro"]},{"id":"m_luftdruck","kat":"aufgabe","titel":"Luftdruck","art":"min","w":[null,5,10,15,null],"wer":"kittn","gew":0.8,"text":"{kittn} nutzt {n} Min nur Luftdruckwaffen.","decks":["metro"]},{"id":"m_rambo","kat":"aufgabe","titel":"Volle Attacke","art":"einmal","w":[1,null,null,null,null],"wer":"kittn","gew":1,"text":"{kittn} stürmt beim nächsten Kampf ohne Schleichen rein.","decks":["metro"]},{"id":"m_miautod","kat":"aufgabe","titel":"Miau-Tod","art":"einmal","w":[null,1,null,null,null],"wer":"kittn","gew":1,"text":"{kittn} miaut bis Kapitelende bei jedem Tod.","decks":["metro"]},{"id":"m_nachtsicht","kat":"aufgabe","titel":"Nachtsicht","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"sb":"NACHTSICHT","text":"{kittn} hat {n} Min Nachtsicht auf der Cam.","decks":["metro"]},{"id":"m_schwarzweiss","kat":"aufgabe","titel":"Schwarzweiß","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"sb":"SCHWARZWEISS","text":"{kittns} Cam ist {n} Min schwarzweiß.","decks":["metro"]},{"id":"m_funk","kat":"stimme","titel":"Funkspruch","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} beendet {n} Min jeden Satz mit „Over“.","decks":["metro"]},{"id":"m_vordemkrieg","kat":"stimme","titel":"Vor dem Krieg","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} beginnt {n} Min jeden Satz mit „Vor dem Krieg …“.","decks":["metro"]},{"id":"m_pengpeng","kat":"stimme","titel":"Peng Peng","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"text":"{kittn} macht {n} Min alle Schussgeräusche selbst.","decks":["metro"]},{"id":"m_fluchkasse","kat":"stimme","titel":"Fluchkasse","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1,"text":"{kittn} miaut {n} Min nach jedem Schimpfwort.","decks":["metro"]},{"id":"m_nachrichten","kat":"stimme","titel":"Nachrichten","art":"min","w":[5,10,15,null,null],"wer":"kittn","gew":0.9,"text":"{kittn} redet {n} Min wie eine Nachrichtensprecherin.","decks":["metro"]},{"id":"m_maske","kat":"stimme","titel":"Maskenstimme","art":"min","w":[null,5,10,15,null],"wer":"kittn","gew":0.8,"text":"{kittn} redet {n} Min mit schwerem Maskenatmen.","decks":["metro"]},{"id":"m_wetterfee","kat":"stimme","titel":"Wetterfee","art":"min","w":[null,5,10,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} sagt {n} Min lang das Tunnelwetter an.","decks":["metro"]},{"id":"m_einkauf","kat":"aufgabe","titel":"Subber-Einkauf","art":"einmal","w":[null,null,1,null,null],"wer":"besitzer","gew":1,"text":"{besitzer} bestimmt {kittns} nächsten Einkauf.","decks":["metro"]},{"id":"m_fuehrerin","kat":"aufgabe","titel":"Stadtführerin","art":"einmal","w":[null,1,null,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} führt den Chat bis Stationsende als Reisegruppe.","decks":["metro"]},{"id":"m_geister","kat":"aufgabe","titel":"Geisterjägerin","art":"einmal","w":[null,null,1,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} grüßt bis Level-Ende jeden Geist höflich.","decks":["metro"]},{"id":"m_emote","kat":"aufgabe","titel":"Emote-Spiegel","art":"min","w":[null,3,5,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} spielt {n} Min jedes Emote eines Mods nach.","decks":["metro"]},{"id":"m_ranger","kat":"aufgabe","titel":"Ranger-Gruß","art":"min","w":[5,10,null,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} salutiert {n} Min bei jedem neuen Sub.","decks":["metro"]}]
+[{"id":"liegestuetze","kat":"sport","titel":"Liegestütze","art":"zahl","w":[3,5,10,15,20],"wer":"eins","gew":1.92,"text":"{wer} macht {n} Liegestütze."},{"id":"squats","kat":"sport","titel":"Squats","art":"zahl","w":[5,10,15,25,40],"wer":"alle","gew":0.96,"text":"Alle im Raum machen {n} Squats."},{"id":"hampel","ohne":["Kittn"],"kat":"sport","titel":"Hampelmänner","art":"zahl","w":[10,15,20,30,null],"wer":"eins","gew":1.6,"text":"{wer} macht {n} Hampelmänner."},{"id":"planke","kat":"sport","titel":"Planke","art":"sek","w":[10,20,30,40,null],"wer":"eins","gew":1.28,"text":"{wer} hält {n} Sek die Planke."},{"id":"flamingo","kat":"sport","titel":"Flamingo","art":"sek","w":[20,30,40,60,null],"wer":"alle","gew":0.64,"text":"Alle stehen {n} Sek auf einem Bein."},{"id":"timeout","kat":"timeout","titel":"Timeout","art":"timeout","w":[1,3,5,10,20],"wer":"besitzer","gew":3.69,"text":"{besitzer} bekommt {n} Min Timeout."},{"id":"subregen","kat":"subs","titel":"Subs von Kittn","art":"subs","w":[2,3,5,25,50],"wer":"kittn","gew":9,"text":"{kittn} verschenkt {n} Subs an den Chat."},{"id":"fluestern","kat":"stimme","titel":"Flüstern","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} darf {n} Min nur flüstern."},{"id":"reime","kat":"stimme","titel":"Reimzeit","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} redet {n} Min nur in Reimen."},{"id":"nasezu","kat":"stimme","titel":"Nase zu","art":"min","w":[1,2,3,4,null],"wer":"eins","gew":0.6,"text":"{wer} redet {n} Min mit zugehaltener Nase."},{"id":"kommentar","kat":"stimme","titel":"Live-Kommentar","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.6,"text":"{wer} kommentiert {n} Min alles wie beim Fußball."},{"id":"nurfragen","kat":"stimme","titel":"Nur Fragen","art":"min","w":[2,3,5,8,10],"wer":"eins","gew":0.75,"text":"{wer} darf {n} Min nur in Fragen reden."},{"id":"werbung","kat":"stimme","titel":"Werbepause","art":"sek","w":[15,20,30,40,null],"wer":"eins","gew":0.75,"text":"{wer} wirbt {n} Sek für einen Gegenstand im Raum."},{"id":"damals","kat":"stimme","titel":"Damals 2026","art":"min","w":[3,5,8,null,null],"wer":"eins","gew":0.52,"text":"{wer} beginnt {n} Min jeden Satz mit „Damals 2026“.","decks":["silvester"]},{"id":"dritte","kat":"stimme","titel":"Dritte Person","art":"min","w":[3,5,8,10,null],"wer":"alle","gew":0.26,"text":"Alle reden {n} Min von sich in der dritten Person."},{"id":"schnurrbart","kat":"aufgabe","titel":"Schnurrbart","art":"min","w":[null,null,8,15,25],"wer":"kittn","gew":1,"text":"{kittn} trägt {n} Min einen aufgeklebten Schnurrbart."},{"id":"chatrecht","kat":"aufgabe","titel":"Alle haben recht","art":"min","w":[null,5,10,15,null],"wer":"eins","gew":0.8,"text":"{wer} muss allen {n} Min recht geben."},{"id":"rede","kat":"aufgabe","titel":"Neujahrsrede","art":"einmal","w":[null,null,1,null,null],"wer":"besitzer","gew":1,"text":"{besitzer} wählt, wer eine Neujahrsrede hält.","decks":["silvester"]},{"id":"dinner","kat":"aufgabe","titel":"Dinner for One","art":"min","w":[null,null,null,5,null],"wer":"eins","gew":1,"sb":"SCHWARZWEISS","text":"{wer} spielt {n} Min den Butler James.","decks":["silvester"]},{"id":"socken","kat":"aufgabe","titel":"Sockenhände","art":"min","w":[null,3,5,8,15],"wer":"eins","gew":0.8,"text":"{wer} trägt {n} Min Socken über den Händen."},{"id":"kompliment","kat":"aufgabe","titel":"Kompliment-Runde","art":"einmal","w":[1,1,null,null,null],"wer":"eins","gew":1,"text":"{wer} macht jedem im Raum ein Kompliment."},{"id":"portraet","kat":"aufgabe","titel":"Porträt","art":"einmal","w":[null,1,null,null,null],"wer":"eins","gew":0.8,"text":"{wer} malt {besitzer} in 60 Sek."},{"id":"blickduell","kat":"joker","titel":"Blickduell","art":"einmal","w":[1,null,null,null,null],"wer":"zwei","gew":1,"text":"{wer} gegen {wer2}: Wer lacht, verliert."},{"id":"tanzpause","kat":"joker","titel":"Tanzpause","art":"min","w":[1,1,2,null,null],"wer":"alle","gew":0.5,"text":"Alle im Raum tanzen {n} Min."},{"id":"pinguin","kat":"joker","titel":"Pinguin-Gang","art":"min","w":[2,3,5,8,null],"wer":"alle","gew":0.5,"text":"Alle, die aufstehen, watscheln {n} Min wie Pinguine."},{"id":"ovation","kat":"joker","titel":"Standing Ovation","art":"min","w":[3,5,8,10,15],"wer":"alle","gew":0.5,"text":"{n} Min: Bei jedem Sub stehen alle auf, jubeln und gratulieren."},{"id":"farbenjagd","kat":"joker","titel":"Farbenjagd","art":"sek","w":[30,30,null,null,null],"wer":"alle","gew":0.5,"text":"Alle holen in {n} Sek etwas in der Farbe, die der Chat wählt."},{"id":"kompliment_alle","kat":"joker","titel":"Chat-Komplimente","art":"einmal","w":[1,1,null,null,null],"wer":"alle","gew":0.5,"text":"Alle machen reihum einem Chatter ein Kompliment."},{"id":"kopfschmuck","kat":"joker","titel":"Kopfschmuck","art":"min","w":[3,5,8,10,null],"wer":"alle","gew":0.5,"text":"Alle tragen {n} Min etwas Lustiges auf dem Kopf.","decks":["silvester"]},{"id":"mundfeuerwerk","kat":"joker","titel":"Mundfeuerwerk","art":"einmal","w":[1,null,null,null,null],"wer":"alle","gew":0.45,"text":"Alle machen 30 Sek Feuerwerk nur mit der Stimme.","decks":["silvester"]},{"id":"polonaise","kat":"joker","titel":"Polonaise","art":"einmal","w":[null,1,null,null,null],"wer":"alle","gew":0.45,"text":"Alle tanzen eine Polonaise durchs Bild.","decks":["silvester"]},{"id":"wort","kat":"joker","titel":"Verbotenes Wort","art":"min","w":[null,5,8,null,null],"wer":"alle","gew":0.4,"text":"Ein Wort vom Chat ist {n} Min für alle verboten."},{"id":"freeze","kat":"joker","titel":"Freeze","art":"min","w":[null,null,8,null,null],"wer":"alle","gew":0.45,"text":"{n} Min: Schreibt ein Mod „Freeze“, erstarren alle."},{"id":"gala","kat":"joker","titel":"Gala-Abend","art":"min","w":[null,null,null,8,10],"wer":"alle","gew":0.5,"text":"Alle siezen sich {n} Min mit Adelstitel."},{"id":"luftgitarre","kat":"joker","titel":"Luftgitarre","art":"sek","w":[20,30,40,60,null],"wer":"alle","gew":0.5,"text":"Alle spielen {n} Sek Luftgitarre."},{"id":"augenzu","kat":"joker","titel":"Augen zu!","art":"einmal","w":[null,1,null,null,null],"wer":"eins","gew":1,"text":"{wer} versteckt etwas, die anderen müssen es finden.","decks":["silvester"]},{"id":"zeitlupe","kat":"joker","titel":"Zeitlupe","art":"min","w":[1,1,2,3,null],"wer":"alle","gew":0.5,"text":"Alle bewegen sich {n} Min in Zeitlupe.","decks":["silvester"]},{"id":"spiegel","kat":"joker","titel":"Spiegelbild","art":"sek","w":[20,40,60,80,120],"wer":"zwei","gew":1,"text":"{wer} macht {wer2} {n} Sek alles nach."},{"id":"statuen","kat":"joker","titel":"Statuen","art":"einmal","w":[1,null,null,null,null],"wer":"alle","gew":0.5,"text":"Alle erstarren 20 Sek in der lustigsten Pose.","decks":["silvester"]},{"id":"tierchor","kat":"joker","titel":"Tierchor","art":"einmal","w":[1,null,null,null,null],"wer":"alle","gew":0.45,"text":"Alle machen das Tiergeräusch, das der Chat wählt."},{"id":"platztausch","kat":"joker","titel":"Platztausch","art":"min","w":[null,null,5,10,null],"wer":"alle","gew":0.45,"text":"Alle tauschen für {n} Min die Plätze.","decks":["silvester"]},{"id":"roboter","kat":"stimme","titel":"Roboter","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} benimmt sich {n} Min wie ein Roboter."},{"id":"aluhut","kat":"stimme","titel":"Alu-Hut","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.75,"text":"{wer} spielt {n} Min Verschwörer mit Alu-Hut."},{"id":"gruppenfoto","kat":"joker","titel":"Gruppenfoto","art":"einmal","w":[null,null,1,null,null],"wer":"alle","gew":0.4,"text":"Alle stellen ein Thema vom Chat als Foto nach.","decks":["silvester"]},{"id":"chatduell","kat":"joker","titel":"Chat-Duell","art":"duell","w":[30,30,30,30,null],"wer":"alle","gew":0.5,"text":"Zwei Karten: Alle im Chat stimmen {n} Sek mit 1 oder 2 ab."},{"id":"m_messer","kat":"aufgabe","titel":"Nur Messer","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1.2,"text":"{kittn} kämpft {n} Min nur mit Messern.","decks":["metro"]},{"id":"m_lichtaus","kat":"aufgabe","titel":"Licht aus","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} spielt {n} Min ohne Taschenlampe.","decks":["metro"]},{"id":"m_chatwaffe","kat":"aufgabe","titel":"Chat-Waffe","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1.1,"text":"Der Chat wählt {n} Min lang {kittns} Waffe.","decks":["metro"]},{"id":"m_luftdruck","kat":"aufgabe","titel":"Luftdruck","art":"min","w":[null,5,10,15,null],"wer":"kittn","gew":0.8,"text":"{kittn} nutzt {n} Min nur Luftdruckwaffen.","decks":["metro"]},{"id":"m_rambo","kat":"aufgabe","titel":"Volle Attacke","art":"einmal","w":[1,null,null,null,null],"wer":"kittn","gew":1,"text":"{kittn} stürmt beim nächsten Kampf ohne Schleichen rein.","decks":["metro"]},{"id":"m_miautod","kat":"aufgabe","titel":"Miau-Tod","art":"einmal","w":[null,1,null,null,null],"wer":"kittn","gew":1,"text":"{kittn} miaut bis Kapitelende bei jedem Tod.","decks":["metro"]},{"id":"m_nachtsicht","kat":"aufgabe","titel":"Nachtsicht","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"sb":"NACHTSICHT","text":"{kittn} hat {n} Min Nachtsicht auf der Cam.","decks":["metro"]},{"id":"m_schwarzweiss","kat":"aufgabe","titel":"Schwarzweiß","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"sb":"SCHWARZWEISS","text":"{kittns} Cam ist {n} Min schwarzweiß.","decks":["metro"]},{"id":"m_funk","kat":"stimme","titel":"Funkspruch","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} beendet {n} Min jeden Satz mit „Over“.","decks":["metro"]},{"id":"m_vordemkrieg","kat":"stimme","titel":"Vor dem Krieg","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} beginnt {n} Min jeden Satz mit „Vor dem Krieg …“.","decks":["metro"]},{"id":"m_pengpeng","kat":"stimme","titel":"Peng Peng","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"text":"{kittn} macht {n} Min alle Schussgeräusche selbst.","decks":["metro"]},{"id":"m_fluchkasse","kat":"stimme","titel":"Fluchkasse","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1,"text":"{kittn} miaut {n} Min nach jedem Schimpfwort.","decks":["metro"]},{"id":"m_nachrichten","kat":"stimme","titel":"Nachrichten","art":"min","w":[5,10,15,null,null],"wer":"kittn","gew":0.9,"text":"{kittn} redet {n} Min wie eine Nachrichtensprecherin.","decks":["metro"]},{"id":"m_maske","kat":"stimme","titel":"Maskenstimme","art":"min","w":[null,5,10,15,null],"wer":"kittn","gew":0.8,"text":"{kittn} redet {n} Min mit schwerem Maskenatmen.","decks":["metro"]},{"id":"m_wetterfee","kat":"stimme","titel":"Wetterfee","art":"min","w":[null,5,10,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} sagt {n} Min lang das Tunnelwetter an.","decks":["metro"]},{"id":"m_einkauf","kat":"aufgabe","titel":"Subber-Einkauf","art":"einmal","w":[null,null,1,null,null],"wer":"besitzer","gew":1,"text":"{besitzer} bestimmt {kittns} nächsten Einkauf.","decks":["metro"]},{"id":"m_fuehrerin","kat":"aufgabe","titel":"Stadtführerin","art":"einmal","w":[null,1,null,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} führt den Chat bis Stationsende als Reisegruppe.","decks":["metro"]},{"id":"m_geister","kat":"aufgabe","titel":"Geisterjägerin","art":"einmal","w":[null,null,1,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} grüßt bis Level-Ende jeden Geist höflich.","decks":["metro"]},{"id":"m_emote","kat":"aufgabe","titel":"Emote-Spiegel","art":"min","w":[null,3,5,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} spielt {n} Min jedes Emote eines Mods nach.","decks":["metro"]},{"id":"m_ranger","kat":"aufgabe","titel":"Ranger-Gruß","art":"min","w":[5,10,null,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} salutiert {n} Min bei jedem neuen Sub.","decks":["metro"]}]
   ][0];
   return Array.isArray(k) ? k : [];
 })();
 
-const SEITE_VERSION = "15.12. v1";
+const SEITE_VERSION = "30.12.";
 const $ = (id) => document.getElementById(id);
 const QS = new URLSearchParams(location.search);
 // Nur zum Testen: ?netz=aus = kein MQTT, kein ntfy; Befehle landen in TESTLOG (Konsole)
@@ -526,11 +599,11 @@ const RAR = [
 const KAT = { sport: "🏋️", timeout: "⏱️", subs: "💖", stimme: "🎤", aufgabe: "⭐", joker: "👥" };
 const DECKS_STD = [["standard", "Standard"], ["silvester", "Silvester"], ["metro", "Metro"]];
 const THEMES_STD = [["shop", "Shop-Stil"], ["pocket", "Pocket-Stil"], ["kristall", "Kristall"]];
-const PMODES = [["spiel", "Auslosen aus den Namen (Standard: Kittn, M00ri, Nuru)"], ["aus", "Immer Kittn"], ["wir", "Wir entscheiden (hier eintragen)"], ["schenker", "Schenker entscheidet (im Chat)"]];
+const PMODES = [["spiel", "Auslosen aus den Namen (Standard: Kittn, M00ri)"], ["aus", "Immer Kittn"], ["wir", "Wir entscheiden (hier eintragen)"], ["schenker", "Schenker entscheidet (im Chat)"]];
 const ECKEN = ["oben rechts", "unten rechts", "oben links", "unten links"];
 const ECK_FAM = [["or", "ur", "ol", "ul"], ["tr", "br", "tl", "bl"], ["oben-rechts", "unten-rechts", "oben-links", "unten-links"], ["top-right", "bottom-right", "top-left", "bottom-left"], ["ro", "ru", "lo", "lu"]];
 const ODDS_STD = { n: [52, 32, 10, 5, 1], g: [0, 0, 70, 24, 6] };
-const CFG_STD = { deck: "silvester", theme: "shop", every: 5, bomb50: 50, bomb100: 25, pmode: "spiel", names: ["Kittn", "M00ri", "Nuru"], gem: false, ziel: 5, eckeA: 0, eckeW: 0, subs: true, leerWeg: false, tOeffnen: 100, tZeiger: 100, tKarte: 3 };
+const CFG_STD = { deck: "silvester", theme: "shop", every: 5, bomb50: 50, bomb100: 25, pmode: "spiel", names: ["Kittn", "M00ri"], gem: false, ziel: 5, eckeA: 0, eckeW: 0, subs: true, leerWeg: false, tOeffnen: 100, tZeiger: 100, tKarte: 3 };
 const KBYID = new Map(KATALOG.map((k) => [String(k.id), k]));
 const KBYTITEL = new Map(KATALOG.map((k) => [String(k.titel).toLowerCase(), k]));
 
@@ -575,7 +648,7 @@ function zeitTxt(ms) {
 const ago = (ms) => ms < 60000 ? `vor ${Math.max(1, Math.round(ms / 1000))} s` : ms < 3600000 ? `vor ${Math.round(ms / 60000)} Min` : `vor ${Math.round(ms / 3600000)} Std`;
 const fmt = (x) => (Math.round(x * 10) / 10).toLocaleString("de-DE");
 const namesOf = (s) => String(s || "").split(/[,;\n]+/).map((x) => x.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 20)).filter(Boolean);
-const errish = (m) => /(nicht|kein|schon|bereits|fehl|ungültig|unbekannt|falsch|zu viele|vergeben|abgelehnt|gesperrt)/i.test(String(m || ""));
+const errish = (m) => /(nicht|kein|schon|bereits|fehl|ungültig|unbekannt|falsch|zu viele|vergeben|abgelehnt|gesperrt|gerade läuft|wartet noch|angeben)/i.test(String(m || ""));
 const claimNo = (m) => errish(m) || /(andere|belegt|wartet|später|zu früh|noch nicht)/i.test(String(m || ""));
 
 let toastT = 0;
@@ -606,8 +679,8 @@ let store = {}; try { store = JSON.parse(localStorage.getItem(LS) || "{}") || {}
 const saveStore = () => { try { localStorage.setItem(LS, JSON.stringify(store)); } catch (e) {} };
 function parseCode(raw) {
   raw = String(raw || "").trim();
-  const lk = /[#&?]p=([0-9a-f]{48})(?![0-9a-f])/i.exec(raw) || /^([0-9a-f]{48})$/i.exec(raw);
-  if (lk) return { link: lk[1].toLowerCase() };
+  const lk = /[#&?]([pm])=([0-9a-f]{48})(?![0-9a-f])/i.exec(raw) || /^()([0-9a-f]{48})$/i.exec(raw);
+  if (lk) return { link: lk[2].toLowerCase(), mod: lk[1].toLowerCase() === "m" ? 1 : 0 };
   if (/[#&?]b=[0-9a-f]{48}/i.test(raw)) return { err: "Das ist der Link der Booster-Liste (TCG). Hier geht der Link für die Booster-Packs." };
   const m = /[?&]remote=([^&#\s]+)/.exec(raw);
   if (m) { try { raw = decodeURIComponent(m[1]); } catch (e) { raw = m[1]; } }
@@ -616,6 +689,12 @@ function parseCode(raw) {
   if (!/^[A-Za-z0-9_-]{12,64}$/.test(raw)) return { err: "Das sieht nicht nach dem Geheimcode aus." };
   return { code: raw };
 }
+// #p= ist m00ris Link (alles), #m= der Link für die Mods: gleicher Zugang, aber ohne Einstellungen, Personen, Bot-Konto und Zurücksetzen.
+// Das blendet nur aus: Wer #m= in #p= ändert, sieht wieder alles.
+const HASH = parseCode(location.hash);
+const MODSICHT = HASH.link ? !!HASH.mod : !!(store.link && store.mod);
+const ANMELDEN = "Zum Ausführen oben mit Twitch anmelden (als Mod)" + (MODSICHT ? "" : " oder das Bot-Konto anmelden");
+document.body.classList.toggle("mods", MODSICHT);
 function codeFromOther() {
   // Hauptcode aus der Metro-Fernbedienung oder der Booster-Liste im selben Browser (nur lesen, nie dort schreiben)
   for (const [key, f] of [["metroRadFernbedienung", "secret"], ["boosterAbhaken", "secret"]]) {
@@ -627,7 +706,7 @@ function showSetup(msg) { $("setup").hidden = false; $("app").hidden = true; if 
 $("codeBtn").onclick = () => {
   const p = parseCode($("codeIn").value);
   if (p.err) { say("codeMsg", "b", p.err); return; }
-  store = p.link ? { link: p.link } : { secret: p.code }; saveStore(); $("codeIn").value = "";
+  store = p.link ? { link: p.link, mod: p.mod } : { secret: p.code }; saveStore(); $("codeIn").value = "";
   try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
   location.reload();
 };
@@ -650,17 +729,17 @@ function statusOk(env) {
 function start(acc, src) {
   const l = acc.link || linkOf(acc.code);
   MAIN = acc.code || ""; TOPIC = "bp-" + l.slice(0, 24); KEY2 = l.slice(24);
-  SHARE = location.origin + location.pathname + "#p=" + l;
-  try { history.replaceState(null, "", location.pathname + location.search + "#p=" + l); } catch (e) {}
+  SHARE = location.origin + location.pathname + "#m=" + l;
+  try { history.replaceState(null, "", location.pathname + location.search + (MODSICHT ? "#m=" : "#p=") + l); } catch (e) {}
   $("setup").hidden = true; $("app").hidden = false;
-  $("codeSrc").textContent = src === "link" ? "Zugang über den Booster-Link." : src === "other" ? "Hauptcode aus deiner Fernbedienung übernommen (gleicher Browser)." : "Hauptcode hier eingetragen.";
+  $("codeSrc").textContent = MODSICHT ? "Zugang über den Mod-Link." : src === "link" ? "Zugang über den Booster-Link." : src === "other" ? "Hauptcode aus deiner Fernbedienung übernommen (gleicher Browser)." : "Hauptcode hier eingetragen.";
   $("regelLink").href = /\.html$/.test(location.pathname) ? "regeln.html" : "regeln/";
   const mq = NETZ_AUS || QS.get("mqtt") === "aus" ? [] : ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"];
   links = mq.map((u) => mqttLink(u, {
-    onMessage: (topic, text, ret) => { if (topic === TOPIC + "-st") onStatus(text, !ret); else if (topic.startsWith(TOPIC + "-p/")) onPres(text, ret); },
+    onMessage: (topic, text, ret) => { if (topic === TOPIC + "-st") onStatus(text, !ret); else if (topic === TOPIC + "-live") onLive(text); else if (topic.startsWith(TOPIC + "-p/")) onPres(text, ret); },
     onState: (s) => { renderConn(); if (s === "open") { send("hello"); presSend(); } },
   }));
-  links.forEach((x) => { x.subscribe(TOPIC + "-st"); x.subscribe(TOPIC + "-p/+"); });
+  links.forEach((x) => { x.subscribe(TOPIC + "-st"); x.subscribe(TOPIC + "-live"); x.subscribe(TOPIC + "-p/+"); });
   if (!NETZ_AUS) {
     ntListen();
     setInterval(() => { if (ntWs && Date.now() - ntLastIn > 130000) try { ntWs.close(); } catch (e) {} }, 30000);
@@ -674,7 +753,7 @@ function start(acc, src) {
 
 // ---------- Verbindung: MQTT (zwei Broker) + ntfy als Rückfall, wie Booster-Liste ----------
 const NTFY = "https://ntfy.sh";
-let ntWs = null, ntRetry = 1000, ntLastIn = 0;
+let ntWs = null, ntRetry = 1000, ntLastIn = 0, ntZu = false;   // ntZu = ntfy nimmt gerade keine Befehle an (30.12.: 403 für alle Browser)
 const ntOpen = () => !!ntWs && ntWs.readyState === 1;
 function ntListen() {
   let me; try { me = new WebSocket(NTFY.replace(/^http/, "ws") + "/" + TOPIC + "-st/ws?since=15m"); } catch (e) { setTimeout(ntListen, ntRetry); return; }
@@ -691,11 +770,12 @@ function ntListen() {
 }
 function ntPost(body) {
   if (NETZ_AUS) { TESTLOG.push(body); return Promise.resolve(true); }
-  return fetch(NTFY + "/" + TOPIC + "-cmd", { method: "POST", body }).then((r) => r.ok).catch(() => false);
+  return fetch(NTFY + "/" + TOPIC + "-cmd", { method: "POST", body }).then((r) => r.ok).catch(() => false).then((ok) => { ntZu = !ok; renderConn(); return ok; });
 }
 function send(c, a) {
   // Befehl signiert über MQTT (beide Broker) und/oder ntfy; das Overlay nimmt jede Nonce nur einmal
-  const n = rid(), p = JSON.stringify({ c, a: a || {}, t: Date.now(), n });
+  // Geht eine Uhr falsch, zählt die Uhr des Overlays (es verwirft Befehle, die mehr als 3 Min abweichen)
+  const n = rid(), p = JSON.stringify({ c, a: a || {}, t: Date.now() - (Math.abs(skew) > 60000 ? Math.round(skew) : 0), n });
   const body = JSON.stringify({ p, s: sign(p) });
   const wMq = !(cur && cur.a && cur.a.mq === 0);
   let ok = 0;
@@ -728,7 +808,7 @@ function onStatus(text, live) {
   }
   if (live && Number(a.at)) {
     skews.push(Date.now() - Number(a.at)); if (skews.length > 6) skews.shift();
-    skew = Math.min(...skews); liveAt = Date.now();
+    skew = Math.min(...skews); liveAt = Date.now(); lvSenden(false);
   }
   if (cur && Number(p.t) < cur.t) return;
   // ntfy-Kurzform lässt große Teile weg: dann gilt der letzte bekannte Stand
@@ -737,7 +817,7 @@ function onStatus(text, live) {
   const r = a.reply && pend.get(a.reply);
   if (r) {
     pend.delete(a.reply); clearTimeout(r.to); clearTimeout(r.fb); r.back();
-    if (a.msg) toast(errish(a.msg) ? "b" : "g", String(a.msg));
+    if (a.msg && !((toLauf || Date.now() < toStill) && ["tclaim", "tx", "tfail"].includes(r.c))) toast(errish(a.msg) ? "b" : "g", String(a.msg));
     if (r.ok) { try { r.ok(String(a.msg || ""), a, a.reply); } catch (e) { console.error(e); } }
   }
   renderAll();
@@ -747,8 +827,8 @@ function renderConn() {
   const o = links.filter((l) => l.state === "open").length, nt = ntOpen();
   if (NETZ_AUS) { $("dMq").className = "dot warn"; $("tMq").textContent = "Test ohne Netz (netz=aus)"; }
   else {
-    $("dMq").className = "dot" + (o || nt ? " ok" : "");
-    $("tMq").textContent = o || nt ? `Verbunden (MQTT ${o}/${links.length} · ntfy ${nt ? "an" : "aus"})` : "Keine Verbindung, versuche es weiter …";
+    $("dMq").className = "dot" + (o || (nt && !ntZu) ? " ok" : "");
+    $("tMq").textContent = !o && nt && ntZu ? "Befehle kommen nicht an: Dieses Netz sperrt die Verbindung. Nimm mobile Daten oder ein anderes WLAN." : o || nt ? `Verbunden (MQTT ${o}/${links.length} · ntfy ${nt ? "an" : "aus"})` : "Keine Verbindung, versuche es weiter …";
   }
   $("tVer").textContent = "Seite " + SEITE_VERSION + (cur && (cur.a.vt || cur.a.ver) ? " · Overlay " + String(cur.a.vt || cur.a.ver).slice(0, 30) : "");
   if (!cur) { $("dW").className = "dot warn"; $("tW").textContent = Date.now() - t0 > 60000 ? "Overlay: keine Meldung. Läuft es in OBS? Sonst Zugang prüfen (unten)." : "Overlay: noch keine Meldung (läuft es in OBS?)"; return; }
@@ -769,6 +849,8 @@ function regelLink() {
   const o = oddsIn(), r = (x) => Math.round(Number(x) * 10) / 10;
   const p = new URLSearchParams({ n: o.n.map(r).join(","), g: o.g.slice(2).map(r).join(","), b: [cfgVal("bomb50"), cfgVal("bomb100")].map(r).join(","),
     e: String(everyNow()), d: String(cfgVal("deck") || ""), s: cfgVal("subs") === false || cfgVal("subs") === 0 ? "0" : "1", m: String(cfgVal("pmode") || "aus") });
+  if (cfgVal("gem") === true) { p.set("t", "1"); p.set("z", String(Math.max(1, Number(cfgVal("ziel")) || 5))); }   // alle zusammen: Regeln dazu zeigen
+  const nm = arr(cfgVal("names")); p.set("a", String(nm.length)); p.set("k", String(nm.filter((x) => String(x).toLowerCase() !== "kittn").length));
   const base = /\.html$/.test(location.pathname) ? "regeln.html" : "regeln/";
   $("regelLink").href = base + "#" + p.toString().replace(/%2C/g, ",");
 }
@@ -787,6 +869,7 @@ function renderWl(a) {
   if ($("nextBtn").textContent !== "…") $("nextBtn").disabled = !q.length;
   const busy = !!a.busy && a.busy !== "0", qo = Math.max(0, Math.round(Number(a.qopen) || 0));
   $("busy").hidden = !busy && !qo;
+  if ($("haltBtn").textContent !== "…") $("haltBtn").disabled = !qo || !Number(a.kh);   // nur solange noch weitere Öffnungen warten
   const cu = a.cur && typeof a.cur === "object" && a.cur.owner ? ` (${a.cur.owner}${artOf(a.cur.art) === "epic" ? ", EPIC" : artOf(a.cur.art) === "legendaer" ? ", LEGENDÄR" : ""})` : "";
   setTxt($("busy"), (busy ? "🎴 Öffnung läuft" + cu + " …" : "") + (qo ? ` ${qo} ${qo > 1 ? "weitere Öffnungen warten" : "weitere Öffnung wartet"}.` : ""));
   syncList($("wlList"), groups.map((g) => ({ key: g.k, g, p: P.get(g.pid) })), mkWl, upWl, "Keine Booster in der Warteliste. Neue kommen von selbst.");
@@ -799,7 +882,7 @@ function mkWl() {
   // m00ri 17.12.: „ALLE ÖFFNEN“ (vorher „Turbo“) + „N ÖFFNEN“ (nur die ersten N Booster am Stück)
   const reihe = (b, n) => {
     const alle = R.g.packs.length, k = n == null ? alle : Math.min(alle, n);
-    if (R.g.pid && R.g.pid !== "gem") act("open", k < alle ? { pid: R.g.pid, turbo: 1, n: k } : { pid: R.g.pid, turbo: 1 }, b);
+    if (R.g.pid && R.g.pid !== "gem") act("open", n == null ? { pid: R.g.pid, turbo: 1 } : { pid: R.g.pid, turbo: 1, n }, b);
     else {
       R.g.packs.slice(k).forEach((p) => send("open", { id: p.id, turbo: 1, zurueck: 1 }));
       R.g.packs.slice(0, k).forEach((p, i) => act("open", { id: p.id, turbo: 1 }, i ? null : b));
@@ -815,7 +898,16 @@ function mkWl() {
   const teilText = () => { const n = Math.floor(Number(R.anz.value)); if (R.teil.textContent !== "…") setTxt(R.teil, n >= 1 ? `${Math.min(n, R.g ? R.g.packs.length : n)} ÖFFNEN` : "ANZAHL ÖFFNEN"); };
   R.anz.addEventListener("input", teilText);
   R.teilText = teilText;
-  tx.append(R.t, R.info); bx.append(R.open, R.turbo, R.anz, R.teil); R.el.append(tx, bx);
+  // m00ri 30.12.: 🗑 löschen, falls jemand seinen Booster nicht will. Erst fragen (einer oder alle), dann löschen. Nicht bei „alle zusammen“.
+  const zu = (auf) => { R.frage.hidden = !auf; R.weg.hidden = auf || R.wegAus; };
+  R.weg = btn("🗑 Löschen", "klein", "Booster dieser Person löschen", () => zu(true));
+  R.fragT = h("span", "hint");
+  const loesch = (a, b) => act("delpack", a, b, () => zu(false));
+  R.ein = btn("Nur 1", "klein ja", "Einen Booster löschen (zuerst einen normalen)", (b) => { const p = R.g.packs, x = [...p].reverse().find((y) => y.art === "normal") || p[p.length - 1]; if (x) loesch({ id: x.id }, b); });
+  R.alle = btn("Alle", "klein ja", "Alle Booster dieser Person löschen", (b) => loesch({ pid: R.g.pid }, b));
+  R.frage = h("div", "weg-frage"); R.frage.append(R.fragT, R.ein, R.alle, btn("Abbrechen", "klein", "", () => zu(false))); R.frage.hidden = true;
+  R.zu = zu;
+  tx.append(R.t, R.info); bx.append(R.open, R.turbo, R.anz, R.teil, R.weg); R.el.append(tx, bx, R.frage);
   return R;
 }
 function upWl(R, it) {
@@ -834,6 +926,13 @@ function upWl(R, it) {
   R.anz.hidden = R.teil.hidden = !teilOk;
   R.anz.max = String(Math.max(1, n - 1));
   R.teilText();
+  R.wegAus = !!cfgVal("gem") || !it.g.pid;
+  if (R.wegAus) R.frage.hidden = true;
+  R.weg.hidden = R.wegAus || !R.frage.hidden;
+  setTxt(R.fragT, n > 1 ? `Wie viele Booster von ${it.g.name} löschen?` : `Booster von ${it.g.name} löschen?`);
+  if (R.ein.textContent !== "…") setTxt(R.ein, n > 1 ? "Nur 1" : "Ja, löschen");
+  if (R.alle.textContent !== "…") setTxt(R.alle, `Alle ${n}`);
+  R.alle.hidden = n < 2 || it.g.pid === "gem";
 }
 // Gemeinschafts-Booster: Leiste mit Beitragenden (Feld gem im Status, falls das Overlay es schickt)
 function renderGem(a) {
@@ -898,20 +997,21 @@ const whoOf = (e) => arr(e[6]).map((x) => String(x == null ? "" : x).trim()).fil
 function upAf(R, it) {
   const e = it.e, r = rarIdx(e[3]), art = String(e[5] || kartArt(e[1], e[10]) || ""), titel = String(e[2] || "?"), w = Number(e[4]) || 0;
   R.id = e[0]; R.wert = w; R.art = art; R.ende = Number(e[7]) || 0;
-  R.warten = (art === "min" || art === "sek") && !(R.ende > 0) ? Number(e[18]) || 0 : 0; R.bes = String(e[19] != null ? e[19] : e[8] || ""); R.hand = Number(e[20]) || 0;
+  R.warten = (art === "min" || art === "sek") && !(R.ende > 0) ? Number(e[18]) || 0 : 0; R.bes = String(e[19] != null ? e[19] : e[8] || ""); R.hand = Number(e[20]) || 0; R.typ = String(e[1]);
   R.el.style.setProperty("--rc", RAR[r].c);
   setTxt(R.sym, KAT[String(e[10])] || "⭐");
   const who = whoOf(e), nw = needsWho(e);
   const wahl = String(e[15] || ""), wahlTxt = wahl === "wir" ? "WER? Ihr entscheidet" : wahl ? `WER? ${wahl} entscheidet` : "WER?";
-  setTxt(R.wer, who.length ? who.map((x) => (/^alle( im raum)?$/i.test(x) ? "Alle" : x)).join(", ") : nw ? wahlTxt : String(e[8] || "Kittn"));
+  const spiegel = String(e[1]) === "spiegel" && who.length === 2;                            // „Kittn · Spiegelbild von M00ri“
+  setTxt(R.wer, who.length ? (spiegel ? who.slice(0, 1) : who).map((x) => (/^alle( im raum)?$/i.test(x) ? "Alle" : x)).join(", ") : nw ? wahlTxt : String(e[8] || "Kittn"));
   R.el.classList.toggle("joker", (KBYID.get(String(e[1])) || {}).wer === "alle");   // Joker = alle machen mit
   R.wer.classList.toggle("offen", !who.length && nw);
   setTxt(R.rn, RAR[r].n);
-  let was = titel;
+  let was = spiegel ? `${titel} von ${who[1]}` : titel;
   if (art === "zahl") was = `${w} ${titel}`;
   else if (art === "subs") was = `${w} Subs an den Chat verschenken`;
   else if (art === "min") was = `${titel} · ${w} Min`;
-  else if (art === "sek") was = `${titel} · ${w} s`;
+  else if (art === "sek") was += ` · ${w} s`;
   else if (w > 1) was = `${titel} ×${w}`;
   setTxt(R.was, was);
   const teil = (art === "zahl" || art === "subs") && w > 1;
@@ -931,7 +1031,7 @@ function tickAf() {
       R.zeit.classList.remove("um"); R.go.hidden = true; continue;
     }
     const run = R.ende > 0, rest = R.ende + skew - now;
-    setTxt(R.zeit, run ? (rest > 0 ? zeitTxt(rest) : "Zeit um") : R.hand ? "✋ stört sich mit einer anderen: per Hand starten" : "");
+    setTxt(R.zeit, run ? (rest > 0 ? zeitTxt(rest) : "Zeit um") : R.hand ? (R.typ === "chatrecht" ? "✋ startet per Hand: ▶ Start drücken" : "✋ stört sich mit einer anderen: per Hand starten") : "");
     R.zeit.classList.toggle("um", run && rest <= 0);
     R.go.hidden = !((R.art === "sek" || (R.art === "min" && R.hand)) && !run);
   }
@@ -951,12 +1051,31 @@ function renderTo(a) {
   syncList($("toList"), list.map((e) => ({ key: String(e[0]), e })), mkTo, upTo, "");
   tickTo();
 }
+// m00ri 30.12.: ein Klick für alle (gemeinsamer Booster: der Timeout trifft jeden, der mitgemacht hat). Jeder Timeout läuft
+// einzeln über dieselbe Zusage wie sonst, also auch mit mehreren offenen Seiten nie doppelt. Wer noch Booster offen hat, wartet weiter.
+let toLauf = 0, toStill = 0;   // toStill: Einzelmeldungen der Reihe nicht über die Zusammenfassung legen
+const toListe = () => arr(cur && cur.a.act).filter((e) => Array.isArray(e) && e[0] != null && isTo(e));
+function toBereit(e) {
+  const x = toInfo(e), s = tState[x.id];
+  return !(s && (s.st === "claim" || s.st === "run" || s.st === "ok")) && !(x.claim && x.claim !== CLAIM_ID) && !(x.warten > 0) && !(x.ab && x.ab + skew > Date.now());
+}
+$("toAlle").onclick = async () => {
+  const acc = manAcc(), l = toListe().filter(toBereit);
+  if (toLauf || !l.length) return;
+  if (!acc) { toast("b", ANMELDEN + "."); return; }
+  toLauf = l.length; tickTo();
+  const erg = await Promise.all(l.map((e, i) => new Promise((ok) => setTimeout(() => runTimeout(e, acc, "hand", null, ok), i * 150))));
+  toLauf = 0; toStill = Date.now() + 3000;
+  const n = erg.filter((r) => r.ok).length, mods = erg.filter((r) => r.mod).map((r) => r.name), nein = erg.filter((r) => !r.ok && !r.mod && r.err).map((r) => `${r.name} (${r.err})`);
+  toast(nein.length ? "b" : "g", `Twitch: ${n} ${n === 1 ? "Person" : "Leute"} getimeoutet${n ? " ✓" : ""}` + (mods.length ? ` · Mod, macht Komplimente: ${mods.join(", ")}` : "") + (nein.length ? ` · ging nicht: ${nein.join(", ")}` : ""));
+  renderAll();
+};
 function mkTo() {
   const R = { el: h("div", "row to-row") }, tx = h("div", "tx"), bx = h("div", "btns");
   R.t = h("span", "t"); R.st = h("span", "st"); tx.append(R.t, R.st);
-  R.run = btn("⏱ Timeout ausführen", "to", "Jetzt auf Twitch timeouten (mit deiner Twitch-Anmeldung als Mod oder dem Bot-Konto)", (b) => {
+  R.run = btn("⏱ Timeout ausführen", "to", "Jetzt auf Twitch timeouten", (b) => {
     const acc = manAcc();
-    if (!acc) { toast("b", "Zum Ausführen oben mit Twitch anmelden (als Mod) oder das Bot-Konto anmelden. Sonst im Twitch-Chat von Hand timeouten und „von Hand erledigt“ drücken."); return; }
+    if (!acc) { toast("b", ANMELDEN + ". Sonst im Twitch-Chat von Hand timeouten und „von Hand erledigt“ drücken."); return; }
     runTimeout(R.e, acc, "hand", b);
   });
   R.hand = btn("✔ von Hand erledigt", "klein", "Schon im Twitch-Chat von Hand getimeoutet: hier abhaken", (b) => {
@@ -975,7 +1094,10 @@ function upTo(R, it) {
 }
 function tickTo() {
   const box = $("toList"); if (!box._rows) return;
-  const now = Date.now();
+  const now = Date.now(), l = toListe(), frei = l.filter(toBereit).length, warten = l.filter((e) => toInfo(e).warten > 0).length;
+  $("toAlle").hidden = l.length < 2 && !toLauf;
+  $("toAlle").disabled = !frei || !!toLauf;
+  setTxt($("toAlle"), toLauf ? `⏱ ${toLauf} Timeouts laufen …` : `⏱ Alle ${frei || l.length} Timeouts ausführen` + (warten && frei ? ` (${warten} ${warten === 1 ? "wartet" : "warten"} noch)` : ""));
   for (const R of box._rows.values()) {
     const x = toInfo(R.e), s = tState[R.id], abL = x.ab ? x.ab + skew : 0;
     let st = "Timeout offen", cls = "";
@@ -992,29 +1114,31 @@ function tickTo() {
     if (R.hand.textContent !== "…") R.hand.disabled = !!blocked;
   }
 }
-function claimLost(id, why) { if (id != null && tState[id] && tState[id].st === "claim") tState[id] = { st: "lost", t: Date.now(), err: why }; }
-function runTimeout(e, acc, how, b) {
-  const x = toInfo(e), id = x.id, prev = x.claim;
+function claimLost(id, why) { if (id != null && tState[id] && tState[id].st === "claim") { const d = tState[id].done; tState[id] = { st: "lost", t: Date.now(), err: why }; if (d) d({ err: why }); } }
+// done(ergebnis) = Sammel-Lauf („Alle Timeouts ausführen“): dann keine einzelnen Meldungen
+function runTimeout(e, acc, how, b, done) {
+  const x = toInfo(e), id = x.id, prev = x.claim, fertig = done ? (r) => done(Object.assign({ name: x.name }, r)) : null;
   const s = tState[id];
-  if (s && (s.st === "claim" || s.st === "run")) return;
-  tState[id] = { st: "claim", t: Date.now(), how };
+  if (s && (s.st === "claim" || s.st === "run")) { if (fertig) fertig({}); return; }
+  tState[id] = { st: "claim", t: Date.now(), how, done: fertig };
   act("tclaim", { id, by: CLAIM_ID }, b, async (msg, a, n) => {
     const y = arr(a.act).find((z) => Array.isArray(z) && z[0] === id);
     const c = y ? y[11] : 0;
     const mine = !!y && (c === CLAIM_ID || c === n || (!!c && !prev && !claimNo(msg)));
-    if (!mine) { tState[id] = { st: "lost", t: Date.now() }; if (!y) toast("", "Timeout ist schon erledigt."); renderAll(); return; }
+    if (!mine) { tState[id] = { st: "lost", t: Date.now() }; if (fertig) fertig(y ? { err: "noch nicht möglich" } : {}); else if (!y) toast("", "Timeout ist schon erledigt."); renderAll(); return; }
     tState[id] = { st: "run", t: Date.now(), how };
     tickTo();
     const r = acc ? await twTimeout(acc, toInfo(y)) : { ok: true };
     if (r.ok) {
       tState[id] = { st: "ok", t: Date.now() };
       act("tx", { id });
-      toast("g", acc ? `Twitch: ${x.name} ist ${x.min} Min getimeoutet ✓` : `Abgehakt: Timeout für ${x.name}`);
+      if (!fertig) toast("g", acc ? `Twitch: ${x.name} ist ${x.min} Min getimeoutet ✓` : `Abgehakt: Timeout für ${x.name}`);
     } else {
       tState[id] = { st: "fail", t: Date.now(), err: String(r.err || "Fehler").slice(0, 100) };
-      act("tfail", { id, err: tState[id].err });
-      toast("b", `Timeout für ${x.name} ging nicht: ${tState[id].err}`);
+      act("tfail", r.mod ? { id, err: tState[id].err, mod: 1 } : { id, err: tState[id].err });
+      if (!r.mod && !fertig) toast("b", `Timeout für ${x.name} ging nicht: ${tState[id].err}`);
     }
+    if (fertig) fertig({ ok: r.ok, mod: r.mod, err: r.ok ? "" : tState[id].err });
     renderAll();
   });
 }
@@ -1034,7 +1158,52 @@ function autoTimeouts() {
   }
 }
 
-// LETZTER BOOSTER: die 5 Karten (Rarität farbig) und die gezogene markiert
+// BOOSTER LIVE (m00ri 30.12.): dieselbe Animation wie im Stream, in einem Fenster (zuschauen/index.html = Overlay als stumme Zuschau-Ansicht).
+// Das Overlay schickt seinen Stand unterschrieben auf <topic>-live, diese Seite prüft ihn und reicht ihn ans Fenster weiter.
+// Ohne diese Meldungen (altes Overlay) oder ausgeblendet: die 5 Karten als einfache Kästchen wie bisher.
+const LV = { raw: "", t: 0, fr: null, bereit: false, lauf: "", gez: false, an: store.liveAus !== 1 };
+function onLive(text) {
+  if (typeof text !== "string" || text.length > 400000) return;
+  let env, p; try { env = JSON.parse(text); p = JSON.parse(env.p); } catch (e) { return; }
+  if (!p || p.c !== "live" || !p.a || typeof p.a !== "object" || !(Number(p.t) > LV.t) || !statusOk(env)) return;
+  LV.t = Number(p.t); LV.raw = JSON.stringify(p.a);
+  lvZeigen(); lvSenden(true);
+}
+function lvZeigen() {
+  const da = !!LV.raw, auf = da && LV.an;
+  $("lvBtns").hidden = !da; $("lvGross").hidden = !auf; $("lvBox").hidden = !auf;
+  setTxt($("lvAn"), LV.an ? "Ausblenden" : "Animation zeigen");
+  if (auf && !LV.fr) {
+    LV.fr = h("iframe"); LV.fr.title = "Booster-Animation"; LV.fr.src = "zuschauen/index.html?v=cf502263"; LV.bereit = false;
+    $("lvBox").prepend(LV.fr);
+  } else if (!auf && LV.fr) { LV.fr.remove(); LV.fr = null; LV.bereit = false; LV.lauf = ""; lvGross(false); }
+  if (cur) renderLast(cur.a);
+}
+function lvSenden(alles) {
+  if (LV.fr && LV.bereit) LV.fr.contentWindow.postMessage({ bp: "live", uhr: skew, ...(alles ? { raw: LV.raw } : {}) }, location.origin);
+}
+function lvGross(auf) {
+  const b = $("lvBox");
+  if (b.classList.contains("gross") === auf) return;
+  b.classList.toggle("gross", auf); document.body.classList.toggle("lv-gross", auf);
+  try { if (auf) { const r = b.requestFullscreen && b.requestFullscreen(); if (r) r.catch(() => {}); } else if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
+}
+addEventListener("message", (e) => {
+  if (!LV.fr || e.source !== LV.fr.contentWindow || e.origin !== location.origin || !e.data) return;
+  const m = e.data;
+  if (m.bp === "bereit") { LV.bereit = true; lvSenden(true); return; }
+  if (m.bp === "start") { LV.lauf = String(m.id); LV.gez = false; }
+  else if (m.bp === "gezogen") LV.gez = true;
+  else if (m.bp === "ende") LV.lauf = "";
+  if (cur) renderLast(cur.a);
+});
+$("lvAn").onclick = () => { LV.an = !LV.an; store.liveAus = LV.an ? 0 : 1; saveStore(); lvZeigen(); };
+$("lvGross").onclick = () => lvGross(true);
+$("lvZu").onclick = () => lvGross(false);
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) lvGross(false); });
+addEventListener("keydown", (e) => { if (e.key === "Escape") lvGross(false); });
+
+// LETZTER BOOSTER: die 5 Karten (Rarität farbig) und die gezogene markiert (mit Animation nur die Textzeile)
 function miniCard(c, picked, other) {
   c = arr(c);
   const r = rarIdx(c[2]), d = h("div", "mk" + (picked ? " pick" : other ? " weg" : ""));
@@ -1046,7 +1215,8 @@ function miniCard(c, picked, other) {
 }
 function renderLast(a) {
   const L = a.last && typeof a.last === "object" ? a.last : null, box = $("lastBox");
-  const sig = JSON.stringify(L);
+  if (LV.fr && LV.lauf && !LV.gez) return;                     // Ergebnis erst verraten, wenn die Karte im Fenster gezogen ist
+  const sig = JSON.stringify([L, !!LV.fr]);
   if (box._sig === sig) return; box._sig = sig;
   if (!L || !arr(L.cards).length) { box.replaceChildren(h("div", "empty", "Noch kein Booster geöffnet.")); return; }
   const pick = Number(L.pick), cards = arr(L.cards), has = Number.isInteger(pick) && pick >= 0 && pick < cards.length;
@@ -1056,11 +1226,11 @@ function renderLast(a) {
   if (Number(L.at)) hd.append(h("span", "zt", new Date(Number(L.at) + skew).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })));
   const row = h("div", "mks");
   cards.forEach((c, i) => row.append(miniCard(c, has && i === pick, has && i !== pick)));
-  const kids = [hd, row];
+  const kids = LV.fr ? [hd] : [hd, row];
   if (has) {
-    const c = arr(cards[pick]), r = rarIdx(c[2]), res = h("div", "lres"), who = Array.isArray(L.who) ? L.who.join(", ") : L.who ? String(L.who) : "";
+    const c = arr(cards[pick]), r = rarIdx(c[2]), res = h("div", "lres"), who = Array.isArray(L.who) ? (String(c[0]) === "spiegel" && L.who.length === 2 ? `${L.who[0]} (macht ${L.who[1]} nach)` : L.who.join(", ")) : L.who ? String(L.who) : "", fuer = kartArt(c[0], c[4], c[5]) === "timeout" && ow ? ow : who;
     const k = h("b", "", String(c[1] || "?")); k.style.color = RAR[r].c;
-    res.append("Gezogen: ", k, ` (${RAR[r].n})`, who ? " · für " + who : L.wahl ? (L.wahl === "wir" ? " · ihr entscheidet, wer" : ` · ${L.wahl} entscheidet, wer`) : "");
+    res.append("Gezogen: ", k, ` (${RAR[r].n})`, fuer ? " · für " + fuer : L.wahl ? (L.wahl === "wir" ? " · ihr entscheidet, wer" : ` · ${L.wahl} entscheidet, wer`) : "");
     if (L.to === "test") res.append(h("span", "tag", "Test: kein Timeout"));
     else if (L.to === "mod") res.append(h("span", "tag g", "🛡 Mod: Komplimente statt Timeout"));
     else if (L.to) res.append(h("span", "tag " + (L.to === "offen" ? "b" : "g"), L.to === "ok" ? "⏱ ausgeführt" : L.to === "erledigt" ? "⏱ abgehakt" : "Timeout offen"));
@@ -1104,8 +1274,6 @@ function renderHist(a) {
 function renderPers(a) {
   const ppl = arr(a.people).filter((e) => Array.isArray(e) && e[0] != null), ev = everyNow();
   syncList($("persList"), ppl.map((e) => ({ key: String(e[0]), e, ev })), mkPers, upPers, "Noch niemand.");
-  const q = arr(a.q).filter((e) => Array.isArray(e) && e[0] != null);
-  syncList($("delList"), q.map((e) => ({ key: String(e[0]), e })), mkDel, upDel, "Keine Booster in der Warteliste.");
 }
 function mkPers() {
   const R = { el: h("div", "row") }, tx = h("div", "tx"), bx = h("div", "btns");
@@ -1113,9 +1281,7 @@ function mkPers() {
   // Ohne Gemeinschaft werden Subs nicht gesammelt (m00ri 16.12.): die Knöpfe geben/nehmen dann gleich 1 Booster (= every Subs)
   R.minus = btn("−1", "klein", "1 Sub weniger", (b) => act("sub", { pid: R.pid, d: -(R.schritt || 1) }, b));
   R.plus = btn("+1", "klein", "1 Sub mehr", (b) => act("sub", { pid: R.pid, d: R.schritt || 1 }, b));
-  // m00ri 16.12.: Mods bekommen statt Timeout Komplimente – im Chat erkannt oder hier von Hand umschalten
-  R.mod = btn("🛡 Mod?", "klein", "Als Mod markieren: Komplimente statt Timeout", (b) => act("mod", { pid: R.pid, an: R.istMod ? 0 : 1 }, b));
-  bx.append(R.mod, R.minus, R.plus);
+  bx.append(R.minus, R.plus);
   R.el.append(tx, bx);
   return R;
 }
@@ -1123,30 +1289,16 @@ function upPers(R, it) {
   const e = it.e; R.pid = e[0];
   setTxt(R.t, String(e[1] == null ? "?" : e[1]));
   const subs = Number(e[2]) || 0, packs = Number(e[3]) || 0, rest = Number(e[4]) || 0;
-  R.istMod = !!Number(e[7]);
-  if (R.mod.textContent !== "…") setTxt(R.mod, R.istMod ? "🛡 Mod" : "🛡 Mod?");
-  R.mod.classList.toggle("an", R.istMod);
-  R.mod.title = R.istMod ? "Ist Mod: bekommt Komplimente statt Timeout. Klicken = kein Mod" : "Als Mod markieren: Komplimente statt Timeout";
   const gem = !!cfgVal("gem"), sch = gem ? 1 : Math.max(1, Number(it.ev) || 1);
   R.schritt = sch;
   if (R.minus.textContent !== "…") setTxt(R.minus, gem ? "−1" : "−1 🎴");
   if (R.plus.textContent !== "…") setTxt(R.plus, gem ? "+1" : "+1 🎴");
   R.minus.title = gem ? "1 Sub weniger" : `1 Booster weniger (${sch} Subs)`; R.plus.title = gem ? "1 Sub mehr" : `1 Booster mehr (${sch} Subs)`;
-  setTxt(R.info, `${subs} Subs · 🎴×${packs}` + (Number(e[6]) ? " · Test" : e[5] ? "" : " · von Hand"));
+  setTxt(R.info, `${subs} Subs · 🎴×${packs}` + (Number(e[7]) ? " · 🛡 Mod" : "") + (Number(e[6]) ? " · Test" : e[5] ? "" : " · von Hand"));   // Mods erkennt das Overlay selbst
 }
-function mkDel() {
-  const R = { el: h("div", "row") };
-  R.t = h("span", "tx");
-  R.el.append(R.t, btn("🗑 löschen", "klein", "Diesen Booster aus der Warteliste löschen", (b) => { if (confirm(`Booster von ${R.name} wirklich löschen?`)) act("delpack", { id: R.id }, b); }));
-  return R;
-}
-function upDel(R, it) {
-  const e = it.e; R.id = e[0]; R.name = String(e[2] == null ? "?" : e[2]);
-  const a = artOf(e[3]), sig = R.name + "|" + a;
-  if (R.sig === sig) return; R.sig = sig;
-  const bd = artBadge(a); R.t.replaceChildren(R.name); if (bd) R.t.append(bd);
-}
-$("nextBtn").onclick = () => act("open", {}, $("nextBtn"));
+// „erster“: welcher Booster hier gerade vorn steht. So öffnen zwei Mods im selben Moment nicht zwei Booster.
+$("haltBtn").onclick = () => act("halt", {}, $("haltBtn"), () => renderAll());
+$("nextBtn").onclick = () => { const q = arr(cur && cur.a.q), e = arr(q[0])[0]; act("open", e ? { erster: String(e) } : {}, $("nextBtn")); };
 $("addBtn").onclick = () => {
   const name = $("addName").value.trim(), n = Math.round(Number($("addN").value));
   if (!name) { toast("b", "Name fehlt."); return; }
@@ -1337,6 +1489,7 @@ function cfgInit() {
   };
   $("resetBtn").onclick = () => {
     if (Date.now() >= resetScharf) { resetScharf = Date.now() + 6000; renderReset(); setTimeout(renderReset, 6100); return; }
+    if (resetScharf - Date.now() > 5000) return;          // Doppeltipp: der zweite Klick zählt erst nach 1 Sekunde
     resetScharf = 0;
     act("reset", {}, $("resetBtn"), () => renderReset());
   };
@@ -1482,7 +1635,7 @@ const TW_ID = "qursz0imgigs8nzo99nwm2m3eemheu";
 const TW_SC = "moderator:manage:banned_users user:read:moderated_channels", TW_MAXMIN = 20160;
 const TW_M = LS + ":twitch", TW_B = LS + ":bot", TW_ST = LS + ":state", TW_PEND = LS + ":pending";
 const twLoad = (k) => { try { const o = JSON.parse(localStorage.getItem(k) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
-let twM = twLoad(TW_M), twB = twLoad(TW_B);
+let twM = twLoad(TW_M), twB = MODSICHT ? {} : twLoad(TW_B);   // Mod-Ansicht: kein Bot-Konto, also auch keins im Verborgenen
 twM.key = TW_M; twB.key = TW_B; twB.bot = 1;
 if (!twM.token && !NETZ_AUS) { const bl = twLoad("boosterTwitch"); if (bl.token) twM = { token: bl.token, key: "", fromBl: 1 }; }
 const twNotes = [];
@@ -1587,7 +1740,10 @@ async function twTimeout(acc, x) {
   const m = Math.min(TW_MAXMIN, x.min), body = { data: { user_id: uid, duration: m * 60, reason: `Booster-Karte TIMEOUT ${x.min} Min` } };
   let r = await twApi(acc, `moderation/bans?broadcaster_id=${acc.bid}&moderator_id=${acc.uid}`, { method: "POST", body });
   if (r.status === 409) { await new Promise((ok) => setTimeout(ok, 1200)); r = await twApi(acc, `moderation/bans?broadcaster_id=${acc.bid}&moderator_id=${acc.uid}`, { method: "POST", body }); }
-  return r.ok ? { ok: true } : { ok: false, err: r.msg };
+  if (r.ok) return { ok: true };
+  if (r.status === 401) return { ok: false, err: "Twitch-Anmeldung abgelaufen, bitte neu anmelden" };
+  if (r.status === 400 && /may not be (banned|timed)/i.test(r.msg)) return { ok: false, mod: 1, err: x.name + " ist Mod" };   // Overlay macht daraus Komplimente
+  return { ok: false, err: r.msg };
 }
 function twRender() {
   const el = $("tw");
@@ -1605,7 +1761,7 @@ function renderBot() {
   const sig = JSON.stringify([twB.token ? 1 : 0, twB.login, twB.mod, twB.auto, twCh()]);
   if (el._sig === sig) return; el._sig = sig;
   if (!twB.token) { el.replaceChildren(btn("🤖 Mit Bot-Konto anmelden", "twb", "Eigene, zweite Twitch-Anmeldung nur für das Bot-Konto", () => twLogin("bot")), sp("", "Twitch fragt nach dem Konto: dort das Bot-Konto wählen (Konto wechseln).")); return; }
-  const st = twB.mod === "owner" ? sp("ok", "Kanal ✓") : twB.mod === "mod" ? sp("ok", "Mod bei " + twCh() + " ✓") : twB.mod === "no" ? sp("no", "kein Mod bei " + twCh() + ": geht nicht") : sp("", twB.login ? "Mod-Rechte unklar" : "prüfe …");
+  const st = twB.mod === "owner" ? sp("ok", "Kanal ✓") : twB.mod === "mod" ? sp("ok", "Mod bei " + twCh() + " ✓") : twB.mod === "no" ? sp("no", "kein Mod bei " + twCh() + ": erst modden, wird jede Minute geprüft") : sp("", twB.login ? "Mod-Rechte unklar" : "prüfe …");
   const lab = h("label"), cb = h("input");
   cb.type = "checkbox"; cb.checked = twB.auto === true; cb.disabled = twB.mod === "no";
   cb.onchange = () => { twB.auto = cb.checked; twSave(twB); el._sig = ""; renderBot(); tickTo(); say("botMsg", cb.checked ? "g" : "", cb.checked ? "Automatische Timeouts sind an (nur solange diese Seite offen ist)." : "Automatische Timeouts sind aus."); };
@@ -1616,18 +1772,19 @@ function renderBot() {
 // ---------- Start ----------
 twFromUrl();
 const own = parseCode(store.secret || "");
-const hm = /[#&]p=([0-9a-f]{48})(?![0-9a-f])/i.exec(location.hash), hl = hm ? hm[1].toLowerCase() : "";
-if (hl && !(own.code && linkOf(own.code) === hl)) { store = { link: hl }; saveStore(); }
+const hl = HASH.link || "";
+if (hl && !(own.code && linkOf(own.code) === hl)) { store = { link: hl, mod: HASH.mod, liveAus: store.liveAus }; saveStore(); }
 if (store.link && /^[0-9a-f]{48}$/.test(store.link)) start({ link: store.link }, "link");
 else if (own.code) start({ code: own.code }, "own");
 else {
   // Nur ohne Link und ohne eigenen Code: Hauptcode aus der Fernbedienung im selben Browser übernehmen
   const oc = NETZ_AUS ? "" : codeFromOther();
-  if (oc) start({ code: oc }, "other"); else showSetup(store.secret ? own.err : "");
+  if (oc) start({ code: oc }, "other"); else showSetup(store.secret ? own.err : twNotes.length ? "Twitch hat dich in einen Browser zurückgeschickt, der den Link noch nicht kennt. Hier einfügen, speichern und dann nochmal mit Twitch anmelden." : "");
 }
 twRender(); renderBot();
 for (const acc of [twM, twB]) if (acc.token) twCheck(acc);
 setInterval(() => { for (const acc of [twM, twB]) if (acc.token) twCheck(acc); }, 3600000);
+setInterval(() => { for (const acc of [twM, twB]) if (acc.token && acc.mod === "no") twCheck(acc); }, 60000);   // gerade erst zum Mod gemacht?
 </script>
 </body>
 </html>
