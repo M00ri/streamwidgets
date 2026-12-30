@@ -94,9 +94,19 @@ body.vorschau .vorschau-hinweis{display:block;}
 .duell-uhr{position:absolute;left:50%;width:150px;height:150px;margin-left:-75px;border-radius:50%;display:flex;align-items:center;justify-content:center;
   font:400 72px/1 var(--fett);color:#fff;background:#1b1424;box-shadow:0 0 0 6px #ffe08a,0 10px 0 6px rgba(0,0,0,.45);}
 .duell-uhr.knapp{color:#ff5a5a;}
-.duell-erg{position:absolute;left:0;right:0;text-align:center;color:#fff;font:400 50px/1.1 var(--fett);
-  text-shadow:4px 0 0 #1b1424,-4px 0 0 #1b1424,0 4px 0 #1b1424,0 -4px 0 #1b1424,3px 3px 0 #1b1424,-3px 3px 0 #1b1424,0 8px 0 rgba(0,0,0,.5);}
-.duell-erg b{font-weight:inherit;color:var(--c2,#ffe08a);}
+.duell-was{position:absolute;left:50%;top:572px;width:800px;margin-left:-400px;text-align:center;text-wrap:balance;color:#fff;font:400 64px/1.08 var(--fett);opacity:0;transition:opacity .3s;
+  text-shadow:7px 0 0 #1b1424,-7px 0 0 #1b1424,0 7px 0 #1b1424,0 -7px 0 #1b1424,5px 5px 0 #1b1424,-5px 5px 0 #1b1424,5px -5px 0 #1b1424,-5px -5px 0 #1b1424;}
+.duell-was b{font-weight:inherit;color:var(--c2,#ffe08a);}
+/* nach ein paar Sekunden klein am oberen Rand (m00ri 30.12.): Die Zahlen, Balken und Texte wachsen dagegen an, damit man sie im Stream lesen kann */
+.duell-kopf,.duell-uhr,.duell-nr,.duell-stimmen{transition:transform .65s cubic-bezier(.4,0,.2,1),top .65s cubic-bezier(.4,0,.2,1),left .65s cubic-bezier(.4,0,.2,1),bottom .65s cubic-bezier(.4,0,.2,1);}
+.duell-kopf{transform-origin:50% 0;}
+.duell-stimmen{transform-origin:50% 0;}
+.duell.klein .duell-kopf{transform:translateY(-80px) scale(.78);}
+.duell.klein .duell-uhr{transform:translateY(-384px) scale(.62);}
+.duell.klein .duell-nr{left:6px;top:-26px;transform:scale(1.45);}
+.duell.klein .duell-stimmen{bottom:-62px;transform:scale(1.9);}
+.duell.klein .duell-was{opacity:1;transition-delay:.45s;}
+.duell.fertig .duell-uhr{opacity:0;transition:opacity .2s;}
 .panel{position:relative;isolation:isolate;}
 .p-form{position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;}
 .panel-kopf{position:relative;display:flex;align-items:center;white-space:nowrap;}
@@ -572,7 +582,7 @@ var THEMA_VERSION = 'cf502263';
    EINSTELLUNGEN – hier alles Wichtige an einer Stelle
    ===================================================================== */
 const VERSION = 1;                  // Protokoll-Version im Status (ver); die Seite warnt bei älteren Overlays
-const VERSION_TEXT = '30.12.2026 Silvester (2)';
+const VERSION_TEXT = '30.12.2026 Silvester (3)';
 const LAUTSTAERKE = 0.38;         // Gesamtlautstärke aller Töne (0 … 1) – vor Kompressor/Begrenzer
 const HALL_ANTEIL = 0.16;         // wie viel kurzer Raumhall unter den Tönen liegt (0 = trocken)
 
@@ -3158,11 +3168,11 @@ async function namenWalze(slot, q, sub) {
 }
 // Chat-Duell: zwei Karten nebeneinander, Chat stimmt 30 s ab (1/2), Ergebnis ersetzt die gezogene Karte im Platz
 let duellAktiv = null;
-const DUELL_DX = 250, DUELL_SKALA = .92, DUELL_SIEG = DUELL_SKALA * 1.06;
-function duellAnsicht(q, d) {
-  const p = { cards: [d], pick: 0, who: d.who || [], wahl: d.wahl || '', besitzer: q.besitzer, pmode: q.pmode, namen: q.namen, vorgelost: null };
-  return karteAnsicht(p, 0, true);
-}
+const DUELL_DX = 250, DUELL_SKALA = .92;
+const DUELL_GROSS_MS = 4000;                          // so lange stehen die Karten groß da, dann wandern sie klein nach oben (m00ri 30.12.)
+const DUELL_K = { dx: 290, y: 128, skala: .42 };       // klein: Abstand zur Mitte, Mitte der Karten, Größe
+const duellPack = (q, d) => ({ cards: [d], pick: 0, who: d.who || [], wahl: d.wahl || '', besitzer: q.besitzer, pmode: q.pmode, namen: q.namen, vorgelost: null });
+const duellAnsicht = (q, d) => karteAnsicht(duellPack(q, d), 0, true);
 async function duellLauf(B, pack, s, idx) {
   const q = pack.quelle, c = q.cards[q.pick], reihe = s.parentNode;
   const D = { st: {}, ende: Date.now() + DUELL_MS };
@@ -3174,7 +3184,7 @@ async function duellLauf(B, pack, s, idx) {
     const w = rStufe(el('div', 'duell-karte'), v.lv);
     w.style.cssText = `left:${MITTE_X + (j ? DUELL_DX : -DUELL_DX) - KARTE_W / 2}px;top:${cy - KARTE_H / 2}px;width:${KARTE_W}px;height:${KARTE_H}px;transform:scale(${DUELL_SKALA});`;
     const vorne = el('div', 'face vorne'); vorne.appendChild(renderCard(v)); w.appendChild(vorne);
-    w.insertAdjacentHTML('beforeend', `<div class="duell-nr">${j + 1}</div><div class="duell-stimmen"><div class="duell-balken"><i></i></div><span class="duell-zahl">0</span></div>`);
+    w.insertAdjacentHTML('beforeend', `<div class="duell-nr">${j + 1}</div><div class="duell-stimmen"><div class="duell-balken"><i></i></div><span class="duell-zahl">0</span></div><div class="duell-was">${bannerHTML(duellPack(q, d))}</div>`);
     box.appendChild(w);
     return w;
   });
@@ -3189,6 +3199,15 @@ async function duellLauf(B, pack, s, idx) {
   karten.forEach((w, j) => anim(w, [{ transform: `translateY(60px) scale(${DUELL_SKALA * .8})`, opacity: 0 }, { transform: `scale(${DUELL_SKALA})`, opacity: 1 }],
     { duration: 280, delay: 40 + j * 60, easing: 'cubic-bezier(.2,.9,.3,1.2)', fill: 'backwards' }));
   karten.forEach(textPassen);
+  const klein = (j, sk = 1) => `translate(${(j ? 1 : -1) * (DUELL_K.dx - DUELL_DX)}px,${DUELL_K.y - cy}px) scale(${(DUELL_K.skala * sk).toFixed(3)})`;
+  let istKlein = false;
+  const verkleinern = () => {                          // Karten, Uhr und Überschrift wandern zusammen nach oben, die Bildmitte wird frei
+    if (istKlein) return;
+    istKlein = true;
+    box.classList.add('klein');
+    karten.forEach((w, j) => anim(w, [{ transform: `scale(${DUELL_SKALA})` }, { transform: klein(j) }], { duration: 650, easing: 'cubic-bezier(.4,0,.2,1)' }));
+    stimmungAus(500);
+  };
   // Test-Packs: ein paar Test-Stimmen, damit man die Balken sieht (echte Packs nur echter Chat)
   const sim = q.test && ACTIVE ? setInterval(() => { duellStimme(D, 'test' + zufallInt(40), zufall01() < .55 ? '1' : '2'); }, 420) : null;
   // Passive Kopie (zweite OBS-Quelle): zählt nicht selbst, zeigt die Stimmen und den Sieger der aktiven Kopie
@@ -3200,10 +3219,12 @@ async function duellLauf(B, pack, s, idx) {
       const z = stand(), sum = Math.max(1, z.a + z.b);
       if (ACTIVE && z.a + ':' + z.b !== gemeldet) { gemeldet = z.a + ':' + z.b; q.duellLive = { a: z.a, b: z.b }; saveSoon(); }
       [z.a, z.b].forEach((n, j) => { $('.duell-zahl', karten[j]).textContent = String(n); $('.duell-balken i', karten[j]).style.width = `${Math.round(100 * n / sum)}%`; });
+      if (Date.now() > D.ende - DUELL_MS + DUELL_GROSS_MS) verkleinern();
       const sek = Math.ceil((D.ende - Date.now()) / 1000);
       if (sek !== rest) { rest = sek; uhr.textContent = String(sek); uhr.classList.toggle('knapp', sek <= 5); if (sek <= 5) ton.tick(sek % PACK_GROESSE, .6); }
       await warte(200);
     }
+    verkleinern();
     uhr.textContent = '0'; uhr.classList.add('knapp');
     const kopfT = $('.duell-kopf small', box);
     if (kopfT) kopfT.textContent = 'Auszählen …';
@@ -3231,21 +3252,16 @@ async function duellLauf(B, pack, s, idx) {
   }
   [z.a, z.b].forEach((n, j) => { $('.duell-zahl', karten[j]).textContent = String(n); });
   uhr.textContent = '0';
-  const sieg = karten[sg.j], lv = c.duell[sg.j].lv;
+  // Ergebnis oben in der kleinen Ansicht: Sieger pulsiert, Verlierer wird blass
+  const sieg = karten[sg.j], lv = c.duell[sg.j].lv, kopfT = $('.duell-kopf small', box);
   karten[1 - sg.j].classList.add('verlierer');
-  ton.gezogen(lv);
-  anim(sieg, [{ transform: `scale(${DUELL_SKALA})` }, { transform: `scale(${DUELL_SKALA * 1.12})`, offset: .4 }, { transform: `scale(${DUELL_SIEG})` }],
-    { duration: 400, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'forwards' });
-  const sx = MITTE_X + (sg.j ? DUELL_DX : -DUELL_DX);
-  funken.burst(sx, cy, fxFarben(lv), 60, { speed: 480, dauer: 1.1, sterne: .3 });
-  ring(sx, cy, lv, 1);
-  const erg = el('div', 'duell-erg', z.a + z.b === 0 ? `Keine Stimmen · der Zufall nimmt <b>Karte ${sg.j + 1}</b>`
-    : sg.zufall ? `Gleichstand ${z.a}:${z.b} · der Zufall nimmt <b>Karte ${sg.j + 1}</b>` : `Der Chat wählt <b>Karte ${sg.j + 1}</b> (${Math.max(z.a, z.b)}:${Math.min(z.a, z.b)})`);
-  erg.style.top = `${cy + KARTE_H * DUELL_SKALA / 2 + 100}px`;
-  box.appendChild(erg);
-  anim(erg, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' });
-  await warte(1000);
-  // Siegerkarte gilt: Sie rückt direkt aus dem Duell in die Mitte. Die 5 Karten des Boosters kommen nicht wieder (m00ri 30.12.)
+  box.classList.add('fertig');
+  if (kopfT) kopfT.innerHTML = z.a + z.b === 0 ? `Keine Stimmen · Zufall: <b>Karte ${sg.j + 1}</b>`
+    : sg.zufall ? `Gleichstand · Zufall: <b>Karte ${sg.j + 1}</b>` : `<b>Karte ${sg.j + 1}</b> gewinnt ${Math.max(z.a, z.b)}:${Math.min(z.a, z.b)}`;
+  anim(sieg, [{ transform: klein(sg.j) }, { transform: klein(sg.j, 1.16), offset: .45 }, { transform: klein(sg.j, 1.08) }], { duration: 400, easing: 'cubic-bezier(.2,.9,.3,1)' });
+  ton.eintrag();
+  await warte(600);
+  // Siegerkarte ploppt groß in der Mitte auf (m00ri 30.12.). Die 5 Karten des Boosters kommen nicht wieder
   duellAufloesen(q, sg.j, z);
   delete q.duellLive;
   if (ACTIVE) { save(); push(); }
@@ -3255,14 +3271,18 @@ async function duellLauf(B, pack, s, idx) {
   if (alt) { vorne.replaceChild(renderCard(v), alt); rStufe(s, v.lv); textPassen(s); }
   pack.solo = true;
   pack.karten.forEach((_, i) => { if (i !== idx) reihe._slots[i].style.visibility = 'hidden'; });
-  const mitte = `translate(0px,-18px) scale(${GEWAEHLT_SKALA})`;
-  const rein = anim(s, [{ transform: `translate(${sx - MITTE_X}px,${cy - MITTE_Y}px) scale(${DUELL_SIEG})` }, { transform: mitte }], { duration: 380, easing: 'cubic-bezier(.3,0,.2,1)' });
-  s._tf = mitte;
+  const mitte = sk => `translate(0px,-18px) scale(${(GEWAEHLT_SKALA * sk).toFixed(3)})`, my = MITTE_Y - 18;
+  const plopp = anim(s, [{ transform: mitte(.15), opacity: 0 }, { transform: mitte(1.16), opacity: 1, offset: .55 }, { transform: mitte(.96), opacity: 1, offset: .8 }, { transform: mitte(1), opacity: 1 }],
+    { duration: 520, easing: 'ease-out' });
+  s._tf = mitte(1);
   anim(reihe, [{ opacity: 1 }, { opacity: 1 }], { duration: 1 });
-  $('.vorne', sieg).style.visibility = 'hidden';
-  anim(box, [{ opacity: 1 }, { opacity: 0 }], { duration: 250 }).then(() => box.remove());
-  if (kopfEl) anim(kopfEl, [{ opacity: 0 }, { opacity: 1 }], { duration: 350 });
-  await rein;
+  ton.gezogen(lv);
+  if (lv >= 3) toenung(lv, .35, 400);
+  funken.burst(MITTE_X, my, fxFarben(lv), 60 + lv * 25, { speed: 520 + lv * 60, dauer: 1.2, sterne: .3 });
+  ring(MITTE_X, my, lv, 1 + lv * .2);
+  await plopp;
+  anim(box, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, delay: 700 }).then(() => box.remove());   // das Ergebnis oben bleibt noch kurz lesbar
+  if (kopfEl) anim(kopfEl, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 950, fill: 'both' });
 }
 async function auswahlUndTreffer(B, pack, slots) {
   const idx = pack.gewaehlt;                            // Ergebnis steht schon VOR der Öffnung fest (gespeichert)
@@ -3358,7 +3378,7 @@ async function auswahlUndTreffer(B, pack, slots) {
   const erg = ergebnisAnwenden(q);                      // ab jetzt gilt das Ergebnis (Neuladen zieht nicht nochmal)
   const karteMs = (S.cfg.tKarte || 3) * 1000;
   let halten = k.lv === 4 ? Math.max(TAKT.gezogenHaltenLegendaer, karteMs + 800) : zt(karteMs);
-  if (pack.solo) halten = Math.max(1200, halten - 1000);   // Siegerkarte war im Duell schon groß zu sehen
+  if (pack.solo) halten = Math.max(1200, halten - 500);    // die zwei Karten hat man am Anfang schon groß gesehen
   if (q.walze) { await warte(350); await namenWalze(s, q, sub); halten = Math.max(1100, halten - 500); }
   await warte(halten);
   return { idx, lbl, st, erg };
