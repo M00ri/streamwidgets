@@ -582,7 +582,7 @@ var THEMA_VERSION = 'cf502263';
    EINSTELLUNGEN – hier alles Wichtige an einer Stelle
    ===================================================================== */
 const VERSION = 1;                  // Protokoll-Version im Status (ver); die Seite warnt bei älteren Overlays
-const VERSION_TEXT = '31.12.2026 Silvester (10)';
+const VERSION_TEXT = '31.12.2026 Silvester (11)';
 const LAUTSTAERKE = 0.38;         // Gesamtlautstärke aller Töne (0 … 1) – vor Kompressor/Begrenzer
 const HALL_ANTEIL = 0.16;         // wie viel kurzer Raumhall unter den Tönen liegt (0 = trocken)
 
@@ -1281,14 +1281,24 @@ function giftAuswerten(S, t, now) {
   if (mid) { if (S.mids.includes(mid)) return []; S.mids.push(mid); if (S.mids.length > 1500) S.mids = S.mids.slice(-1200); }
   const login = (t.login || '').toLowerCase(), anon = login === 'ananonymousgifter' || t['user-id'] === '274598607';
   if (anon && !own) return [];
-  if (!own && (t['user-id'] === '12826' || login === 'twitch')) return [];   // Bonus-Sub von Twitch selbst: hat niemand verschenkt
+  const cgId = String(t['msg-param-community-gift-id'] || '').slice(0, 40), wk = 'w|' + cgId;
+  // Bonus-Subs von Twitch („gift-match“) zählen für den, der gegiftet hat (m00ri 31.12.): eigene + Bonus = EINE Bomb.
+  // Zuordnung über die gemeinsame Bomben-ID; kommt der Bonus zuerst, wartet er auf die Ankündigung. Anonym → niemand.
+  if (!own && (t['user-id'] === '12826' || login === 'twitch')) {
+    const n = id === 'submysterygift' && cgId ? Math.min(1000, parseInt(t['msg-param-mass-gift-count'], 10) || 0) : 0;   // die Einzelmeldungen stecken in der Ankündigung
+    if (n < 1) return [];
+    const w = S.cg[wk] || (S.cg[wk] = { n: 0, t: now });
+    w.t = now;
+    if (w.wer && S.cg[w.key]) return [{ ...w.wer, n, topf: S.cg[w.key], von: 'Twitch' }];
+    w.n += n; return [];
+  }
   const kit = kittnGifter(t) ? { kittn: 1 } : {};
   if (!own && kit.kittn && S.cfg.gem) return [];           // „Alle zusammen“: Kittns eigene Gifts zählen nicht. Sonst bekommt sie selbst die Booster (m00ri 31.12.)
   const uid = String(t['user-id'] || ''), name = t['display-name'] || t.login || '?', who = 'u:' + (uid || login), tk = tkVon(uid);
   const mod = !kit.kittn && modGifter(t) ? 1 : 0;
   if (own) return S.cfg.gem ? [] : [{ k: who, tk, name, n: 1, mod, ...kit }];   // m00ri 31.12.: „Alle zusammen“ zählt nur verschenkte Subs, keine eigenen Abos oder Verlängerungen
   // Bomben-ID immer zusammen mit dem Schenker: Twitch legt Bonus-Subs unter DERSELBEN ID dazu. Kam dessen Meldung zuerst, galten am 31.12. 20 echte Subs als schon gezählt.
-  const cgId = String(t['msg-param-community-gift-id'] || '').slice(0, 40), cg = cgId && cgId + '|' + who;
+  const cg = cgId && cgId + '|' + who;
   for (const x in S.cg) if (!(now - S.cg[x].t < 7200000)) delete S.cg[x];
   for (const x in S.bud) if (!(now - S.bud[x].t < 180000)) delete S.bud[x];
   if (id === 'submysterygift') {
@@ -1298,7 +1308,10 @@ function giftAuswerten(S, t, now) {
     const c = S.cg[cg] || (S.cg[cg] = { a: 0, c: 0, t: now });
     if (c.a) return [];
     c.a = n; c.t = now;
-    return [{ k: who, tk, name, n: n - Math.min(n, c.c), bombe: n, topf: c, mod, ...kit }];   // Einzel-Gifts vor der Ankündigung sind schon drin
+    const wer = { k: who, tk, name, mod, ...kit }, w = S.cg[wk] || (S.cg[wk] = { n: 0, t: now });
+    const raus = [{ ...wer, n: n - Math.min(n, c.c), bombe: n, topf: c }];   // Einzel-Gifts vor der Ankündigung sind schon drin
+    if (!w.wer) { w.wer = wer; w.key = cg; w.t = now; if (w.n) raus.push({ ...wer, n: w.n, topf: c, von: 'Twitch' }); }
+    return raus;
   }
   if (cg) {
     const c = S.cg[cg] || (S.cg[cg] = { a: 0, c: 0, t: now });
