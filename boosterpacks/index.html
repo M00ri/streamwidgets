@@ -336,7 +336,7 @@
       <div class="kopf"><h2>👥 Personen &amp; Subs</h2></div>
       <div id="persList"><div class="empty">Noch niemand.</div></div>
       <div class="form"><input id="addName" class="name" maxlength="25" placeholder="Name"><input id="addN" class="num" type="number" min="1" max="500" value="5" aria-label="Subs"><button id="addBtn" type="button">Person hinzufügen</button></div>
-      <p class="hint">Hier steht nur, wer einen Booster bekommen hat, und nur mit den Subs, die dafür gezählt haben. Gesammelt wird nicht: Jede Gift-Bomb zählt einzeln, der Rest verfällt. Bei „Alle zusammen“ kommen alle Subs in die Leiste.</p>
+      <p class="hint">Hier steht nur, wer einen Booster bekommen hat, und nur mit den Subs, die dafür gezählt haben. Gesammelt wird nicht: Jede Gift-Bomb zählt einzeln, der Rest verfällt. Bei „Alle zusammen“ kommen alle verschenkten Subs in die Leiste, eigene Abos nicht.</p>
     </section>
     <section class="card nur-chef" id="secReset">
       <div class="kopf"><h2>🧹 Vor dem Event: alles zurücksetzen</h2></div>
@@ -389,7 +389,7 @@
       <div class="gr">
       <h3>Alle zusammen (Gemeinschafts-Booster)</h3>
       <div class="grid">
-        <label class="feld quer" data-k="gem"><input id="cGem" type="checkbox"> Alle zusammen (alle Subs füllen EINE Leiste)</label>
+        <label class="feld quer" data-k="gem"><input id="cGem" type="checkbox"> Alle zusammen (alle verschenkten Subs füllen EINE Leiste)</label>
         <label class="feld" data-k="ziel">So viele Subs geben 1 Booster<input id="cZiel" type="number" min="2" max="50" step="1"></label>
       </div>
       <p class="hint">Aus = jeder Booster gehört einer Person. An = alle füllen zusammen eine Leiste, der Booster gehört allen, die mitgemacht haben. Ein Timeout trifft dann jeden davon, ausgeführt mit einem Klick („Alle Timeouts ausführen“). Die Regelseite stellt sich von selbst um.</p>

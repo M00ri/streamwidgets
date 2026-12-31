@@ -582,7 +582,7 @@ var THEMA_VERSION = 'cf502263';
    EINSTELLUNGEN – hier alles Wichtige an einer Stelle
    ===================================================================== */
 const VERSION = 1;                  // Protokoll-Version im Status (ver); die Seite warnt bei älteren Overlays
-const VERSION_TEXT = '31.12.2026 Silvester (6)';
+const VERSION_TEXT = '31.12.2026 Silvester (7)';
 const LAUTSTAERKE = 0.38;         // Gesamtlautstärke aller Töne (0 … 1) – vor Kompressor/Begrenzer
 const HALL_ANTEIL = 0.16;         // wie viel kurzer Raumhall unter den Tönen liegt (0 = trocken)
 
@@ -1251,7 +1251,7 @@ function giftAuswerten(S, t, now) {
   if (!own && kittnGifter(t)) return [];                   // Kittns eigene Geschenk-Subs geben keine Booster
   const uid = String(t['user-id'] || ''), name = t['display-name'] || t.login || '?', who = 'u:' + (uid || login), tk = tkVon(uid);
   const mod = modGifter(t) ? 1 : 0;
-  if (own) return [{ k: who, tk, name, n: 1, mod }];
+  if (own) return S.cfg.gem ? [] : [{ k: who, tk, name, n: 1, mod }];   // m00ri 31.12.: „Alle zusammen“ zählt nur verschenkte Subs, keine eigenen Abos oder Verlängerungen
   const cg = String(t['msg-param-community-gift-id'] || '').slice(0, 40);
   for (const x in S.cg) if (!(now - S.cg[x].t < 7200000)) delete S.cg[x];
   for (const x in S.bud) if (!(now - S.bud[x].t < 180000)) delete S.bud[x];
@@ -2489,7 +2489,7 @@ function wlRenderInnen() {
     const G = S.gem;
     $('#wlZahl').textContent = String(S.q.length);           // Fortschritt steht in der Leiste, oben nur die vollen Booster
     zeilen.push({ key: 'gem', gem: 1, sammelt: 1, anz: 0, subs: G.n, fort: G.n, max: c.gemZiel,
-      name: c.gemZiel === 1 ? 'Jeder Sub gibt 1 Booster' : `${G.n} von ${c.gemZiel} Subs` });   // Namen stehen in der Fernbedienung, hier passt keine Liste hin
+      name: c.gemZiel === 1 ? 'Jeder Gift-Sub gibt 1 Booster' : `${G.n} von ${c.gemZiel} Gift-Subs` });   // Namen stehen in der Fernbedienung, hier passt keine Liste hin
     for (const b of S.q) {
       zeilen.push({ key: b.id, name: b.name, anz: 1, fort: c.gemZiel, max: c.gemZiel, bombe: b.art !== 'normal' ? 1 : 0,
         subs: b.owners ? b.owners.reduce((a, o) => a + o.n, 0) : (S.people[b.pid] ? S.people[b.pid].subs : '') });

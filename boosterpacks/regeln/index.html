@@ -101,7 +101,7 @@
     <ul>
       <li data-einzel>Nur für den, dem der Booster gehört. Höchstens 20 Minuten pro Karte.</li>
       <li data-einzel>Hast du mehrere Booster, werden die Minuten zusammengezählt und kommen nach dem letzten.</li>
-      <li data-gem hidden>Den Timeout bekommen <b>alle, die für diesen Booster Subs gegeben haben</b>. Höchstens 20 Minuten pro Karte.</li>
+      <li data-gem hidden>Den Timeout bekommen <b>alle, die für diesen Booster Subs verschenkt haben</b>. Höchstens 20 Minuten pro Karte.</li>
       <li data-gem hidden>Bist du bei mehreren Boostern dabei, werden die Minuten zusammengezählt und kommen nach dem letzten.</li>
       <li>Mods bekommen keinen Timeout, sie machen Kittn oder M00ri so lange Komplimente.</li>
     </ul>
@@ -331,7 +331,7 @@ function zeigen() {
   // Alle zusammen (Gemeinschafts-Booster) oder jeder für sich: Texte stellen sich live um
   document.querySelectorAll("[data-einzel]").forEach((e) => { e.hidden = C.gem; });
   document.querySelectorAll("[data-gem]").forEach((e) => { e.hidden = !C.gem; });
-  if (C.gem) $("subZahl").replaceChildren(h("b", "", "Alle Subs zählen zusammen."), ...(C.ziel === 1 ? [" Jeder Sub gibt einen "] : C.ziel ? [" Bei je ", h("b", "hl", C.ziel), " Subs gibt es einen "] : [" Sind es genug, gibt es einen "]), h("b", "", "Booster mit 5 Karten"), ".");
+  if (C.gem) $("subZahl").replaceChildren(h("b", "", "Alle verschenkten Subs zählen zusammen."), ...(C.ziel === 1 ? [" Jeder gibt einen "] : C.ziel ? [" Bei je ", h("b", "hl", C.ziel), " Subs gibt es einen "] : [" Sind es genug, gibt es einen "]), h("b", "", "Booster mit 5 Karten"), ".");
   else if (C.every) $("subZahl").replaceChildren("Je ", h("b", "hl", C.every), C.every === 1 ? " Sub gibt es einen " : " Subs auf einmal gibt es einen ", h("b", "", "Booster mit 5 Karten"), ".");
   else $("subZahl").replaceChildren(...SUBZAHL.map((x) => x.cloneNode(true)));
   $("b50").textContent = fmt(C.b50);
