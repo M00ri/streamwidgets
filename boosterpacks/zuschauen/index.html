@@ -582,7 +582,7 @@ var THEMA_VERSION = 'cf502263';
    EINSTELLUNGEN – hier alles Wichtige an einer Stelle
    ===================================================================== */
 const VERSION = 1;                  // Protokoll-Version im Status (ver); die Seite warnt bei älteren Overlays
-const VERSION_TEXT = '31.12.2026 Silvester (9)';
+const VERSION_TEXT = '31.12.2026 Silvester (10)';
 const LAUTSTAERKE = 0.38;         // Gesamtlautstärke aller Töne (0 … 1) – vor Kompressor/Begrenzer
 const HALL_ANTEIL = 0.16;         // wie viel kurzer Raumhall unter den Tönen liegt (0 = trocken)
 
@@ -596,7 +596,7 @@ const RARITAETEN = [
   { name: 'LEGENDÄR',     farbe: '#ffc93c', hell: '#fff1b8', kern: '#ff9a1f', steine: 5 },
 ];
 // Kartenkatalog (src/karten.json, beim Bauen eingesetzt). Schema: SPEC §2.
-const KATALOG_ROH = [{"id":"liegestuetze","kat":"sport","titel":"Liegestütze","art":"zahl","w":[3,5,10,15,20],"wer":"eins","gew":1.92,"text":"{wer} macht {n} Liegestütze.","alle":"Alle im Raum machen {n} Liegestütze."},{"id":"squats","kat":"sport","titel":"Squats","art":"zahl","w":[5,10,15,25,40],"wer":"eins","gew":0.96,"text":"{wer} macht {n} Squats.","alle":"Alle im Raum machen {n} Squats."},{"id":"hampel","ohne":["Kittn"],"kat":"sport","titel":"Hampelmänner","art":"zahl","w":[10,15,20,30,null],"wer":"eins","gew":1.6,"text":"{wer} macht {n} Hampelmänner."},{"id":"planke","kat":"sport","titel":"Planke","art":"sek","w":[10,20,30,40,null],"wer":"eins","gew":1.28,"text":"{wer} hält {n} Sek die Planke.","alle":"Alle halten {n} Sek die Planke."},{"id":"flamingo","kat":"sport","titel":"Flamingo","art":"sek","w":[20,30,40,60,null],"wer":"eins","gew":0.64,"text":"{wer} steht {n} Sek auf einem Bein.","alle":"Alle stehen {n} Sek auf einem Bein."},{"id":"timeout","kat":"timeout","titel":"Timeout","art":"timeout","w":[1,3,5,10,20],"wer":"besitzer","gew":3.69,"text":"{besitzer} bekommt {n} Min Timeout."},{"id":"subregen","kat":"subs","titel":"Subs von Kittn","art":"subs","w":[2,3,5,25,50],"wer":"kittn","gew":9,"text":"{kittn} verschenkt {n} Subs an den Chat."},{"id":"fluestern","kat":"stimme","titel":"Flüstern","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} darf {n} Min nur flüstern.","alle":"Alle dürfen {n} Min nur flüstern."},{"id":"reime","kat":"stimme","titel":"Reimzeit","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} redet {n} Min nur in Reimen.","alle":"Alle reden {n} Min nur in Reimen."},{"id":"nasezu","kat":"stimme","titel":"Nase zu","art":"min","w":[1,2,3,4,null],"wer":"eins","gew":0.6,"text":"{wer} redet {n} Min mit zugehaltener Nase.","alle":"Alle reden {n} Min mit zugehaltener Nase."},{"id":"kommentar","kat":"stimme","titel":"Live-Kommentar","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.6,"text":"{wer} kommentiert {n} Min alles wie beim Fußball."},{"id":"nurfragen","kat":"stimme","titel":"Nur Fragen","art":"min","w":[2,3,5,8,10],"wer":"eins","gew":0.75,"text":"{wer} darf {n} Min nur in Fragen reden.","alle":"Alle dürfen {n} Min nur in Fragen reden."},{"id":"werbung","kat":"stimme","titel":"Werbepause","art":"sek","w":[15,20,30,40,null],"wer":"eins","gew":0.75,"text":"{wer} wirbt {n} Sek für einen Gegenstand im Raum."},{"id":"damals","kat":"stimme","titel":"Damals 2026","art":"min","w":[3,5,8,null,null],"wer":"eins","gew":0.52,"text":"{wer} beginnt {n} Min jeden Satz mit „Damals 2026“.","decks":["silvester"],"alle":"Alle beginnen {n} Min jeden Satz mit „Damals 2026“."},{"id":"dritte","kat":"stimme","titel":"Dritte Person","art":"min","w":[3,5,8,10,null],"wer":"eins","gew":0.26,"text":"{wer} redet {n} Min von sich in der dritten Person.","alle":"Alle reden {n} Min von sich in der dritten Person."},{"id":"schnurrbart","kat":"aufgabe","titel":"Schnurrbart","art":"min","w":[null,null,8,15,25],"wer":"kittn","gew":1,"text":"{kittn} trägt {n} Min einen aufgeklebten Schnurrbart."},{"id":"chatrecht","kat":"aufgabe","titel":"Alle haben recht","art":"min","w":[null,5,10,15,null],"wer":"eins","gew":0.8,"text":"{wer} muss allen {n} Min recht geben."},{"id":"rede","kat":"aufgabe","titel":"Neujahrsrede","art":"einmal","w":[null,null,1,null,null],"wer":"eins","gew":1,"text":"{wer} hält eine Neujahrsrede.","decks":["silvester"],"alle":"Alle halten nacheinander eine Neujahrsrede."},{"id":"dinner","kat":"aufgabe","titel":"Dinner for One","art":"min","w":[null,null,null,5,null],"wer":"eins","gew":1,"sb":"SCHWARZWEISS","text":"{wer} spielt {n} Min den Butler James.","decks":["silvester"]},{"id":"socken","kat":"aufgabe","titel":"Sockenhände","art":"min","w":[null,3,5,8,15],"wer":"eins","gew":0.8,"text":"{wer} trägt {n} Min Socken über den Händen.","alle":"Alle tragen {n} Min Socken über den Händen."},{"id":"kompliment","kat":"aufgabe","titel":"Kompliment-Runde","art":"einmal","w":[1,1,null,null,null],"wer":"eins","gew":1,"text":"{wer} macht jedem im Raum ein Kompliment.","alle":"Alle machen sich gegenseitig ein Kompliment.","mind":2},{"id":"portraet","kat":"aufgabe","titel":"Porträt","art":"einmal","w":[null,1,null,null,null],"wer":"eins","gew":0.8,"text":"{wer} malt {besitzer} in 60 Sek.","alle":"Alle malen {besitzer} in 60 Sek."},{"id":"blickduell","kat":"joker","titel":"Blickduell","art":"einmal","w":[1,null,null,null,null],"wer":"zwei","gew":1,"text":"{wer} gegen {wer2}: Wer lacht, verliert."},{"id":"tanzpause","kat":"aufgabe","titel":"Tanzpause","art":"min","w":[1,1,2,null,null],"wer":"eins","gew":0.5,"text":"{wer} tanzt {n} Min.","alle":"Alle im Raum tanzen {n} Min."},{"id":"pinguin","kat":"aufgabe","titel":"Pinguin-Gang","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.5,"text":"{wer} läuft {n} Min nur im Pinguin-Gang.","alle":"Alle, die aufstehen, watscheln {n} Min wie Pinguine."},{"id":"ovation","kat":"aufgabe","titel":"Standing Ovation","art":"min","w":[3,5,8,10,15],"wer":"eins","gew":0.5,"text":"{n} Min: Bei jedem Sub steht {wer} auf und jubelt.","alle":"{n} Min: Bei jedem Sub stehen alle auf, jubeln und gratulieren."},{"id":"farbenjagd","kat":"aufgabe","titel":"Farbenjagd","art":"sek","w":[30,30,null,null,null],"wer":"eins","gew":0.5,"text":"{wer} holt in {n} Sek etwas in der Farbe vom Chat.","alle":"Alle holen in {n} Sek etwas in der Farbe, die der Chat wählt.","mind":2},{"id":"kompliment_alle","kat":"aufgabe","titel":"Chat-Komplimente","art":"einmal","w":[1,1,null,null,null],"wer":"eins","gew":0.5,"text":"{wer} macht einem Chatter ein Kompliment.","alle":"Alle machen reihum einem Chatter ein Kompliment."},{"id":"kopfschmuck","kat":"aufgabe","titel":"Kopfschmuck","art":"min","w":[3,5,8,10,null],"wer":"eins","gew":0.5,"text":"{wer} trägt {n} Min etwas Lustiges auf dem Kopf.","decks":["silvester"],"alle":"Alle tragen {n} Min etwas Lustiges auf dem Kopf."},{"id":"mundfeuerwerk","kat":"stimme","titel":"Mundfeuerwerk","art":"einmal","w":[1,null,null,null,null],"wer":"eins","gew":0.45,"text":"{wer} macht 30 Sek Feuerwerk nur mit der Stimme.","decks":["silvester"],"alle":"Alle machen 30 Sek Feuerwerk nur mit der Stimme."},{"id":"polonaise","kat":"joker","titel":"Polonaise","art":"einmal","w":[null,1,null,null,null],"wer":"zwei","gew":0.45,"text":"{wer} und {wer2} tanzen eine Polonaise.","decks":["silvester"]},{"id":"wort","kat":"stimme","titel":"Verbotenes Wort","art":"min","w":[null,5,8,null,null],"wer":"eins","gew":0.4,"text":"Ein Wort vom Chat ist {n} Min für {wer} verboten.","alle":"Ein Wort vom Chat ist {n} Min für alle verboten."},{"id":"freeze","kat":"aufgabe","titel":"Freeze","art":"min","w":[null,null,8,null,null],"wer":"eins","gew":0.45,"text":"{n} Min: Schreibt ein Mod „Freeze“, erstarrt {wer}.","alle":"{n} Min: Schreibt ein Mod „Freeze“, erstarren alle."},{"id":"gala","kat":"joker","titel":"Gala-Abend","art":"min","w":[null,null,null,8,10],"wer":"zwei","gew":0.5,"text":"{wer} und {wer2} siezen sich {n} Min adlig."},{"id":"luftgitarre","kat":"aufgabe","titel":"Luftgitarre","art":"sek","w":[20,30,40,60,null],"wer":"eins","gew":0.5,"text":"{wer} spielt {n} Sek Luftgitarre.","alle":"Alle spielen {n} Sek Luftgitarre."},{"id":"augenzu","mind":2,"kat":"joker","titel":"Augen zu!","art":"einmal","w":[null,1,null,null,null],"wer":"eins","gew":1,"text":"{wer} versteckt etwas, die anderen müssen es finden.","decks":["silvester"]},{"id":"zeitlupe","kat":"aufgabe","titel":"Zeitlupe","art":"min","w":[1,1,2,3,null],"wer":"eins","gew":0.5,"text":"{wer} bewegt sich {n} Min in Zeitlupe.","decks":["silvester"],"alle":"Alle bewegen sich {n} Min in Zeitlupe."},{"id":"spiegel","kat":"joker","titel":"Spiegelbild","art":"sek","w":[20,40,60,80,120],"wer":"zwei","gew":1,"text":"{wer} macht {wer2} {n} Sek alles nach."},{"id":"statuen","kat":"aufgabe","titel":"Statue","art":"einmal","w":[1,null,null,null,null],"wer":"eins","gew":0.5,"text":"{wer} erstarrt 20 Sek in der lustigsten Pose.","decks":["silvester"],"alle":"Alle erstarren 20 Sek in der lustigsten Pose."},{"id":"tierchor","kat":"stimme","titel":"Tierstimme","art":"einmal","w":[1,null,null,null,null],"wer":"eins","gew":0.45,"text":"{wer} macht das Tiergeräusch, das der Chat wählt.","alle":"Alle machen das Tiergeräusch, das der Chat wählt."},{"id":"platztausch","kat":"joker","titel":"Platztausch","art":"min","w":[null,null,5,10,null],"wer":"zwei","gew":0.45,"text":"{wer} tauscht {n} Min den Platz mit {wer2}.","decks":["silvester"]},{"id":"roboter","kat":"stimme","titel":"Roboter","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} benimmt sich {n} Min wie ein Roboter.","alle":"Alle benehmen sich {n} Min wie Roboter."},{"id":"aluhut","kat":"stimme","titel":"Alu-Hut","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.75,"text":"{wer} spielt {n} Min Verschwörer mit Alu-Hut.","alle":"Alle spielen {n} Min Verschwörer mit Alu-Hut."},{"id":"gruppenfoto","kat":"aufgabe","titel":"Foto-Pose","art":"einmal","w":[null,null,1,null,null],"wer":"eins","gew":0.4,"text":"{wer} stellt ein Thema vom Chat als Foto nach.","decks":["silvester"],"alle":"Alle stellen ein Thema vom Chat als Foto nach."},{"id":"chatduell","kat":"joker","titel":"Chat-Duell","art":"duell","w":[30,30,30,30,null],"wer":"alle","gew":0.5,"text":"Zwei Karten: Alle im Chat stimmen {n} Sek mit 1 oder 2 ab."},{"id":"m_messer","kat":"aufgabe","titel":"Nur Messer","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1.2,"text":"{kittn} kämpft {n} Min nur mit Messern.","decks":["metro"]},{"id":"m_lichtaus","kat":"aufgabe","titel":"Licht aus","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} spielt {n} Min ohne Taschenlampe.","decks":["metro"]},{"id":"m_chatwaffe","kat":"aufgabe","titel":"Chat-Waffe","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1.1,"text":"Der Chat wählt {n} Min lang {kittns} Waffe.","decks":["metro"]},{"id":"m_luftdruck","kat":"aufgabe","titel":"Luftdruck","art":"min","w":[null,5,10,15,null],"wer":"kittn","gew":0.8,"text":"{kittn} nutzt {n} Min nur Luftdruckwaffen.","decks":["metro"]},{"id":"m_rambo","kat":"aufgabe","titel":"Volle Attacke","art":"einmal","w":[1,null,null,null,null],"wer":"kittn","gew":1,"text":"{kittn} stürmt beim nächsten Kampf ohne Schleichen rein.","decks":["metro"]},{"id":"m_miautod","kat":"aufgabe","titel":"Miau-Tod","art":"einmal","w":[null,1,null,null,null],"wer":"kittn","gew":1,"text":"{kittn} miaut bis Kapitelende bei jedem Tod.","decks":["metro"]},{"id":"m_nachtsicht","kat":"aufgabe","titel":"Nachtsicht","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"sb":"NACHTSICHT","text":"{kittn} hat {n} Min Nachtsicht auf der Cam.","decks":["metro"]},{"id":"m_schwarzweiss","kat":"aufgabe","titel":"Schwarzweiß","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"sb":"SCHWARZWEISS","text":"{kittns} Cam ist {n} Min schwarzweiß.","decks":["metro"]},{"id":"m_funk","kat":"stimme","titel":"Funkspruch","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} beendet {n} Min jeden Satz mit „Over“.","decks":["metro"]},{"id":"m_vordemkrieg","kat":"stimme","titel":"Vor dem Krieg","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} beginnt {n} Min jeden Satz mit „Vor dem Krieg …“.","decks":["metro"]},{"id":"m_pengpeng","kat":"stimme","titel":"Peng Peng","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"text":"{kittn} macht {n} Min alle Schussgeräusche selbst.","decks":["metro"]},{"id":"m_fluchkasse","kat":"stimme","titel":"Fluchkasse","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1,"text":"{kittn} miaut {n} Min nach jedem Schimpfwort.","decks":["metro"]},{"id":"m_nachrichten","kat":"stimme","titel":"Nachrichten","art":"min","w":[5,10,15,null,null],"wer":"kittn","gew":0.9,"text":"{kittn} redet {n} Min wie eine Nachrichtensprecherin.","decks":["metro"]},{"id":"m_maske","kat":"stimme","titel":"Maskenstimme","art":"min","w":[null,5,10,15,null],"wer":"kittn","gew":0.8,"text":"{kittn} redet {n} Min mit schwerem Maskenatmen.","decks":["metro"]},{"id":"m_wetterfee","kat":"stimme","titel":"Wetterfee","art":"min","w":[null,5,10,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} sagt {n} Min lang das Tunnelwetter an.","decks":["metro"]},{"id":"m_einkauf","kat":"aufgabe","titel":"Subber-Einkauf","art":"einmal","w":[null,null,1,null,null],"wer":"besitzer","gew":1,"text":"{besitzer} bestimmt {kittns} nächsten Einkauf.","decks":["metro"]},{"id":"m_fuehrerin","kat":"aufgabe","titel":"Stadtführerin","art":"einmal","w":[null,1,null,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} führt den Chat bis Stationsende als Reisegruppe.","decks":["metro"]},{"id":"m_geister","kat":"aufgabe","titel":"Geisterjägerin","art":"einmal","w":[null,null,1,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} grüßt bis Level-Ende jeden Geist höflich.","decks":["metro"]},{"id":"m_emote","kat":"aufgabe","titel":"Emote-Spiegel","art":"min","w":[null,3,5,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} spielt {n} Min jedes Emote eines Mods nach.","decks":["metro"]},{"id":"m_ranger","kat":"aufgabe","titel":"Ranger-Gruß","art":"min","w":[5,10,null,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} salutiert {n} Min bei jedem neuen Sub.","decks":["metro"]}];
+const KATALOG_ROH = [{"id":"liegestuetze","kat":"sport","titel":"Liegestütze","art":"zahl","w":[3,5,10,15,20],"wer":"eins","gew":1.3,"text":"{wer} macht {n} Liegestütze.","alle":"Alle im Raum machen {n} Liegestütze."},{"id":"squats","kat":"sport","titel":"Squats","art":"zahl","w":[5,10,15,25,40],"wer":"eins","gew":0.9,"text":"{wer} macht {n} Squats.","alle":"Alle im Raum machen {n} Squats."},{"id":"hampel","ohne":["Kittn"],"kat":"sport","titel":"Hampelmänner","art":"zahl","w":[10,15,20,30,null],"wer":"eins","gew":1.1,"text":"{wer} macht {n} Hampelmänner."},{"id":"planke","kat":"sport","titel":"Planke","art":"sek","w":[10,20,30,40,null],"wer":"eins","gew":0.8,"text":"{wer} hält {n} Sek die Planke.","alle":"Alle halten {n} Sek die Planke."},{"id":"flamingo","kat":"sport","titel":"Flamingo","art":"sek","w":[20,30,40,60,null],"wer":"eins","gew":0.5,"text":"{wer} steht {n} Sek auf einem Bein.","alle":"Alle stehen {n} Sek auf einem Bein."},{"id":"ausfall","kat":"sport","titel":"Ausfallschritte","art":"zahl","w":[4,6,10,15,null],"wer":"eins","gew":0.6,"text":"{wer} macht {n} Ausfallschritte pro Seite.","alle":"Alle machen {n} Ausfallschritte pro Seite."},{"id":"situps","kat":"sport","titel":"Sit-ups","art":"zahl","w":[5,8,12,20,30],"wer":"eins","gew":0.7,"text":"{wer} macht {n} Sit-ups.","alle":"Alle machen {n} Sit-ups."},{"id":"schattenboxen","kat":"sport","titel":"Schattenboxen","art":"sek","w":[20,30,40,60,null],"wer":"eins","gew":0.5,"text":"{wer} boxt {n} Sek gegen einen unsichtbaren Gegner.","alle":"Alle boxen {n} Sek gegen unsichtbare Gegner."},{"id":"timeout","kat":"timeout","titel":"Timeout","art":"timeout","w":[1,3,5,10,20],"wer":"besitzer","gew":3.69,"text":"{besitzer} bekommt {n} Min Timeout."},{"id":"subregen","kat":"subs","titel":"Subs von Kittn","art":"subs","w":[2,3,5,25,50],"wer":"kittn","gew":9,"text":"{kittn} verschenkt {n} Subs an den Chat."},{"id":"fluestern","kat":"stimme","titel":"Flüstern","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} darf {n} Min nur flüstern.","alle":"Alle dürfen {n} Min nur flüstern."},{"id":"reime","kat":"stimme","titel":"Reimzeit","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} redet {n} Min nur in Reimen.","alle":"Alle reden {n} Min nur in Reimen."},{"id":"nasezu","kat":"stimme","titel":"Nase zu","art":"min","w":[1,2,3,4,null],"wer":"eins","gew":0.6,"text":"{wer} redet {n} Min mit zugehaltener Nase.","alle":"Alle reden {n} Min mit zugehaltener Nase."},{"id":"kommentar","kat":"stimme","titel":"Live-Kommentar","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.6,"text":"{wer} kommentiert {n} Min alles wie beim Fußball."},{"id":"nurfragen","kat":"stimme","titel":"Nur Fragen","art":"min","w":[2,3,5,8,10],"wer":"eins","gew":0.75,"text":"{wer} darf {n} Min nur in Fragen reden.","alle":"Alle dürfen {n} Min nur in Fragen reden."},{"id":"werbung","kat":"stimme","titel":"Werbepause","art":"sek","w":[15,20,30,40,null],"wer":"eins","gew":0.75,"text":"{wer} wirbt {n} Sek für einen Gegenstand im Raum."},{"id":"damals","pause":1,"kat":"stimme","titel":"Damals 2026","art":"min","w":[3,5,8,null,null],"wer":"eins","gew":0.52,"text":"{wer} beginnt {n} Min jeden Satz mit „Damals 2026“.","decks":["silvester"],"alle":"Alle beginnen {n} Min jeden Satz mit „Damals 2026“."},{"id":"dritte","kat":"stimme","titel":"Dritte Person","art":"min","w":[3,5,8,10,null],"wer":"eins","gew":0.26,"text":"{wer} redet {n} Min von sich in der dritten Person.","alle":"Alle reden {n} Min von sich in der dritten Person."},{"id":"schnurrbart","kat":"aufgabe","titel":"Schnurrbart","art":"min","w":[null,null,8,15,25],"wer":"kittn","gew":1,"text":"{kittn} trägt {n} Min einen aufgeklebten Schnurrbart."},{"id":"monobraue","kat":"aufgabe","titel":"Monobraue","art":"min","w":[null,null,8,15,25],"wer":"eins","gew":1,"text":"{wer} trägt {n} Min eine Monobraue.","alle":"Alle tragen {n} Min eine Monobraue."},{"id":"chatrecht","kat":"aufgabe","titel":"Alle haben recht","art":"min","w":[null,5,10,15,null],"wer":"eins","gew":0.8,"text":"{wer} muss allen {n} Min recht geben."},{"id":"rede","pause":1,"kat":"aufgabe","titel":"Neujahrsrede","art":"einmal","w":[null,null,1,null,null],"wer":"eins","gew":1,"text":"{wer} hält eine Neujahrsrede.","decks":["silvester"],"alle":"Alle halten nacheinander eine Neujahrsrede."},{"id":"dinner","kat":"aufgabe","titel":"Dinner for One","art":"min","w":[null,null,null,5,null],"wer":"eins","gew":1,"sb":"SCHWARZWEISS","text":"{wer} spielt {n} Min den Butler James.","decks":["silvester"]},{"id":"socken","kat":"aufgabe","titel":"Sockenhände","art":"min","w":[null,3,5,8,15],"wer":"eins","gew":0.8,"text":"{wer} trägt {n} Min Socken über den Händen.","alle":"Alle tragen {n} Min Socken über den Händen."},{"id":"kompliment","kat":"aufgabe","titel":"Kompliment-Runde","art":"einmal","w":[1,1,null,null,null],"wer":"eins","gew":1,"text":"{wer} macht jedem im Raum ein Kompliment.","alle":"Alle machen sich gegenseitig ein Kompliment.","mind":2},{"id":"portraet","kat":"aufgabe","titel":"Porträt","art":"einmal","w":[null,1,null,null,null],"wer":"eins","gew":0.8,"text":"{wer} malt {besitzer} in 60 Sek.","alle":"Alle malen {besitzer} in 60 Sek."},{"id":"blickduell","kat":"joker","titel":"Blickduell","art":"einmal","w":[1,null,null,null,null],"wer":"zwei","gew":1,"text":"{wer} gegen {wer2}: Wer lacht, verliert."},{"id":"tanzpause","kat":"aufgabe","titel":"Tanzpause","art":"min","w":[1,1,2,null,null],"wer":"eins","gew":0.5,"text":"{wer} tanzt {n} Min.","alle":"Alle im Raum tanzen {n} Min."},{"id":"pinguin","kat":"aufgabe","titel":"Pinguin-Gang","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.5,"text":"{wer} läuft {n} Min nur im Pinguin-Gang.","alle":"Alle, die aufstehen, watscheln {n} Min wie Pinguine."},{"id":"ovation","kat":"aufgabe","titel":"Standing Ovation","art":"min","w":[3,5,8,10,15],"wer":"eins","gew":0.5,"text":"{n} Min: Bei jedem Sub steht {wer} auf und jubelt.","alle":"{n} Min: Bei jedem Sub stehen alle auf, jubeln und gratulieren."},{"id":"farbenjagd","kat":"aufgabe","titel":"Farbenjagd","art":"sek","w":[30,30,null,null,null],"wer":"eins","gew":0.5,"text":"{wer} holt in {n} Sek etwas in der Farbe vom Chat.","alle":"Alle holen in {n} Sek etwas in der Farbe, die der Chat wählt.","mind":2},{"id":"kompliment_alle","kat":"aufgabe","titel":"Chat-Komplimente","art":"einmal","w":[1,1,null,null,null],"wer":"eins","gew":0.5,"text":"{wer} macht einem Chatter ein Kompliment.","alle":"Alle machen reihum einem Chatter ein Kompliment."},{"id":"kopfschmuck","kat":"aufgabe","titel":"Kopfschmuck","art":"min","w":[3,5,8,10,null],"wer":"eins","gew":0.5,"text":"{wer} trägt {n} Min etwas Lustiges auf dem Kopf.","decks":["silvester"],"alle":"Alle tragen {n} Min etwas Lustiges auf dem Kopf."},{"id":"mundfeuerwerk","kat":"stimme","titel":"Mundfeuerwerk","art":"einmal","w":[1,null,null,null,null],"wer":"eins","gew":0.45,"text":"{wer} macht 30 Sek Feuerwerk nur mit der Stimme.","decks":["silvester"],"alle":"Alle machen 30 Sek Feuerwerk nur mit der Stimme."},{"id":"polonaise","kat":"joker","titel":"Polonaise","art":"einmal","w":[null,1,null,null,null],"wer":"zwei","gew":0.45,"text":"{wer} und {wer2} tanzen eine Polonaise.","decks":["silvester"]},{"id":"wort","kat":"stimme","titel":"Verbotenes Wort","art":"min","w":[null,5,8,null,null],"wer":"eins","gew":0.4,"text":"Ein Wort vom Chat ist {n} Min für {wer} verboten.","alle":"Ein Wort vom Chat ist {n} Min für alle verboten."},{"id":"freeze","kat":"aufgabe","titel":"Freeze","art":"min","w":[null,null,8,null,null],"wer":"eins","gew":0.45,"text":"{n} Min: Schreibt ein Mod „Freeze“, erstarrt {wer}.","alle":"{n} Min: Schreibt ein Mod „Freeze“, erstarren alle."},{"id":"gala","kat":"joker","titel":"Gala-Abend","art":"min","w":[null,null,null,8,10],"wer":"zwei","gew":0.5,"text":"{wer} und {wer2} siezen sich {n} Min adlig."},{"id":"luftgitarre","kat":"aufgabe","titel":"Luftgitarre","art":"sek","w":[20,30,40,60,null],"wer":"eins","gew":0.5,"text":"{wer} spielt {n} Sek Luftgitarre.","alle":"Alle spielen {n} Sek Luftgitarre."},{"id":"augenzu","mind":2,"kat":"joker","titel":"Augen zu!","art":"einmal","w":[null,1,null,null,null],"wer":"eins","gew":1,"text":"{wer} versteckt etwas, die anderen müssen es finden.","decks":["silvester"]},{"id":"zeitlupe","kat":"aufgabe","titel":"Zeitlupe","art":"min","w":[1,1,2,3,null],"wer":"eins","gew":0.5,"text":"{wer} bewegt sich {n} Min in Zeitlupe.","decks":["silvester"],"alle":"Alle bewegen sich {n} Min in Zeitlupe."},{"id":"spiegel","kat":"joker","titel":"Spiegelbild","art":"sek","w":[20,40,60,80,120],"wer":"zwei","gew":1,"text":"{wer} macht {wer2} {n} Sek alles nach."},{"id":"statuen","kat":"aufgabe","titel":"Statue","art":"einmal","w":[1,null,null,null,null],"wer":"eins","gew":0.5,"text":"{wer} erstarrt 20 Sek in der lustigsten Pose.","decks":["silvester"],"alle":"Alle erstarren 20 Sek in der lustigsten Pose."},{"id":"tierchor","kat":"stimme","titel":"Tierstimme","art":"einmal","w":[1,null,null,null,null],"wer":"eins","gew":0.45,"text":"{wer} macht das Tiergeräusch, das der Chat wählt.","alle":"Alle machen das Tiergeräusch, das der Chat wählt."},{"id":"platztausch","kat":"joker","titel":"Platztausch","art":"min","w":[null,null,5,10,null],"wer":"zwei","gew":0.45,"text":"{wer} tauscht {n} Min den Platz mit {wer2}.","decks":["silvester"]},{"id":"roboter","kat":"stimme","titel":"Roboter","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.68,"text":"{wer} benimmt sich {n} Min wie ein Roboter.","alle":"Alle benehmen sich {n} Min wie Roboter."},{"id":"aluhut","kat":"stimme","titel":"Alu-Hut","art":"min","w":[2,3,5,8,null],"wer":"eins","gew":0.75,"text":"{wer} spielt {n} Min Verschwörer mit Alu-Hut.","alle":"Alle spielen {n} Min Verschwörer mit Alu-Hut."},{"id":"gruppenfoto","kat":"aufgabe","titel":"Foto-Pose","art":"einmal","w":[null,null,1,null,null],"wer":"eins","gew":0.4,"text":"{wer} stellt ein Thema vom Chat als Foto nach.","decks":["silvester"],"alle":"Alle stellen ein Thema vom Chat als Foto nach."},{"id":"chatduell","kat":"joker","titel":"Chat-Duell","art":"duell","w":[30,30,30,30,null],"wer":"alle","gew":0.5,"text":"Zwei Karten: Alle im Chat stimmen {n} Sek mit 1 oder 2 ab."},{"id":"m_messer","kat":"aufgabe","titel":"Nur Messer","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1.2,"text":"{kittn} kämpft {n} Min nur mit Messern.","decks":["metro"]},{"id":"m_lichtaus","kat":"aufgabe","titel":"Licht aus","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} spielt {n} Min ohne Taschenlampe.","decks":["metro"]},{"id":"m_chatwaffe","kat":"aufgabe","titel":"Chat-Waffe","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1.1,"text":"Der Chat wählt {n} Min lang {kittns} Waffe.","decks":["metro"]},{"id":"m_luftdruck","kat":"aufgabe","titel":"Luftdruck","art":"min","w":[null,5,10,15,null],"wer":"kittn","gew":0.8,"text":"{kittn} nutzt {n} Min nur Luftdruckwaffen.","decks":["metro"]},{"id":"m_rambo","kat":"aufgabe","titel":"Volle Attacke","art":"einmal","w":[1,null,null,null,null],"wer":"kittn","gew":1,"text":"{kittn} stürmt beim nächsten Kampf ohne Schleichen rein.","decks":["metro"]},{"id":"m_miautod","kat":"aufgabe","titel":"Miau-Tod","art":"einmal","w":[null,1,null,null,null],"wer":"kittn","gew":1,"text":"{kittn} miaut bis Kapitelende bei jedem Tod.","decks":["metro"]},{"id":"m_nachtsicht","kat":"aufgabe","titel":"Nachtsicht","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"sb":"NACHTSICHT","text":"{kittn} hat {n} Min Nachtsicht auf der Cam.","decks":["metro"]},{"id":"m_schwarzweiss","kat":"aufgabe","titel":"Schwarzweiß","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"sb":"SCHWARZWEISS","text":"{kittns} Cam ist {n} Min schwarzweiß.","decks":["metro"]},{"id":"m_funk","kat":"stimme","titel":"Funkspruch","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} beendet {n} Min jeden Satz mit „Over“.","decks":["metro"]},{"id":"m_vordemkrieg","kat":"stimme","titel":"Vor dem Krieg","art":"min","w":[5,10,15,20,null],"wer":"kittn","gew":1,"text":"{kittn} beginnt {n} Min jeden Satz mit „Vor dem Krieg …“.","decks":["metro"]},{"id":"m_pengpeng","kat":"stimme","titel":"Peng Peng","art":"min","w":[3,5,10,15,null],"wer":"kittn","gew":1,"text":"{kittn} macht {n} Min alle Schussgeräusche selbst.","decks":["metro"]},{"id":"m_fluchkasse","kat":"stimme","titel":"Fluchkasse","art":"min","w":[5,10,15,20,30],"wer":"kittn","gew":1,"text":"{kittn} miaut {n} Min nach jedem Schimpfwort.","decks":["metro"]},{"id":"m_nachrichten","kat":"stimme","titel":"Nachrichten","art":"min","w":[5,10,15,null,null],"wer":"kittn","gew":0.9,"text":"{kittn} redet {n} Min wie eine Nachrichtensprecherin.","decks":["metro"]},{"id":"m_maske","kat":"stimme","titel":"Maskenstimme","art":"min","w":[null,5,10,15,null],"wer":"kittn","gew":0.8,"text":"{kittn} redet {n} Min mit schwerem Maskenatmen.","decks":["metro"]},{"id":"m_wetterfee","kat":"stimme","titel":"Wetterfee","art":"min","w":[null,5,10,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} sagt {n} Min lang das Tunnelwetter an.","decks":["metro"]},{"id":"m_einkauf","kat":"aufgabe","titel":"Subber-Einkauf","art":"einmal","w":[null,null,1,null,null],"wer":"besitzer","gew":1,"text":"{besitzer} bestimmt {kittns} nächsten Einkauf.","decks":["metro"]},{"id":"m_fuehrerin","kat":"aufgabe","titel":"Stadtführerin","art":"einmal","w":[null,1,null,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} führt den Chat bis Stationsende als Reisegruppe.","decks":["metro"]},{"id":"m_geister","kat":"aufgabe","titel":"Geisterjägerin","art":"einmal","w":[null,null,1,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} grüßt bis Level-Ende jeden Geist höflich.","decks":["metro"]},{"id":"m_emote","kat":"aufgabe","titel":"Emote-Spiegel","art":"min","w":[null,3,5,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} spielt {n} Min jedes Emote eines Mods nach.","decks":["metro"]},{"id":"m_ranger","kat":"aufgabe","titel":"Ranger-Gruß","art":"min","w":[5,10,null,null,null],"wer":"kittn","gew":0.8,"text":"{kittn} salutiert {n} Min bei jedem neuen Sub.","decks":["metro"]}];
 
 /* ==== REIN-START: reine Logik ohne DOM (src/test/test-overlay.js liest den Block bis REIN-ENDE) ==== */
 const PACK_GROESSE = 5;           // Karten pro Booster
@@ -611,7 +611,7 @@ const KAT = {
   stimme: { name: 'STIMME', icon: 'stimme' }, aufgabe: { name: 'AUFGABE', icon: 'aufgabe' }, joker: { name: 'GRUPPE', icon: 'gruppe' }   // „JOKER“ heißen nur Karten für alle (Band + Rahmen),
 };
 // Einzelne Kartentypen mit eigenem Icon (sonst das der Kategorie)
-const TYP_ICON = { modlob_kittn: 'herz', modlob_m00ri: 'herz', modlob_nuru: 'herz', squats: 'knie', flamingo: 'knie', fluestern: 'mund', nasezu: 'mund',
+const TYP_ICON = { modlob_kittn: 'herz', modlob_m00ri: 'herz', modlob_nuru: 'herz', squats: 'knie', flamingo: 'knie', ausfall: 'knie', fluestern: 'mund', nasezu: 'mund',
   portraet: 'rahmen', gruppenfoto: 'rahmen', rede: 'megafon', kommentar: 'megafon', werbung: 'megafon', pinguin: 'knie', nurfragen: 'mund', kompliment: 'herz', kompliment_alle: 'herz', farbenjagd: 'ziel', kopfschmuck: 'stern', m_nachrichten: 'megafon',
   m_wetterfee: 'megafon', wort: 'mund', m_chatwaffe: 'ziel' };
 const DECKS = [
@@ -726,6 +726,12 @@ function modAusTags(S, t, now) {
   return modSetzen(S, p, modGifter(t), now);
 }
 const istModPid = (S, pid) => !!(pid && S.people[pid] && S.people[pid].mod);
+// Kittn selbst (m00ri 31.12.): Ihre Gift-Subs geben ihr Booster, aber nie einen Timeout. Erkannt am Gift (kittnGifter) oder am Namen, wenn sie
+// von Hand bzw. im Test eingetragen ist (kein Twitch-Konto dabei, sonst träfe es fremde Zuschauer mit dem Namen).
+const KITTN_NAMEN = ['kittn', 'lostkittn'];
+// „lostkittn“ kann auf Twitch nur sie sein; „kittn“ nur, wenn der Name von Hand kam (kein Twitch-Konto dahinter)
+const kittnVonHand = p => p.name.toLowerCase() === 'lostkittn' || ((!p.k || /^[tn]:/.test(p.k)) && KITTN_NAMEN.includes(p.name.toLowerCase()));
+const istKittnPid = (S, pid) => !!(pid && S.people[pid] && S.people[pid].kittn);
 const ERSATZ_TYP = { id: 'ersatz', nr: 0, kat: 'joker', titel: 'Jubel', art: 'einmal', w: [1, 1, 1, 1, 1], wer: 'alle', gew: 1,
   text: 'Alle jubeln einmal laut für {besitzer}.' };
 
@@ -835,6 +841,7 @@ function katalogNormalisieren(roh) {
       decks: Array.isArray(t.decks) && t.decks.length ? t.decks.filter(d => typeof d === 'string') : null,
       sb: typeof t.sb === 'string' ? nameSauber(t.sb, 40) : '',
       ...(t.wer === 'eins' && typeof t.alle === 'string' && t.alle ? { alle: t.alle.slice(0, 200) } : {}),   // alle = Satz als Joker
+      ...(t.pause ? { pause: 1 } : {}),                              // pause = kommt nach dem Ende PAUSE_MS lang nicht nochmal (m00ri 31.12.)
       ...(Number(t.mind) > 1 ? { mind: Number(t.mind) } : {}),       // mind = so viele Leute müssen in der Runde sein (m00ri 31.12.)
       ...(Array.isArray(t.ohne) && t.ohne.length ? { ohne: t.ohne.map(x => String(x).toLowerCase()) } : {}) });   // ohne = diese Personen bekommen die Karte nie
   });
@@ -879,25 +886,37 @@ function raritaetenZiehen(art, cfg, beste) {
   for (let i = lvs.length - 1; i > 0; i--) { const j = zufallInt(i + 1); [lvs[i], lvs[j]] = [lvs[j], lvs[i]]; }
   return lvs;
 }
-// Kartentyp zur Rarität (Gewicht gew), kein Typ doppelt im Pack; gibt es keinen freien: nächstniedrigere Rarität
-function typWaehlen(pool, lv, benutzt) {
+// Pause (m00ri 31.12.): Karten mit „pause“ (z. B. „Damals 2026“) kommen nicht nochmal, solange ihre Aufgabe offen ist, und danach PAUSE_MS lang.
+// S.pause[Karten-Id] = zuletzt dran; der Sekundentakt zieht die Zeit mit, bis die Aufgabe weg ist. Test-Booster lösen keine Pause aus.
+const PAUSE_MS = 90 * 60000;
+const pauseSetzen = (S, t, now) => { if (KATALOG.some(k => k.id === t && k.pause)) S.pause[t] = now; };
+const inPause = (S, now) => new Set(Object.keys(S.pause).filter(t => now - S.pause[t] < PAUSE_MS));
+// Kartentyp zur Rarität (Gewicht gew), kein Typ doppelt im Pack; gibt es keinen freien: nächstniedrigere Rarität.
+// zu = Karten in der Pause. Gelost wird, als gäbe es keine Pause; trifft es eine davon, springt eine andere Aufgabe derselben Rarität ein,
+// nie „Subs von Kittn“ oder Timeout. So bleiben deren Chancen genau gleich. Ersatz-Karten kommen auch in „zu“ (nicht doppelt im Pack).
+function typWaehlen(pool, lv, benutzt, zu) {
   const nimm = (r, doppeltOk) => {
     const frei = pool.filter(t => t.w[r] != null && (doppeltOk || !benutzt.has(t.id)));
     if (!frei.length) return null;
     const t = frei[gewichtet(frei.map(x => x.gew))];
     benutzt.add(t.id);
-    return { t, lv: r };
+    if (!zu || !zu.has(t.id)) return { t, lv: r };
+    const offen = pool.filter(x => x.w[r] != null && !zu.has(x.id) && !['subs', 'timeout'].includes(x.art)), neu = offen.filter(x => !benutzt.has(x.id)), l = neu.length ? neu : offen;
+    if (!l.length) return null;
+    const e = l[gewichtet(l.map(x => x.gew))];
+    zu.add(e.id);
+    return { t: e, lv: r };
   };
   for (let r = lv; r >= 0; r--) { const x = nimm(r, false); if (x) return x; }
   for (let r = lv + 1; r < 5; r++) { const x = nimm(r, false); if (x) return x; }
   for (let r = lv; r >= 0; r--) { const x = nimm(r, true); if (x) return x; }
   return null;
 }
-// o: { art, besitzer: { name, pid, tk, owners? }, cfg, katalog, beste?, test?, nurPersonen?, id? }
+// o: { art, besitzer: { name, pid, tk, owners? }, cfg, katalog, beste?, test?, nurPersonen?, id?, pause? (Set aus inPause) }
 function packBauen(o) {
   const cfg = o.cfg, art = PACK_ARTEN.includes(o.art) ? o.art : 'normal';
-  const pool = typPool(o.katalog, cfg, o);
-  const benutzt = new Set();
+  const pool = typPool(o.katalog, cfg, o).filter(t => t.art !== 'timeout' || !(o.besitzer && o.besitzer.kittn));   // Kittns eigene Booster: ohne Timeout-Karte
+  const benutzt = new Set(), zu = new Set(o.pause || []);
   const karteAus = w => {
     const t = w.t, joker = !!t.alle && (o.fest ? !!w.joker : rundeZahl(cfg) >= 2 && zufall01() * 100 < JOKER_CHANCE);
     const k = { t: t.id, nr: t.nr, titel: t.titel, kat: t.kat, art: t.art, wer: joker ? 'alle' : t.wer, text: joker ? t.alle : t.text, ...(joker ? { joker: 1 } : {}), sb: t.sb || '', lv: w.lv,
@@ -905,10 +924,10 @@ function packBauen(o) {
     return k.art === 'timeout' && o.besitzer && o.besitzer.mod ? modLobKarte(k, cfg) : k;
   };
   const cards = o.fest ? o.fest.map(([id, lv, wer]) => karteAus({ t: o.katalog.find(t => t.id === id) || ERSATZ_TYP, lv, joker: wer === 'alle' }))
-    : raritaetenZiehen(art, cfg, o.beste).map(lv => karteAus(typWaehlen(pool, lv, benutzt) || { t: ERSATZ_TYP, lv }));
+    : raritaetenZiehen(art, cfg, o.beste).map(lv => karteAus(typWaehlen(pool, lv, benutzt, zu) || { t: ERSATZ_TYP, lv }));
   // Chat-Duell (m00ri 17.12.): zwei zufällige Karten derselben Rarität (keine Timeouts, Subs oder Duelle), der Chat wählt 1 oder 2
   const duellPool = pool.filter(t => !DUELL_OHNE.includes(t.art));
-  for (const k of cards) if (k.art === 'duell') k.duell = [0, 1].map(() => karteAus(typWaehlen(duellPool, k.lv, benutzt) || { t: ERSATZ_TYP, lv: k.lv }));
+  for (const k of cards) if (k.art === 'duell') k.duell = [0, 1].map(() => karteAus(typWaehlen(duellPool, k.lv, benutzt, zu) || { t: ERSATZ_TYP, lv: k.lv }));
   const b = o.besitzer || {};
   return { id: o.id || 'p' + rid(), art, test: o.test ? 1 : 0, deck: cfg.deck, pmode: cfg.pmode, namen: (cfg.names || []).length,
     besitzer: { name: nameSauber(b.name, 100) || 'Test', pid: b.pid || '', tk: b.tk || '', owners: Array.isArray(b.owners) ? b.owners : null, mod: b.mod ? 1 : 0 },
@@ -1055,7 +1074,7 @@ function zeigerPlan(ziel, weg) {
 /* ---------- Zustand ---------- */
 function zustandLeer() {
   return { v: 1, cfg: cfgPruefen({}, CFG_STANDARD), link: {}, people: {}, q: [], act: [], hist: [], gem: { n: 0, beitr: [] },
-    cur: null, lp: null, letzte: [], mids: [], cg: {}, bud: {}, nonces: [], init: 0, anSeit: 0, toBis: {}, mods: {} };   // anSeit = Zeitpunkt des Starts, ältere Gifts werden nie nachgeholt
+    cur: null, lp: null, letzte: [], mids: [], cg: {}, bud: {}, nonces: [], init: 0, anSeit: 0, toBis: {}, mods: {}, pause: {} };   // anSeit = Zeitpunkt des Starts, ältere Gifts werden nie nachgeholt
 }
 // Gespeicherten Stand prüfen (auch für die passive Kopie und nach Updates)
 function zustandPruefen(o) {
@@ -1070,8 +1089,9 @@ function zustandPruefen(o) {
     S.people[p.pid] = { pid: p.pid, k: typeof p.k === 'string' ? p.k : '', name: nameSauber(p.name) || '?', tk: /^\d{1,20}$/.test(p.tk || '') ? p.tk : '',
       subs: zahl(p.subs, 99999), zs: p.zs == null ? (S.cfg.gem ? 0 : zahl(Math.floor((Number(p.subs) || 0) / S.cfg.every) * S.cfg.every, 99999)) : zahl(p.zs, 99999),
       rest: zahl(p.rest, 1000), t: Number(p.t) || 0, test: p.test ? 1 : 0,
-      ...(p.mod && p.modHand === undefined ? { mod: 1 } : {}) };   // modHand = alter Knopf „Mod?“ (bis 30.12.): zählt nicht mehr
+      ...(p.kittn ? { kittn: 1 } : p.mod && p.modHand === undefined ? { mod: 1 } : {}) };   // modHand = alter Knopf „Mod?“ (bis 30.12.): zählt nicht mehr
   }
+  for (const p of Object.values(S.people)) if (kittnVonHand(p)) { p.kittn = 1; delete p.mod; }   // alter Stand ohne das Merkmal
   if (!S.cfg.gem) for (const p of Object.values(S.people)) p.rest = 0;   // m00ri 16.12.: Subs werden nicht mehr gesammelt
   S.q = (Array.isArray(o.q) ? o.q : []).filter(b => istObj(b) && typeof b.id === 'string' && typeof b.pid === 'string').slice(0, 500).map(b => ({
     id: b.id, pid: b.pid, name: nameSauber(b.name, 100) || '?', tk: /^\d{1,20}$/.test(b.tk || '') ? b.tk : '', art: PACK_ARTEN.includes(b.art) ? b.art : 'normal',
@@ -1079,12 +1099,12 @@ function zustandPruefen(o) {
     ...(b.test ? { test: 1 } : {}), ...(b.bombe ? { bombe: zahl(b.bombe, 1000) } : {}), ...(b.zurueck ? { zurueck: 1 } : {}) }));
   S.act = (Array.isArray(o.act) ? o.act : []).filter(e => istObj(e) && typeof e.id === 'string' && ARTEN.includes(e.art)).slice(0, 200).map(e => ({
     id: e.id, t: String(e.t || ''), titel: nameSauber(e.titel, 24) || '?', kat: KAT[e.kat] ? e.kat : 'aufgabe', lv: ganz(e.lv, 0, 4, 0), art: e.art,
-    n: zahl(e.n, 999999), anz: zahl(e.anz, 9999), who: strs(e.who, 3, 25), wahl: nameSauber(e.wahl), ende: Number(e.ende) || 0, lauf: e.lauf ? 1 : 0, ...(e.hand ? { hand: 1 } : {}), ...(e.peek ? { peek: Number(e.peek) || 1 } : {}),
+    n: zahl(e.n, 999999), anz: zahl(e.anz, 9999), who: strs(e.who, 3, 25), wahl: nameSauber(e.wahl), ende: Number(e.ende) || 0, lauf: e.lauf ? 1 : 0, ...(e.p ? { p: 1 } : {}), ...(e.peek ? { peek: Number(e.peek) || 1 } : {}),
     besitzer: nameSauber(e.besitzer), tk: /^\d{1,20}$/.test(e.tk || '') ? e.tk : '', u: Number(e.u) || 0, sb: nameSauber(e.sb, 60), fertig: Number(e.fertig) || 0,
     ...(e.art === 'timeout' ? { claim: nameSauber(e.claim, 40), claimAt: Number(e.claimAt) || 0, ab: Number(e.ab) || 0,
       pid: typeof e.pid === 'string' ? e.pid.slice(0, 80) : '', plus: zahl(e.plus, 20160),
       st: ['offen', 'claim', 'fail'].includes(e.st) ? e.st : 'offen', err: nameSauber(e.err, 80), hids: strs(e.hids, 20, 20) } : {}),
-    ...(e.art === 'min' || e.art === 'sek' ? { wo: (Array.isArray(e.wo) ? e.wo : []).filter(istObj).slice(0, 50)
+    ...(e.art === 'sek' ? { wo: (Array.isArray(e.wo) ? e.wo : []).filter(istObj).slice(0, 50)
       .map(w => ({ pid: typeof w.pid === 'string' ? w.pid.slice(0, 80) : '', name: nameSauber(w.name) })).filter(w => w.pid || w.name) } : {}) }));
   S.hist = (Array.isArray(o.hist) ? o.hist : []).filter(h => istObj(h) && Array.isArray(h.cards) && h.cards.length === PACK_GROESSE).slice(0, 20);
   if (istObj(o.gem)) S.gem = { n: zahl(o.gem.n, 1000), beitr: (Array.isArray(o.gem.beitr) ? o.gem.beitr : []).filter(istObj).slice(0, 100)
@@ -1100,6 +1120,7 @@ function zustandPruefen(o) {
   if (istObj(o.toBis)) for (const [k, v] of Object.entries(o.toBis).slice(0, 300)) if (Number(v) > 0) S.toBis[String(k).slice(0, 40)] = Number(v);
   if (istObj(o.bud)) S.bud = o.bud;
   if (istObj(o.mods)) for (const [k, v] of Object.entries(o.mods).slice(0, 300)) if (/^(\d{1,20}|n:.{1,60})$/.test(k) && typeof v === 'string' && v) S.mods[k] = v.slice(0, 120);
+  if (istObj(o.pause)) for (const [k, v] of Object.entries(o.pause)) if (Number(v) > 0 && KATALOG.some(t => t.id === k && t.pause)) S.pause[k] = Math.min(Number(v), Date.now());
   S.init = Number(o.init) || 0;
   S.anSeit = Number(o.anSeit) || 0;
   return S;
@@ -1113,7 +1134,8 @@ function personHolen(S, k, name, o = {}) {
   name = nameSauber(name) || '?';
   const lc = name.toLowerCase();
   let p = k ? Object.values(S.people).find(x => x.pid === k || x.k === k) : null;
-  if (!p) p = Object.values(S.people).find(x => x.name.toLowerCase() === lc && (!k || !x.k || x.k === k));
+  const fremd = !!k && k.startsWith('u:') && !o.kittn;     // fremdes Twitch-Konto namens „Kittn“: eigene Person, nicht mit ihrem Hand-Eintrag zusammenlegen
+  if (!p) p = Object.values(S.people).find(x => x.name.toLowerCase() === lc && (!k || !x.k || x.k === k) && !(fremd && x.kittn));
   if (!p) {
     const pid = k || 'n:' + lc;
     p = S.people[pid] = { pid, k: k || '', name, tk: o.tk || '', subs: 0, zs: 0, rest: 0, t: o.now || 0, test: o.test ? 1 : 0 };
@@ -1121,7 +1143,8 @@ function personHolen(S, k, name, o = {}) {
     if (k && !p.k) p.k = k;
     if (o.tk && !p.tk) p.tk = o.tk;
   }
-  if (o.mod || (!p.test && modBekannt(S, p))) modSetzen(S, p, true, o.now);   // Mod (aus dem Chat erkannt): Komplimente statt Timeout
+  if (o.kittn || kittnVonHand(p)) { p.kittn = 1; delete p.mod; }
+  else if (!p.kittn && (o.mod || (!p.test && modBekannt(S, p)))) modSetzen(S, p, true, o.now);   // Mod (aus dem Chat erkannt): Komplimente statt Timeout
   return p;
 }
 function boosterNeu(S, b, now) {
@@ -1258,60 +1281,42 @@ function giftAuswerten(S, t, now) {
   if (mid) { if (S.mids.includes(mid)) return []; S.mids.push(mid); if (S.mids.length > 1500) S.mids = S.mids.slice(-1200); }
   const login = (t.login || '').toLowerCase(), anon = login === 'ananonymousgifter' || t['user-id'] === '274598607';
   if (anon && !own) return [];
-  if (!own && kittnGifter(t)) return [];                   // Kittns eigene Geschenk-Subs geben keine Booster
+  if (!own && (t['user-id'] === '12826' || login === 'twitch')) return [];   // Bonus-Sub von Twitch selbst: hat niemand verschenkt
+  const kit = kittnGifter(t) ? { kittn: 1 } : {};
+  if (!own && kit.kittn && S.cfg.gem) return [];           // „Alle zusammen“: Kittns eigene Gifts zählen nicht. Sonst bekommt sie selbst die Booster (m00ri 31.12.)
   const uid = String(t['user-id'] || ''), name = t['display-name'] || t.login || '?', who = 'u:' + (uid || login), tk = tkVon(uid);
-  const mod = modGifter(t) ? 1 : 0;
-  if (own) return S.cfg.gem ? [] : [{ k: who, tk, name, n: 1, mod }];   // m00ri 31.12.: „Alle zusammen“ zählt nur verschenkte Subs, keine eigenen Abos oder Verlängerungen
-  const cg = String(t['msg-param-community-gift-id'] || '').slice(0, 40);
+  const mod = !kit.kittn && modGifter(t) ? 1 : 0;
+  if (own) return S.cfg.gem ? [] : [{ k: who, tk, name, n: 1, mod, ...kit }];   // m00ri 31.12.: „Alle zusammen“ zählt nur verschenkte Subs, keine eigenen Abos oder Verlängerungen
+  // Bomben-ID immer zusammen mit dem Schenker: Twitch legt Bonus-Subs unter DERSELBEN ID dazu. Kam dessen Meldung zuerst, galten am 31.12. 20 echte Subs als schon gezählt.
+  const cgId = String(t['msg-param-community-gift-id'] || '').slice(0, 40), cg = cgId && cgId + '|' + who;
   for (const x in S.cg) if (!(now - S.cg[x].t < 7200000)) delete S.cg[x];
   for (const x in S.bud) if (!(now - S.bud[x].t < 180000)) delete S.bud[x];
   if (id === 'submysterygift') {
     const n = Math.min(1000, parseInt(t['msg-param-mass-gift-count'], 10) || 0);
     if (n < 1) return [];
-    if (!cg) { const b = S.bud[who]; S.bud[who] = { n: (b ? b.n : 0) + n, t: now }; return [{ k: who, tk, name, n, bombe: n, mod }]; }
+    if (!cg) { const b = S.bud[who]; S.bud[who] = { n: (b ? b.n : 0) + n, t: now }; return [{ k: who, tk, name, n, bombe: n, mod, ...kit }]; }
     const c = S.cg[cg] || (S.cg[cg] = { a: 0, c: 0, t: now });
     if (c.a) return [];
     c.a = n; c.t = now;
-    return [{ k: who, tk, name, n: n - Math.min(n, c.c), bombe: n, topf: c, mod }];   // Einzel-Gifts vor der Ankündigung sind schon drin
+    return [{ k: who, tk, name, n: n - Math.min(n, c.c), bombe: n, topf: c, mod, ...kit }];   // Einzel-Gifts vor der Ankündigung sind schon drin
   }
   if (cg) {
     const c = S.cg[cg] || (S.cg[cg] = { a: 0, c: 0, t: now });
     if (c.a) return [];                                     // gehört zur schon gezählten Bomb
     c.c++; c.t = now;
-    return [{ k: who, tk, name, n: 1, topf: c, mod }];
+    return [{ k: who, tk, name, n: 1, topf: c, mod, ...kit }];
   }
   const b = S.bud[who];
   if (b && b.n > 0) { b.n--; return []; }                   // Bomb ohne Bomben-ID: Einzel-Gifts dagegen verrechnen
-  return [{ k: who, tk, name, n: 1, mod }];
+  return [{ k: who, tk, name, n: 1, mod, ...kit }];
 }
 
 /* ---------- Aufgaben (zusammengefasst je Person + Kartentyp) und Timeouts ---------- */
 const werSchluessel = who => who.map(x => x.toLowerCase()).sort().join(',');
 // Karte eintragen. min: EIN Eintrag je Typ (Zeit addieren, Personen dazu); sonst je Person + Typ (Werte addieren).
 // Offene „WER?“-Karten (wahl) bekommen immer einen eigenen Eintrag.
-// eigner = Besitzer des Boosters [{pid, name}] (m00ri 16.12.): Zeit-Aufgaben (min/sek) starten erst, wenn ALLE ihre Booster offen sind.
-// Ohne eigner (Test-Packs) startet ein min-Timer sofort wie früher.
-// m00ri 16.12.: Aufgaben, die sich gegenseitig behindern (z. B. auf einem Bein hüpfen + Pinguin-Gang). Die zuerst gezogene startet
-// wie immer, jede weitere Minuten-Aufgabe derselben Gruppe (für dieselben Leute) wartet auf ▶ Start von Hand (e.hand).
-const KONFLIKT = {
-  flamingo: 'bewegung', pinguin: 'bewegung', tanzpause: 'bewegung', planke: 'bewegung', zeitlupe: 'bewegung', luftgitarre: 'bewegung', farbenjagd: 'bewegung',
-  reime: 'sprechen', nurfragen: 'sprechen', kommentar: 'sprechen', fluestern: 'sprechen', roboter: 'sprechen', aluhut: 'sprechen', dinner: 'sprechen', m_nachrichten: 'sprechen', m_wetterfee: 'sprechen',
-  m_messer: 'waffe', m_luftdruck: 'waffe', m_chatwaffe: 'waffe' };
-// m00ri 17.12.: Diese Minuten-Aufgaben starten nie von selbst, immer erst mit ▶ Start auf der Fernbedienung
-const NUR_HAND = new Set(['chatrecht']);
-function werUeberlappt(a, b) {
-  a = a || []; b = b || [];
-  if (!a.length || !b.length) return true;                              // „WER?“ noch offen: vorsichtshalber ja
-  if (a.some(x => /^alle/i.test(x)) || b.some(x => /^alle/i.test(x))) return true;
-  const s = new Set(a.map(x => x.toLowerCase()));
-  return b.some(x => s.has(x.toLowerCase()));
-}
-function konfliktAktiv(S, e, who, now) {
-  const g = KONFLIKT[e.t], alle = w => /^alle( im raum)?$/i.test((w || [])[0] || '');
-  // dieselbe Aufgabe einmal als Joker und einmal für eine Person: auch nacheinander (m00ri 31.12.)
-  return S.act.some(x => x !== e && !x.fertig && (x.t === e.t ? alle(x.who) !== alle(who) : g && KONFLIKT[x.t] === g) && werUeberlappt(x.who, who) &&
-    (x.art === 'min' ? !(x.ende && x.ende <= now) : x.art === 'sek' ? !(x.lauf && x.ende <= now) : false));
-}
+// m00ri 31.12.: Keine Zeit-Aufgabe startet von selbst, immer erst mit ▶ Start auf der Fernbedienung (sekStarten).
+// eigner = Besitzer des Boosters [{pid, name}] (m00ri 16.12.): Sekunden-Aufgaben lassen sich erst starten, wenn ALLE ihre Booster offen sind.
 function aufgabeEintragen(S, c, who, wahl, besitzer, now, eigner, peek) {   // peek = Sneak Peek: eigene Zeile, verschwindet zu dieser Zeit
   who = (who || []).slice(0, 3);
   let e = null;
@@ -1328,12 +1333,8 @@ function aufgabeEintragen(S, c, who, wahl, besitzer, now, eigner, peek) {   // p
   }
   e.anz += 1; e.lv = Math.max(e.lv, c.lv); e.u = now; e.besitzer = besitzer || e.besitzer;
   e.n = Math.min(999999, e.n + c.n);
-  if (!vorher && c.art === 'min' && (NUR_HAND.has(c.t) || konfliktAktiv(S, e, who, now))) e.hand = 1;   // behindert sich mit einer laufenden/wartenden: per Hand
-  if ((c.art === 'min' && !e.ende && !e.hand) || (c.art === 'sek' && !e.lauf)) woDazu(e, eigner);
-  if (c.art === 'min') {
-    if (e.ende) e.ende = Math.max(now, e.ende) + c.n * 60000;           // läuft schon: Zeit dazu
-    else if (!e.wo.length && !e.hand) e.ende = now + e.n * 60000;       // auf niemanden zu warten: sofort
-  }
+  if (c.art === 'sek' && !e.lauf) woDazu(e, eigner);
+  if (c.art === 'min' && e.ende) e.ende = Math.max(now, e.ende) + c.n * 60000;   // läuft schon: Zeit dazu
   if (c.art === 'sek' && e.lauf && e.ende > now) e.ende += c.n * 1000;
   for (const w of who) if (!e.who.some(x => x.toLowerCase() === w.toLowerCase()) && e.who.length < 3) e.who.push(w);
   return { id: e.id, neu: !vorher, vorher };
@@ -1367,7 +1368,7 @@ function boosterOffen(S, e) {
   if (S.cur && !S.cur.applied && istObj(S.cur.pack) && !S.cur.pack.test && gehoertZu(S.cur.pack.besitzer, e)) z++;
   return z;
 }
-// Zeit-Aufgaben (m00ri 16.12.): warten auf alle Booster ihrer Besitzer (wo), wie die Timeouts. Gezählt wird jeder Booster einmal.
+// Sekunden-Aufgaben (m00ri 16.12.): warten auf alle Booster ihrer Besitzer (wo), wie die Timeouts. Gezählt wird jeder Booster einmal.
 function woDazu(e, eigner) {
   if (!Array.isArray(e.wo)) e.wo = [];
   for (const w of eigner || []) {
@@ -1377,7 +1378,7 @@ function woDazu(e, eigner) {
   }
 }
 function zeitWartet(S, e) {
-  if (e.fertig || !(e.art === 'min' ? !e.ende : e.art === 'sek' ? !e.lauf : false)) return 0;
+  if (e.fertig || e.art !== 'sek' || e.lauf) return 0;
   const wo = Array.isArray(e.wo) ? e.wo : [];
   if (!wo.length) return 0;
   const passt = b => wo.some(w => gehoertZu(b, { who: [w.name], pid: w.pid }));
@@ -1390,14 +1391,9 @@ function zeitWartetNamen(S, e) {
   if (!zeitWartet(S, e)) return [];
   return (e.wo || []).filter(w => boosterOffen(S, { who: [w.name], pid: w.pid })).map(w => w.name).filter(Boolean).slice(0, 3);
 }
-// Wartende min-Timer starten, sobald keiner ihrer Booster mehr offen ist (alle Minuten am Stück). Gibt die gestarteten zurück.
-function zeitStarten(S, now) {
-  const los = [];
-  for (const e of S.act) {
-    if (e.art === 'min' && !e.fertig && !e.ende && !e.hand && !zeitWartet(S, e)) { e.ende = now + e.n * 60000; e.wo = []; e.u = now; los.push(e); }
-    else if (e.art === 'sek' && !e.fertig && !e.lauf && e.wo && e.wo.length && !zeitWartet(S, e)) e.wo = [];   // Start frei, spätere Booster sperren nicht mehr
-  }
-  return los;
+// Sind alle Booster offen, ist ▶ Start frei, und spätere Booster sperren nicht mehr.
+function startFrei(S) {
+  for (const e of S.act) if (e.art === 'sek' && !e.fertig && !e.lauf && e.wo && e.wo.length && !zeitWartet(S, e)) e.wo = [];
 }
 // Läuft bei der Person noch ein ausgeführter Timeout, kommt sein Rest dazu (Twitch setzt sonst nur die neue Dauer).
 function restMin(S, e, now) {
@@ -1459,12 +1455,12 @@ function teilErledigt(S, id, n, now) {
 function sekStarten(S, id, now) {
   const e = S.act.find(x => x.id === id && !x.fertig);
   if (!e) return { ok: false, msg: 'Steht nicht mehr da' };
-  if (e.art === 'min' && e.hand && !e.ende) {               // m00ri 16.12.: behindert sich mit einer anderen → Start von Hand
-    e.hand = 0; e.wo = []; e.ende = now + e.n * 60000; e.u = now;
+  if (e.art === 'min' && !e.ende) {
+    e.ende = now + e.n * 60000; e.u = now;
     return { ok: true, msg: `Läuft: ${e.titel} ${e.n} Min`, e };
   }
-  if (e.art !== 'sek') return { ok: false, msg: 'Nur Sekunden-Aufgaben und Aufgaben „per Hand“ haben ▶ Start' };
-  if (e.lauf) return { ok: false, msg: 'Läuft schon' };
+  if (e.art !== 'min' && e.art !== 'sek') return { ok: false, msg: 'Nur Aufgaben mit Zeit haben ▶ Start' };
+  if (e.art === 'min' || e.lauf) return { ok: false, msg: 'Läuft schon' };
   const wartet = zeitWartet(S, e);
   if (wartet) { const wer = zeitWartetNamen(S, e); return { ok: false, msg: `Wartet noch auf ${wartet} Booster${wer.length ? ' von ' + listeText(wer) : ''}: Start geht erst danach` }; }
   e.lauf = 1; e.ende = now + e.n * 1000; e.u = now;
@@ -1481,13 +1477,13 @@ function werSetzen(S, id, names, now) {
   const z = S.act.find(x => x !== e && !x.fertig && x.art === e.art && x.t === e.t && !x.wahl && werSchluessel(x.who) === wk &&
     !(x.art === 'sek' && x.lauf && x.ende <= now));
   if (!z) return { ok: true, msg: `Wer: ${listeText(who)}`, id: e.id };
-  z.n += e.n; z.anz += e.anz; z.lv = Math.max(z.lv, e.lv); z.u = now;
+  z.n += e.n; z.anz += e.anz; z.lv = Math.max(z.lv, e.lv); z.u = now; if (e.p) z.p = 1;
   if (e.art === 'min' && z.ende) z.ende = Math.max(now, z.ende) + (e.ende ? Math.max(0, e.ende - now) : e.n * 60000);   // wartet z noch: Minuten stecken in z.n
-  else if (e.art === 'min' && e.ende) { z.ende = Math.max(now, e.ende) + (z.n - e.n) * 60000; z.wo = []; z.hand = 0; }   // e lief schon: zusammen läuft es sofort weiter (Start ging schon raus)
-  if (e.art === 'sek' && e.lauf && e.ende > now) z.ende = z.lauf ? z.ende + (e.ende - now) : z.ende;
+  else if (e.art === 'min' && e.ende) { z.ende = Math.max(now, e.ende) + (z.n - e.n) * 60000; }   // e lief schon: zusammen läuft es sofort weiter (Start ging schon raus)
+  else if (e.art === 'sek' && z.lauf) z.ende += e.lauf ? Math.max(0, e.ende - now) : e.n * 1000;
+  else if (e.art === 'sek' && e.lauf) { z.lauf = 1; z.wo = []; z.ende = Math.max(now, e.ende) + (z.n - e.n) * 1000; }
   for (const w of who) if (!z.who.some(x => x.toLowerCase() === w.toLowerCase()) && z.who.length < 3) z.who.push(w);
-  if (e.art === 'min' && !z.ende && !z.hand && (NUR_HAND.has(z.t) || konfliktAktiv(S, z, z.who, now))) { z.hand = 1; z.wo = []; }   // neue Leute behindern sich jetzt → per Hand
-  if ((e.art === 'min' && !z.ende && !z.hand) || (e.art === 'sek' && !z.lauf)) woDazu(z, e.wo);
+  if (e.art === 'sek' && !z.lauf) woDazu(z, e.wo);
   S.act.splice(S.act.indexOf(e), 1);
   return { ok: true, msg: `Wer: ${listeText(who)} (zusammengelegt)`, id: z.id };
 }
@@ -1497,11 +1493,12 @@ function aufgabenTick(S, now) {
   for (let i = S.act.length - 1; i >= 0; i--) {
     const e = S.act[i];
     if (e.art === 'timeout') continue;
+    if (e.p && !e.fertig) S.pause[e.t] = Math.min(now, e.ende || now);   // Pause zählt erst ab dem Ende der Aufgabe; e.p = aus einem echten Booster (Test-Aufgaben ändern nichts)
     if (e.peek && now > e.peek) { S.act.splice(i, 1); ev.push({ typ: 'weg', e }); continue; }
     if (!e.fertig && ((e.art === 'min' && e.ende && e.ende <= now) || (e.art === 'sek' && e.lauf && e.ende <= now))) { e.fertig = now; ev.push({ typ: 'ende', e }); }
     else if (e.fertig && now - e.fertig > FERTIG_MS) { S.act.splice(i, 1); ev.push({ typ: 'weg', e }); }
   }
-  for (const e of zeitStarten(S, now)) ev.push({ typ: 'start', e });
+  startFrei(S);
   if (claimsAblauf(S, now)) ev.push({ typ: 'claim' });
   return ev;
 }
@@ -1529,7 +1526,7 @@ function statusBauen(S, info) {
     busy: info.busy ? 1 : 0, qopen: info.qopen || 0, peek: 1, kh: 1,   // kh = dieses Overlay kennt „halt“
     act: [...S.act.filter(e => !e.fertig && e.art === 'timeout'), ...S.act.filter(e => !e.fertig && e.art !== 'timeout')].slice(0, 60).map(e => [e.id, e.t, e.titel, e.lv, e.n + (e.plus || 0), e.art, e.who, e.art === 'min' || e.lauf ? e.ende : 0,
       e.besitzer, e.tk || '', e.kat, e.claim || 0, e.ab || 0, e.st || '', e.err || '', e.wahl || '', e.anz, e.lauf ? 1 : 0,
-      e.art === 'timeout' ? boosterOffen(S, e) : zeitWartet(S, e), e.art === 'timeout' ? '' : zeitWartetNamen(S, e).join(', '), e.hand ? 1 : 0]),
+      e.art === 'timeout' ? boosterOffen(S, e) : zeitWartet(S, e), e.art === 'timeout' ? '' : zeitWartetNamen(S, e).join(', '), e.art === 'min' && !e.ende ? 1 : 0]),   // letzter Wert: ▶ Start zeigen
     last: h0 ? { owner: h0.owner, art: h0.art, cards: h0.cards, pick: h0.pick, who: h0.who || [], wahl: h0.wahl || '', at: h0.at, to: h0.to || '', test: h0.test ? 1 : 0 } : null,
     hist,
     gem: { n: S.gem.n, ziel: c.gemZiel, beitr: S.gem.beitr.map(x => [x.name, x.n]) },
@@ -2558,14 +2555,13 @@ function zeitText(ms) {
   const zz = n => String(n).padStart(2, '0');
   return h > 0 ? `${h}:${zz(m)}:${zz(sek)}` : `${zz(m)}:${zz(sek)}`;
 }
-// rechte Spalte der Zeile: Restzeit (min, gestartete sek), „30 SEK“ (sek wartet auf ▶ Start), „OFFEN“, „FERTIG“
+// rechte Spalte der Zeile: Restzeit (läuft), „5 MIN“ / „30 SEK“ (wartet auf ▶ Start), „OFFEN“, „FERTIG“
 function afZeitSetzen(z, e, jetzt) {
   const zeit = $('.zeit', z);
   let zustand = 'offen';
   if (e.fertig) zustand = 'fertig';
-  else if (e.art === 'min' && !e.ende) zustand = e.hand ? 'offen' : 'wartet';   // wartet auf Booster der Person; per Hand: offen bis ▶ Start
-  else if (e.art === 'sek' && !e.lauf && zeitWartet(S, e)) zustand = 'wartet';
-  else if (e.art === 'min' || (e.art === 'sek' && e.lauf)) {
+  else if (e.art === 'sek' && !e.lauf && zeitWartet(S, e)) zustand = 'wartet';   // auf Booster der Person
+  else if ((e.art === 'min' && e.ende) || (e.art === 'sek' && e.lauf)) {
     const rest = e.ende - jetzt;
     zustand = rest <= 0 ? 'fertig' : rest <= 10000 ? 'knapp' : 'laeuft';
     if (rest > 0) { zeit.className = 'zeit' + (zustand === 'knapp' ? ' knapp' : ''); zeit.textContent = zeitText(rest); }
@@ -2573,7 +2569,7 @@ function afZeitSetzen(z, e, jetzt) {
   if (zustand === 'fertig') {
     if (!zeit.classList.contains('fertig')) { zeit.className = 'zeit fertig'; zeit.innerHTML = `${ic('haken', 'zeit-ic')}<span>FERTIG</span>`; }
   } else if (zustand === 'wartet') {
-    const txt = e.art === 'sek' ? `${e.n} SEK` : zeitText(e.n * 60000);
+    const txt = `${e.n} SEK`;
     if (!zeit.classList.contains('wartet') || zeit.textContent !== txt) { zeit.className = 'zeit wartet'; zeit.innerHTML = `${ic('sanduhr', 'zeit-ic')}<span>${txt}</span>`; }
   } else if (zustand === 'offen') {
     const txt = e.art === 'sek' ? `${e.n} SEK` : e.art === 'min' ? `${e.n} MIN` : 'OFFEN';
@@ -3593,10 +3589,11 @@ function ergebnisAnwenden(q, still) {
     pick: q.pick, who: (q.who || []).slice(), wahl: q.wahl || '', test: q.test ? 1 : 0, to: c.art === 'timeout' ? (q.test ? 'test' : 'offen') : '' });
   S.hist = S.hist.slice(0, 20);
   if (!q.peek && (q.walze || (q.vorgelost && q.vorgelost[q.pick])) && q.who) S.letzte = q.who.slice(0, 3);
+  if (!q.test) pauseSetzen(S, c.t, now);
   if (c.art === 'timeout') {
     if (!q.test) {                                      // Test-Packs: Karte verpufft nur, niemand bekommt einen Timeout
       // Gemeinschafts-Booster: Test-Namen (Demo/Test-Subs) unter den Mitbesitzern bekommen nie einen echten Timeout
-      const alle = b.owners && b.owners.length ? b.owners.filter(o => !(S.people[o.pid] && S.people[o.pid].test)).map(o => ({ name: o.name, tk: o.tk, pid: o.pid })) : [{ name: b.name, tk: b.tk, pid: b.pid }];
+      const alle = b.owners && b.owners.length ? b.owners.filter(o => !(S.people[o.pid] && S.people[o.pid].test) && !istKittnPid(S, o.pid)).map(o => ({ name: o.name, tk: o.tk, pid: o.pid })) : istKittnPid(S, b.pid) ? [] : [{ name: b.name, tk: b.tk, pid: b.pid }];   // Kittn nie
       const ziele = alle.filter(o => !istModPid(S, o.pid)), mods = alle.filter(o => istModPid(S, o.pid));
       if (ziele.length) { timeoutEintragen(S, c, ziele, now, now + TIMEOUT_AB, hid); if (ziele.length > 1) S.hist[0].gr = 1; }   // gr: mehrere bekommen ihn
       else S.hist[0].to = mods.length ? 'mod' : 'test';
@@ -3611,13 +3608,14 @@ function ergebnisAnwenden(q, still) {
     const eigner = q.test || !q.turbo ? [] : (b.owners && b.owners.length ? b.owners : [b]).map(o => ({ pid: o.pid || '', name: o.name || '' }));
     const r = aufgabeEintragen(S, c, q.who || [], q.wahl || '', b.name, now, eigner, q.peek ? now + PEEK_WEG : 0);
     const e = S.act.find(x => x.id === r.id);
+    if (e && !q.test && !q.peek && S.pause[c.t]) e.p = 1;     // echte Aufgabe: hält ihre Pause, bis sie weg ist
     erg.aid = r.id;
     S.hist[0].aid = r.id;
     if (e && !e.tk && b.tk && c.wer === 'besitzer') e.tk = b.tk;
     const sbName = c.sb ? 'Rad: ' + c.sb : 'Booster: ' + c.titel.toUpperCase();
     if (e && !q.peek) e.sb = sbName;
     if (q.peek) { /* Vorzeige-Booster: nichts an Streamer.bot */ }
-    else if (e && e.art === 'min') { if (r.neu && e.ende) sbAction(sbName, { karte: c.titel, wert: c.n, art: c.art, wer: listeText(q.who || []), besitzer: b.name }); }   // wartende: beim Start (zeitStarten)
+    else if (e && e.art === 'min') { /* erst beim ▶ Start (befehl „go“) */ }
     else if (r.neu || !(e && e.lauf)) sbAction(sbName, { karte: c.titel, wert: c.n, art: c.art, wer: listeText(q.who || []), besitzer: b.name });
     if (!still) afHalten.set(r.id, { neu: r.neu, vorher: r.vorher });
   }
@@ -3625,7 +3623,7 @@ function ergebnisAnwenden(q, still) {
   if (!q.test) for (const e of S.act) if (e.art === 'timeout' && !e.fertig && !e.claim && gehoertZu(b, e)) e.ab = Math.max(e.ab || 0, now + TIMEOUT_AB);
   if (q.turbo && !q.test) q.toSumme = timeoutSummen(S, b);   // für die Einblendung am Ende der TURBO-Reihe
   S.cur.applied = 1; S.cur.erg = erg;
-  zeitLos(zeitStarten(S, now));                         // letzter Booster der Person: wartende Timer laufen jetzt los
+  startFrei(S);
   save(); push();
   if (still) afRender();
   return erg;
@@ -3678,7 +3676,8 @@ async function boosterLauf(bid, opt) {
   if (i < 0) return;
   const [b] = S.q.splice(i, 1);
   const mod = b.owners && b.owners.length ? b.owners.every(o => istModPid(S, o.pid)) : istModPid(S, b.pid);   // nur Mods: Timeout-Karten werden Komplimente
-  const q = packBauen({ art: b.art, besitzer: { name: b.name, pid: b.pid, tk: b.tk, owners: b.owners, mod }, cfg: S.cfg, katalog: KATALOG, test: b.test });
+  const kittn = b.owners && b.owners.length ? b.owners.every(o => istKittnPid(S, o.pid)) : istKittnPid(S, b.pid);
+  const q = packBauen({ art: b.art, besitzer: { name: b.name, pid: b.pid, tk: b.tk, owners: b.owners, mod, kittn }, cfg: S.cfg, katalog: KATALOG, test: b.test, pause: inPause(S, Date.now()) });
   if (opt && opt.turbo) q.turbo = 1;                   // TURBO-Reihe: Zeit-Aufgaben warten auf alle Booster (ergebnisAnwenden)
   ziehen(q, S.cfg.names, S.letzte, S.act);
   wlRender();
@@ -3807,7 +3806,7 @@ function chatGift(t, quelle) {
   if (!S.cfg.an) { if (calls.length) log(`${quelle}: ${calls[0].name} +${calls[0].n}, zählt nicht (Booster sind aus)`); saveSoon(); return 0; }
   let neu = 0;
   for (const c of calls) {
-    const r = subsEintragen(c.k, c.name, c.n, { tk: c.tk, bombe: c.bombe, topf: c.topf, mod: c.mod });
+    const r = subsEintragen(c.k, c.name, c.n, { tk: c.tk, bombe: c.bombe, topf: c.topf, mod: c.mod, kittn: c.kittn });
     neu += r.neu.length;
     log(`${quelle}: ${c.name} +${c.n}${c.von ? ` (Gift von ${c.von})` : ''}${r.neu.length ? ` → ${r.neu.length} Booster` : ''}`);
   }
@@ -4533,7 +4532,6 @@ function takt() {
   if (ACTIVE) {
     const ev = aufgabenTick(S, now);
     for (const x of ev) if (x.typ === 'ende' && x.e.sb) sbAction(x.e.sb + ' Ende');
-    zeitLos(ev.filter(x => x.typ === 'start').map(x => x.e));
     if (ev.some(x => x.typ === 'ende')) ton.eintrag();
     if (ev.length) { save(); push(); }
     regelSenden();
