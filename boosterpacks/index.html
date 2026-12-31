@@ -192,7 +192,7 @@
   .gr { break-inside: avoid; padding-bottom: 14px; }
   .gr > h3 { margin-top: 0; }
   .gr .grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
-  body.probe :is(.nicht-probe, #dW, #tW, #tw, #who, #lvAn, #secBot, #shareBtn, #shareBtn + span, #app > details.klein) { display: none !important; }   /* Testseite */
+  body.probe :is(.nicht-probe, #dW, #tW, #tw, #who, #lvAn, #lvTon, #secBot, #shareBtn, #shareBtn + span, #app > details.klein) { display: none !important; }   /* Testseite */
   body.probe #secLive { order: 1; } body.probe #secWer { order: 6; }
   .pr-typ, .pr-duell { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .pr-typ button { padding: 12px 6px; font-size: 15px; font-weight: 900; line-height: 1.2; } .pr-typ small { display: block; margin-top: 4px; font-size: 12px; font-weight: 600; opacity: .85; }
@@ -253,7 +253,7 @@
     .card { padding: 10px 8px; }
     .row { padding: 9px 4px; }
     .t { font-size: 17px; }
-    #secLive h2 { font-size: 15px; letter-spacing: .5px; white-space: nowrap; } #lvBtns { flex-wrap: nowrap; gap: 4px; } #lvBtns button { padding: 6px 7px; font-size: 13px; white-space: nowrap; }
+    #secLive h2 { font-size: 15px; letter-spacing: .5px; white-space: nowrap; } #lvBtns { flex-wrap: nowrap; gap: 4px; } #lvBtns button { padding: 6px 7px; font-size: 13px; white-space: nowrap; } #lvTon .wt { display: none; }
     .btns { margin-left: 0; justify-content: flex-start; }
     .af .btns, .to-row .btns { width: 100%; }
     .mks { gap: 4px; }
@@ -289,7 +289,7 @@
     <div class="dash">
     <div class="sp sp1">
     <section class="card" id="secLive">
-      <div class="kopf"><h2>🃏 Booster live</h2><div class="btns" id="lvBtns" hidden><button id="lvGross" type="button" class="klein" title="Animation auf den ganzen Bildschirm">⛶ Groß</button><button id="lvAn" type="button" class="klein"></button></div></div>
+      <div class="kopf"><h2>🃏 Booster live</h2><div class="btns" id="lvBtns" hidden><button id="lvTon" type="button" class="klein" title="Ton der Vorschau ein- oder ausschalten"><span></span><span class="wt"></span></button><button id="lvGross" type="button" class="klein" title="Animation auf den ganzen Bildschirm">⛶ Groß</button><button id="lvAn" type="button" class="klein"></button></div></div>
       <div class="lv" id="lvBox" hidden><button type="button" class="klein zu" id="lvZu">✕ Klein</button></div>
       <div id="lastBox"><div class="empty">Noch kein Booster geöffnet.</div></div>
     </section>
@@ -333,7 +333,7 @@
       <div class="kopf"><h2>👥 Personen &amp; Subs</h2></div>
       <div id="persList"><div class="empty">Noch niemand.</div></div>
       <div class="form"><input id="addName" class="name" maxlength="25" placeholder="Name"><input id="addN" class="num" type="number" min="1" max="500" value="5" aria-label="Subs"><button id="addBtn" type="button">Person hinzufügen</button></div>
-      <p class="hint">Wie eine Gift-Bomb: je volle Booster-Menge entsteht ein Booster in der Warteliste, der Rest verfällt (Subs werden nicht gesammelt). Beim Gemeinschafts-Booster kommen die Subs in die Leiste.</p>
+      <p class="hint">Hier steht nur, wer einen Booster bekommen hat, und nur mit den Subs, die dafür gezählt haben. Gesammelt wird nicht: Jede Gift-Bomb zählt einzeln, der Rest verfällt. Bei „Alle zusammen“ kommen alle Subs in die Leiste.</p>
     </section>
     <section class="card nur-chef" id="secReset">
       <div class="kopf"><h2>🧹 Vor dem Event: alles zurücksetzen</h2></div>
@@ -622,7 +622,7 @@ const KATALOG = (function () {
   return Array.isArray(k) ? k : [];
 })();
 
-const SEITE_VERSION = "30.12.";
+const SEITE_VERSION = "31.12.";
 const $ = (id) => document.getElementById(id);
 const QS = new URLSearchParams(location.search);
 // Nur zum Testen: ?netz=aus = kein MQTT, kein ntfy; Befehle landen in TESTLOG (Konsole)
@@ -1208,10 +1208,11 @@ function autoTimeouts() {
   }
 }
 
-// BOOSTER LIVE (m00ri 30.12.): dieselbe Animation wie im Stream, in einem Fenster (zuschauen/index.html = Overlay als stumme Zuschau-Ansicht).
+// BOOSTER LIVE (m00ri 30.12.): dieselbe Animation wie im Stream, in einem Fenster (zuschauen/index.html = Overlay als Zuschau-Ansicht).
+// Ton (m00ri 31.12.): aus, bis man ihn hier einschaltet, und nach dem Neuladen wieder aus (sonst hört man den Stream doppelt).
 // Das Overlay schickt seinen Stand unterschrieben auf <topic>-live, diese Seite prüft ihn und reicht ihn ans Fenster weiter.
 // Ohne diese Meldungen (altes Overlay) oder ausgeblendet: die 5 Karten als einfache Kästchen wie bisher.
-const LV = { raw: "", t: 0, fr: null, bereit: false, lauf: "", gez: false, an: store.liveAus !== 1 };
+const LV = { raw: "", t: 0, fr: null, bereit: false, lauf: "", gez: false, an: store.liveAus !== 1, ton: false, klingt: false };
 function onLive(text) {
   if (typeof text !== "string" || text.length > 400000) return;
   let env, p; try { env = JSON.parse(text); p = JSON.parse(env.p); } catch (e) { return; }
@@ -1221,16 +1222,23 @@ function onLive(text) {
 }
 function lvZeigen() {
   const da = !!LV.raw, auf = da && LV.an;
-  $("lvBtns").hidden = !da; $("lvGross").hidden = !auf; $("lvBox").hidden = !auf;
+  $("lvBtns").hidden = !da; $("lvGross").hidden = $("lvTon").hidden = !auf; $("lvBox").hidden = !auf; lvTonText();
   setTxt($("lvAn"), LV.an ? "Ausblenden" : "Animation zeigen");
   if (auf && !LV.fr) {
-    LV.fr = h("iframe"); LV.fr.title = "Booster-Animation"; LV.fr.src = PROBE ? "../zuschauen/index.html?probe=1&v=cf502263" : "zuschauen/index.html?v=cf502263"; if (PROBE) LV.fr.allow = "autoplay"; LV.bereit = false;
+    LV.fr = h("iframe"); LV.fr.title = "Booster-Animation"; LV.fr.src = PROBE ? "../zuschauen/index.html?probe=1&v=cf502263" : "zuschauen/index.html?v=cf502263"; LV.fr.allow = "autoplay"; LV.bereit = LV.klingt = false;
     $("lvBox").prepend(LV.fr);
   } else if (!auf && LV.fr) { LV.fr.remove(); LV.fr = null; LV.bereit = false; LV.lauf = ""; lvGross(false); }
   if (cur) renderLast(cur.a);
 }
 function lvSenden(alles) {
   if (LV.fr && LV.bereit && !PROBE) LV.fr.contentWindow.postMessage({ bp: "live", uhr: skew, ...(alles ? { raw: LV.raw } : {}) }, location.origin);
+}
+function lvTonText() { const [i, t] = $("lvTon").children; setTxt(i, LV.ton ? "🔊" : "🔇"); setTxt(t, LV.ton ? " Ton an" : " Ton aus"); $("lvTon").setAttribute("aria-pressed", String(LV.ton)); }
+function lvTonSenden() {
+  lvTonText();
+  if (!LV.fr || !LV.bereit || PROBE) return;
+  LV.fr.contentWindow.postMessage({ bp: "ton", an: LV.ton ? 1 : 0 }, location.origin);
+  if (LV.ton) setTimeout(() => { if (LV.ton && LV.fr && !LV.klingt) toast("b", "Dein Browser hält den Ton noch zurück. Tippe einmal auf die Animation."); }, 1200);
 }
 function lvGross(auf) {
   const b = $("lvBox");
@@ -1242,13 +1250,15 @@ addEventListener("message", (e) => {
   if (!LV.fr || e.source !== LV.fr.contentWindow || e.origin !== location.origin || !e.data) return;
   const m = e.data;
   if (PROBE && m.bp === "stand") { statusNehmen(m.a, Date.now(), true); probeStand(m.a); return; }
-  if (m.bp === "bereit") { LV.bereit = true; if (PROBE) { probeTon(); send("hello"); } else lvSenden(true); return; }
+  if (m.bp === "bereit") { LV.bereit = true; if (PROBE) { probeTon(); send("hello"); } else { lvSenden(true); if (LV.ton) lvTonSenden(); } return; }
+  if (m.bp === "ton") { LV.klingt = !!m.an; return; }
   if (m.bp === "start") { LV.lauf = String(m.id); LV.gez = false; }
   else if (m.bp === "gezogen") LV.gez = true;
   else if (m.bp === "ende") LV.lauf = "";
   if (cur) renderLast(cur.a);
 });
 $("lvAn").onclick = () => { LV.an = !LV.an; store.liveAus = LV.an ? 0 : 1; saveStore(); lvZeigen(); };
+$("lvTon").onclick = () => { LV.ton = !LV.ton; lvTonSenden(); };
 $("lvGross").onclick = () => lvGross(true);
 $("lvZu").onclick = () => lvGross(false);
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) lvGross(false); });

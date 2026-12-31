@@ -582,7 +582,7 @@ var THEMA_VERSION = 'cf502263';
    EINSTELLUNGEN – hier alles Wichtige an einer Stelle
    ===================================================================== */
 const VERSION = 1;                  // Protokoll-Version im Status (ver); die Seite warnt bei älteren Overlays
-const VERSION_TEXT = '30.12.2026 Silvester (4)';
+const VERSION_TEXT = '31.12.2026 Silvester (5)';
 const LAUTSTAERKE = 0.38;         // Gesamtlautstärke aller Töne (0 … 1) – vor Kompressor/Begrenzer
 const HALL_ANTEIL = 0.16;         // wie viel kurzer Raumhall unter den Tönen liegt (0 = trocken)
 
@@ -1055,7 +1055,8 @@ function zustandPruefen(o) {
   if (istObj(o.people)) for (const p of Object.values(o.people)) {
     if (!istObj(p) || typeof p.pid !== 'string' || !p.pid) continue;
     S.people[p.pid] = { pid: p.pid, k: typeof p.k === 'string' ? p.k : '', name: nameSauber(p.name) || '?', tk: /^\d{1,20}$/.test(p.tk || '') ? p.tk : '',
-      subs: zahl(p.subs, 99999), rest: zahl(p.rest, 1000), t: Number(p.t) || 0, test: p.test ? 1 : 0,
+      subs: zahl(p.subs, 99999), zs: p.zs == null ? (S.cfg.gem ? 0 : zahl(Math.floor((Number(p.subs) || 0) / S.cfg.every) * S.cfg.every, 99999)) : zahl(p.zs, 99999),
+      rest: zahl(p.rest, 1000), t: Number(p.t) || 0, test: p.test ? 1 : 0,
       ...(p.mod && p.modHand === undefined ? { mod: 1 } : {}) };   // modHand = alter Knopf „Mod?“ (bis 30.12.): zählt nicht mehr
   }
   if (!S.cfg.gem) for (const p of Object.values(S.people)) p.rest = 0;   // m00ri 16.12.: Subs werden nicht mehr gesammelt
@@ -1091,6 +1092,9 @@ function zustandPruefen(o) {
 }
 
 /* ---------- Subs zählen (pro Person bzw. Gemeinschafts-Leiste) ---------- */
+// p.subs = alles, was die Person verschenkt hat. p.zs = nur Subs, die einen Booster gebracht haben (m00ri 31.12.: nur die anzeigen, sonst sieht es nach Sammeln aus)
+const subsSicht = (cfg, p) => cfg.gem ? p.subs : p.zs || 0;
+const personSicht = (cfg, p, packs) => !!(cfg.gem || p.zs > 0 || packs > 0 || !p.k);   // wer nichts bekommen hat, fehlt in der Fernbedienung (von Hand eingetragene bleiben)
 function personHolen(S, k, name, o = {}) {
   name = nameSauber(name) || '?';
   const lc = name.toLowerCase();
@@ -1098,7 +1102,7 @@ function personHolen(S, k, name, o = {}) {
   if (!p) p = Object.values(S.people).find(x => x.name.toLowerCase() === lc && (!k || !x.k || x.k === k));
   if (!p) {
     const pid = k || 'n:' + lc;
-    p = S.people[pid] = { pid, k: k || '', name, tk: o.tk || '', subs: 0, rest: 0, t: o.now || 0, test: o.test ? 1 : 0 };
+    p = S.people[pid] = { pid, k: k || '', name, tk: o.tk || '', subs: 0, zs: 0, rest: 0, t: o.now || 0, test: o.test ? 1 : 0 };
   } else {
     if (k && !p.k) p.k = k;
     if (o.tk && !p.tk) p.tk = o.tk;
@@ -1169,6 +1173,7 @@ function subsZaehlen(S, cfg, k, name, n, o = {}) {
       p.rest = 0;
       let anz = Math.floor(n / cfg.every);
       if (istObj(o.topf)) { const t = o.topf; t.n = (Number(t.n) || 0) + n; anz = Math.max(0, Math.floor(t.n / cfg.every) - (Number(t.b) || 0)); t.b = (Number(t.b) || 0) + anz; }
+      p.zs = Math.min(99999, (p.zs || 0) + anz * cfg.every);
       for (let i = 0; i < anz; i++) neu.push(boosterNeu(S, { pid: p.pid, name: p.name, tk: p.tk, test: p.test }, now));
     }
   }
@@ -1181,7 +1186,7 @@ function subAendern(S, cfg, pid, d, now) {
   if (!p) return { ok: false, msg: 'Person nicht gefunden' };
   d = ganz(d, -100, 100, 0);
   if (!d) return { ok: false, msg: 'Anzahl fehlt' };
-  if (d > 0) { const r = subsZaehlen(S, cfg, p.pid, p.name, d, { now }); return { ok: true, msg: `${p.name}: +${d} (jetzt ${p.subs})`, neu: r.neu }; }
+  if (d > 0) { const r = subsZaehlen(S, cfg, p.pid, p.name, d, { now }); return { ok: true, msg: `${p.name}: +${d} (jetzt ${subsSicht(cfg, p)})`, neu: r.neu }; }
   let m = -d;
   p.subs = Math.max(0, p.subs - m);
   if (cfg.gem) {
@@ -1189,6 +1194,7 @@ function subAendern(S, cfg, pid, d, now) {
     if (b) { const x = Math.min(b.n, m); b.n -= x; S.gem.n = Math.max(0, S.gem.n - x); if (!b.n) S.gem.beitr.splice(S.gem.beitr.indexOf(b), 1); }
   } else {                                                   // ohne Sammeln (m00ri 16.12.): je volle cfg.every Subs fällt der neueste Booster weg
     p.rest = 0;
+    p.zs = Math.max(0, (p.zs || 0) - Math.floor(m / cfg.every) * cfg.every);
     for (let k = Math.floor(m / cfg.every); k > 0; k--) {
       let i = -1;
       for (let j = S.q.length - 1; j >= 0; j--) if (S.q[j].pid === p.pid) { i = j; break; }
@@ -1196,7 +1202,7 @@ function subAendern(S, cfg, pid, d, now) {
       S.q.splice(i, 1);
     }
   }
-  return { ok: true, msg: `${p.name}: ${d} (jetzt ${p.subs})`, neu: [] };
+  return { ok: true, msg: `${p.name}: ${d} (jetzt ${subsSicht(cfg, p)})`, neu: [] };
 }
 // Nach einer Änderung von „every“/„gemZiel“: Fortschritt ≥ Ziel ergibt Booster
 function normalisieren(S, cfg, now) {
@@ -1503,8 +1509,8 @@ function statusBauen(S, info) {
       pmode: c.pmode, names: c.names, subs: c.subs, gem: c.gem, gemZiel: c.gemZiel, ecke: c.ecke,
       leerWeg: c.leerWeg, turbo: c.turbo !== false, tOeffnen: c.tOeffnen, tZeiger: c.tZeiger, tKarte: c.tKarte,
       decks: DECKS.map(d => [d.id, d.name, deckN(d.id)]), themes: THEMEN.map(t => [t[0], t[1]]) },
-    people: Object.values(S.people).sort((a, b) => (packs[b.pid] || 0) - (packs[a.pid] || 0) || b.t - a.t).slice(0, 60)
-      .map(p => [p.pid, p.name, p.subs, packs[p.pid] || 0, p.rest, p.tk || '', p.test ? 1 : 0, p.mod ? 1 : 0]),
+    people: Object.values(S.people).filter(p => personSicht(c, p, packs[p.pid])).sort((a, b) => (packs[b.pid] || 0) - (packs[a.pid] || 0) || b.t - a.t).slice(0, 60)
+      .map(p => [p.pid, p.name, subsSicht(c, p), packs[p.pid] || 0, p.rest, p.tk || '', p.test ? 1 : 0, p.mod ? 1 : 0]),
     q: S.q.map(b => [b.id, b.pid, b.name, b.art, b.t, b.owners ? b.owners.map(o => [o.name, o.n]) : 0, b.test ? 1 : 0]),
     busy: info.busy ? 1 : 0, qopen: info.qopen || 0, peek: 1, kh: 1,   // kh = dieses Overlay kennt „halt“
     act: [...S.act.filter(e => !e.fertig && e.art === 'timeout'), ...S.act.filter(e => !e.fertig && e.art !== 'timeout')].slice(0, 60).map(e => [e.id, e.t, e.titel, e.lv, e.n + (e.plus || 0), e.art, e.who, e.art === 'min' || e.lauf ? e.ende : 0,
@@ -1622,7 +1628,7 @@ for (let a = 0, b = PACK_GROESSE - 1; a <= b; a++, b--) { REIHENFOLGE.push(a); i
 
 const PARAM = new URLSearchParams(location.search);
 // Zuschau-Ansicht in der Fernbedienung (m00ri 30.12., zuschauen/index.html): dieselbe Animation im kleinen Fenster. Zählt nichts, sendet nichts,
-// speichert nichts, bleibt stumm. Bekommt den Stand nur von der Seite, in der sie steckt. Die Uhr läuft wie die vom Overlay (UHR = Abweichung).
+// speichert nichts, bleibt stumm (bis in der Fernbedienung der Ton angeht). Bekommt den Stand nur von der Seite, in der sie steckt. Die Uhr läuft wie die vom Overlay (UHR = Abweichung).
 const ZUSCHAUER = !!window.ZUSCHAUER;
 // Testseite (m00ri 30.12., test/index.html): zuschauen/index.html?probe=1 = volles Overlay, aber ganz ohne Netz: kein Chat, kein MQTT, keine Timeouts,
 // nichts wird gespeichert. Befehle kommen nur von der Seite, in der es steckt; der Stand geht nur dorthin zurück.
@@ -1906,8 +1912,10 @@ const ton = (() => {
   }
   let stumm = false;
   const leise = an => { stumm = !!an; if (ctx && bus) bus.gain.value = stumm ? 0 : LAUTSTAERKE; };   // Ton-Knopf der Testseite
+  let erlaubt = !ZUSCHAUER;                                  // Vorschau in der Fernbedienung: stumm, bis dort jemand den Ton anmacht (m00ri 31.12.)
+  const vorschau = an => { if (an) erlaubt = true; leise(!an); if (an) freischalten(); tonStatusZeigen(); };
   function init() {
-    if (ZUSCHAUER) return null;
+    if (!erlaubt) return null;
     if (ctx) return ctx;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
@@ -2026,7 +2034,7 @@ const ton = (() => {
 
   /* ---------- Klänge ---------- */
   const K = {
-    init, freischalten, bereit, leise,
+    init, freischalten, bereit, leise, vorschau,
     // Pack gleitet rein: Folien-Wusch + Knistern
     packRein() { if (!bereit()) return; const t = jetzt();
       rauschen(t, .12, .12 * streu(), .25, 'bandpass', 300, 1.2, { fEnde: 1800 });
@@ -2493,7 +2501,7 @@ function wlRenderInnen() {
     $('#wlZahl').textContent = String(S.q.length);
     for (const g of gruppen.values()) {
       const p = S.people[g.pid];
-      zeilen.push({ key: g.pid, name: p ? p.name : g.name, subs: p ? p.subs : g.anz * c.every, anz: g.anz, fort: p ? p.rest : 0, max: c.every, bombe: g.bombe });
+      zeilen.push({ key: g.pid, name: p ? p.name : g.name, subs: p ? subsSicht(c, p) : g.anz * c.every, anz: g.anz, fort: p ? p.rest : 0, max: c.every, bombe: g.bombe });
     }
     if (c.gem) Object.values(S.people).filter(p => p.rest > 0 && !gruppen.has(p.pid)).sort((a, b) => b.t - a.t)
       .forEach(p => zeilen.push({ key: p.pid, name: p.name, subs: p.subs, anz: 0, fort: p.rest, max: c.every, sammelt: 1 }));
@@ -3764,7 +3772,7 @@ function duellTest() {
 function subsEintragen(k, name, n, o = {}) {
   const now = Date.now();
   const r = subsZaehlen(S, S.cfg, k, name, n, Object.assign({ now }, o));
-  if (n > 0) wlNeu.set(S.cfg.gem ? 'gem' : r.p.pid, now);
+  if (n > 0 && S.cfg.gem) wlNeu.set('gem', now);
   r.neu.forEach(b => wlNeu.set(S.cfg.gem ? b.id : b.pid, now));
   if (r.bombe) log(`Gift-Bomb ${o.bombe}: ${r.bombe === 'legendaer' ? 'LEGENDÄR' : 'EPIC'}-BOOSTER für ${r.p.name}!`);
   return r;
@@ -4154,7 +4162,7 @@ function liveSenden() {
   const now = Date.now(), rest = liveAt + 250 - now;
   if (rest > 0 && rest <= 250) { if (!liveT) liveT = setTimeout(() => { liveT = 0; liveSenden(); }, rest); return; }
   const mit = new Set(S.q.map(b => b.pid)), people = {};
-  for (const p of Object.values(S.people)) if (mit.has(p.pid)) people[p.pid] = { pid: p.pid, name: p.name, subs: p.subs, rest: p.rest, t: p.t };
+  for (const p of Object.values(S.people)) if (mit.has(p.pid)) people[p.pid] = { pid: p.pid, name: p.name, subs: p.subs, zs: p.zs, rest: p.rest, t: p.t };
   const a = { cfg: S.cfg, q: S.q, act: S.act, gem: S.gem, people, cur: S.cur, hist: S.hist.slice(0, 2), lp: S.cur ? null : S.lp }, sig = JSON.stringify(a);
   if (sig === liveSig || !mqOpen()) return;
   liveSig = sig; liveAt = now;
@@ -4234,7 +4242,7 @@ function befehl(c, a, nonce, via) {
     if (!(n >= 1 && n <= 500) || !name) return 'Name und Anzahl (1 bis 500) angeben';
     const x = subsEintragen('', name, n);
     wlRender();
-    return `Eingetragen: ${n} für ${x.p.name}` + (x.neu.length ? ` → ${x.neu.length} Booster` : '');
+    return `Eingetragen: ${n} für ${x.p.name}` + (x.neu.length ? ` → ${x.neu.length} Booster` : S.cfg.gem ? '' : `, aber kein Booster: dafür braucht es ${S.cfg.every} auf einmal`);
   }
   if (c === 'sub') {
     r = subAendern(S, S.cfg, String(a.pid || ''), a.d, now);
@@ -4467,7 +4475,9 @@ function zuschauStandbild(q) {
 }
 if (ZUSCHAUER) addEventListener('message', e => {
   const m = e.data;
-  if (e.origin !== location.origin || e.source !== parent || !istObj(m) || m.bp !== 'live') return;
+  if (e.origin !== location.origin || e.source !== parent || !istObj(m)) return;
+  if (m.bp === 'ton') { ton.vorschau(!!m.an); return; }
+  if (m.bp !== 'live') return;
   UHR = Number(m.uhr) || 0;
   if (typeof m.raw === 'string') adopt(m.raw);
 });
@@ -4518,6 +4528,7 @@ function meldung(text) {
 }
 function log(s) { if (TEST && s) { meldung(s); console.log('[Booster-Packs]', s); } }
 function tonStatusZeigen() {
+  if (ZUSCHAUER) { parent.postMessage({ bp: 'ton', an: ton.bereit() ? 1 : 0 }, location.origin); return; }
   const t = $('#tlTon');
   if (!t) return;
   const an = ton.bereit();

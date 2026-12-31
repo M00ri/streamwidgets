@@ -17,7 +17,7 @@
   html { -webkit-text-size-adjust: 100%; }
   body { margin: 0; min-height: 100vh; background: radial-gradient(1100px 520px at 50% -180px, #3a1d7a 0%, rgba(15, 11, 34, 0) 70%), var(--bg); color: var(--txt);
          font: 16px/1.55 "Segoe UI", system-ui, Arial, sans-serif; }
-  main { margin: 0; padding: 18px clamp(12px, 1.6vw, 36px) 60px; }
+  main { max-width: 1320px; margin: 0 auto; padding: 18px clamp(12px, 1.6vw, 36px) 60px; }
   h1 { margin: 0 0 4px; font-size: 28px; font-weight: 900; }
   h1 span { background: linear-gradient(90deg, #ffd76a, #ff4fb8 55%, #b45cff); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .sub { margin: 0 0 14px; color: var(--dim); }
@@ -43,25 +43,36 @@
   td.c { font-weight: 800; color: #9fe8ff; white-space: nowrap; }
   .eff td.v { font-size: 18px; }
   .card > .hint:first-of-type { margin: 0 0 4px; }
-  /* volle Browser-Breite: Regeln nebeneinander (2 ab 900 px, 4 ab 1700 px), Karten in so vielen Tabellen, wie hinpassen */
+  /* Regeln ab 900 px zu zweit nebeneinander, Karten immer in EINER Tabelle (m00ri 31.12.: mehrere nebeneinander waren am PC unübersichtlich) */
   .regeln { display: grid; gap: 14px; margin-bottom: 14px; }
   .regeln .card { margin: 0; min-width: 0; }
-  .karten { display: grid; grid-template-columns: repeat(var(--sp, 1), minmax(0, 1fr)); gap: 0 28px; align-items: start; }
   .regeln th { font-size: 11px; letter-spacing: 0; padding-left: 4px; padding-right: 4px; }
   .karten table { table-layout: fixed; }
   .karten th, .karten td { padding-left: 3px; padding-right: 3px; }
   .karten th:not(.l) { width: 61px; font-size: 11px; letter-spacing: 0; }
   .karten td.k { min-width: 0; padding-right: 10px; overflow-wrap: anywhere; }
   .karten td.v, .karten td.c { font-size: 14px; }
+  .karten:not(.breit) tr.gr { display: none; }
+  /* breit (PC): größere Schrift, Gruppen mit Überschrift, Kopfzeile bleibt beim Scrollen stehen */
+  .karten.breit .tbl { overflow: visible; }
+  .karten.breit th { position: sticky; top: 0; z-index: 1; padding: 12px 6px; background: #251c55; border-bottom: 2px solid var(--line); }
+  .karten.breit th:not(.l) { width: 118px; font-size: 13px; }
+  .karten.breit th.l { font-size: 13px; padding-left: 12px; }
+  .karten.breit td { padding: 9px 6px; }
+  .karten.breit td.k { padding-left: 12px; }
+  .karten.breit td.k b { font-size: 17px; }
+  .karten.breit td.k .s { font-size: 14px; }
+  .karten.breit td.v, .karten.breit td.c { font-size: 16px; }
+  .karten.breit tr:not(.gr):hover td { background: rgba(255, 255, 255, .045); }
+  .karten.breit .gr td { padding: 26px 12px 8px; text-align: left; color: var(--gold); font-size: 17px; font-weight: 900; letter-spacing: .8px; text-transform: uppercase; border-bottom: 2px solid rgba(255, 201, 60, .35); }
   /* schmal (Handy): Karte oben, Werte darunter, kein seitliches Wischen */
   .karten.schmal tbody, .karten.schmal table { display: block; }
-  .karten.schmal tr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+  .karten.schmal tr:not(.gr) { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
   .karten.schmal td, .karten.schmal th { border-bottom: 0; }
   .karten.schmal td.k { grid-column: 1 / -1; padding-bottom: 0; }
   .karten.schmal th.l { display: none; } .karten.schmal th:not(.l) { width: auto; }
   .karten.schmal td.v, .karten.schmal td.c { font-size: 14px; white-space: normal; }
   @media (min-width: 900px) { .regeln { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (min-width: 1700px) { .regeln { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1fr); } }
   details > summary { cursor: pointer; font-weight: 700; color: #ffe08a; padding: 4px 0; }
   details[open] > summary { margin-bottom: 8px; }
   footer { color: var(--dim); font-size: 13px; text-align: center; margin-top: 20px; }
@@ -127,7 +138,7 @@
     <div class="karten" id="tKarten"></div>
   </section>
 
-  <footer>Kittn Booster · Regeln, Stand 30.12.2026 · Fragen? Frag im Chat einen Mod.</footer>
+  <footer>Kittn Booster · Regeln, Stand 31.12.2026 · Fragen? Frag im Chat einen Mod.</footer>
 </main>
 <script>
 "use strict";
@@ -292,6 +303,7 @@ const RAR = [
   { n: "EPISCH", c: "#b45cff" }, { n: "LEGENDÄR", c: "#ffd76a" },
 ];
 const KAT = { sport: ["🏋️", "Sport"], timeout: ["⏱️", "Timeout"], subs: ["💖", "Subs"], stimme: ["🎤", "Stimme"], aufgabe: ["⭐", "Aufgabe"], joker: ["👥", "Gruppe"] };
+const GRUPPE = { sport: "🏋️ Sport", timeout: "🎁 Timeout und Subs", subs: "🎁 Timeout und Subs", stimme: "🎤 Stimme", aufgabe: "⭐ Aufgaben", joker: "👥 Gruppe" };   // Überschriften in der breiten Ansicht
 const DECKS = ["standard", "silvester", "metro"];   // gezeigt wird nur das eingestellte Deck, ohne seinen Namen (m00ri 30.12.)
 function h(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = String(txt); return e; }
 const fmt = (x, d) => (Math.round(x * Math.pow(10, d == null ? 1 : d)) / Math.pow(10, d == null ? 1 : d)).toLocaleString("de-DE");
@@ -332,9 +344,9 @@ function zeigen() {
   $("legInfo").textContent = `Karte 5 ist immer mindestens SELTEN. In etwa ${fmt(pLeg * 100)} % der Booster steckt eine LEGENDÄRE Karte.`;
 }
 const KURZ = ["GEW.", "UNGEW.", "SELTEN", "EPISCH", "LEGEND."];
-function kopfZeile(first, extra) {
+function kopfZeile(first, extra, lang) {
   const tr = h("tr"); if (first) tr.append(h("th", "l", first));
-  RAR.forEach((r, i) => { const th = h("th", "", first ? KURZ[i] : r.n); th.style.setProperty("--rc", r.c); tr.append(th); });
+  RAR.forEach((r, i) => { const th = h("th", "", first && !lang ? KURZ[i] : r.n); th.style.setProperty("--rc", r.c); tr.append(th); });
   if (extra) tr.append(h("th", "", extra));
   return tr;
 }
@@ -401,7 +413,10 @@ function zeigeDeck(d) {
   const zeilen = ks.map((k) => ({ k, ch: (E.get(k) || [0]).reduce((s, v) => s + v, 0) / 5 * 100 }));
   zeilen.sort((a, b) => (a.k.kat === b.k.kat ? 0 : Object.keys(KAT).indexOf(a.k.kat) - Object.keys(KAT).indexOf(b.k.kat)));
   const trs = [];
+  let gr = "";
   for (const z of zeilen) {
+    const g = GRUPPE[z.k.kat] || GRUPPE.aufgabe;
+    if (g !== gr) { gr = g; const t = h("tr", "gr"), d = h("td", "", g); d.colSpan = 7; t.append(d); trs.push(t); }
     const k = z.k, tr = h("tr"), td = h("td", "l k"), kat = KAT[k.kat] || ["⭐", ""];
     td.append(h("b", "", kat[0] + " " + k.titel + (k.wer === "alle" ? " · 🃏 JOKER" : "")), h("span", "s", satz(k)));
     tr.append(td);
@@ -415,25 +430,22 @@ function zeigeDeck(d) {
     trs.push(tr);
   }
   KARTEN = trs;
-  spalten(true);
+  tabelle(true);
 }
-// Karten auf so viele Tabellen nebeneinander verteilen, wie in die Breite passen
-let KARTEN = [], SPALTEN = 0;
-function spalten(neu) {
-  const box = $("tKarten"), n = Math.max(1, Math.min(4, Math.floor((box.clientWidth + 28) / 560)));
+// Alle Karten in einer Tabelle: schmal (Handy), normal oder breit (PC, mit Gruppen und fester Kopfzeile)
+let KARTEN = [], BREIT = null;
+function tabelle(neu) {
+  const box = $("tKarten"), breit = box.clientWidth >= 1080;
   box.classList.toggle("schmal", box.clientWidth < 500);
-  if (!neu && n === SPALTEN) return;
-  SPALTEN = n;
-  box.style.setProperty("--sp", n);
-  const je = Math.ceil(KARTEN.length / n);
-  box.replaceChildren(...Array.from({ length: n }, (_, i) => {
-    const d = h("div", "tbl"), t = h("table");
-    t.append(kopfZeile("Karte", "Chance"), ...KARTEN.slice(i * je, (i + 1) * je));
-    d.append(t);
-    return d;
-  }));
+  box.classList.toggle("breit", breit);
+  if (!neu && breit === BREIT) return;
+  BREIT = breit;
+  const d = h("div", "tbl"), t = h("table");
+  t.append(kopfZeile("Karte", "Chance", breit), ...KARTEN);
+  d.append(t);
+  box.replaceChildren(d);
 }
-addEventListener("resize", () => spalten());
+addEventListener("resize", () => tabelle());
 function anwenden(text) {
   C = lesen(text);
   zeigen();
