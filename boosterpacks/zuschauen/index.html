@@ -582,7 +582,7 @@ var THEMA_VERSION = 'cf502263';
    EINSTELLUNGEN – hier alles Wichtige an einer Stelle
    ===================================================================== */
 const VERSION = 1;                  // Protokoll-Version im Status (ver); die Seite warnt bei älteren Overlays
-const VERSION_TEXT = '31.12.2026 Silvester (12)';
+const VERSION_TEXT = '31.12.2026 Silvester (13)';
 const LAUTSTAERKE = 0.38;         // Gesamtlautstärke aller Töne (0 … 1) – vor Kompressor/Begrenzer
 const HALL_ANTEIL = 0.16;         // wie viel kurzer Raumhall unter den Tönen liegt (0 = trocken)
 
@@ -732,6 +732,10 @@ const KITTN_NAMEN = ['kittn', 'lostkittn'];
 // „lostkittn“ kann auf Twitch nur sie sein; „kittn“ nur, wenn der Name von Hand kam (kein Twitch-Konto dahinter)
 const kittnVonHand = p => p.name.toLowerCase() === 'lostkittn' || ((!p.k || /^[tn]:/.test(p.k)) && KITTN_NAMEN.includes(p.name.toLowerCase()));
 const istKittnPid = (S, pid) => !!(pid && S.people[pid] && S.people[pid].kittn);
+// Anonyme Gifts (m00ri 31.12.): zählen für die Person „Anonym“, die nie einen Timeout bekommt (niemand da, den Twitch timeouten könnte)
+const ANON_ID = '274598607', ANON_NAMEN = ['anonym', 'ananonymousgifter'];
+const anonVonHand = p => (!p.k || /^[tn]:/.test(p.k)) && ANON_NAMEN.includes(p.name.toLowerCase());
+const ohneTimeout = (S, pid) => istKittnPid(S, pid) || !!(pid && S.people[pid] && S.people[pid].anon);
 const ERSATZ_TYP = { id: 'ersatz', nr: 0, kat: 'joker', titel: 'Jubel', art: 'einmal', w: [1, 1, 1, 1, 1], wer: 'alle', gew: 1,
   text: 'Alle jubeln einmal laut für {besitzer}.' };
 
@@ -915,7 +919,7 @@ function typWaehlen(pool, lv, benutzt, zu) {
 // o: { art, besitzer: { name, pid, tk, owners? }, cfg, katalog, beste?, test?, nurPersonen?, id?, pause? (Set aus inPause) }
 function packBauen(o) {
   const cfg = o.cfg, art = PACK_ARTEN.includes(o.art) ? o.art : 'normal';
-  const pool = typPool(o.katalog, cfg, o).filter(t => t.art !== 'timeout' || !(o.besitzer && o.besitzer.kittn));   // Kittns eigene Booster: ohne Timeout-Karte
+  const pool = typPool(o.katalog, cfg, o).filter(t => t.art !== 'timeout' || !(o.besitzer && o.besitzer.ohneTo));   // Kittns eigene und anonyme Booster: ohne Timeout-Karte
   const benutzt = new Set(), zu = new Set(o.pause || []);
   const karteAus = w => {
     const t = w.t, joker = !!t.alle && (o.fest ? !!w.joker : rundeZahl(cfg) >= 2 && zufall01() * 100 < JOKER_CHANCE);
@@ -1089,7 +1093,7 @@ function zustandPruefen(o) {
     S.people[p.pid] = { pid: p.pid, k: typeof p.k === 'string' ? p.k : '', name: nameSauber(p.name) || '?', tk: /^\d{1,20}$/.test(p.tk || '') ? p.tk : '',
       subs: zahl(p.subs, 99999), zs: p.zs == null ? (S.cfg.gem ? 0 : zahl(Math.floor((Number(p.subs) || 0) / S.cfg.every) * S.cfg.every, 99999)) : zahl(p.zs, 99999),
       rest: zahl(p.rest, 1000), t: Number(p.t) || 0, test: p.test ? 1 : 0,
-      ...(p.kittn ? { kittn: 1 } : p.mod && p.modHand === undefined ? { mod: 1 } : {}) };   // modHand = alter Knopf „Mod?“ (bis 30.12.): zählt nicht mehr
+      ...(p.kittn ? { kittn: 1 } : p.anon ? { anon: 1 } : p.mod && p.modHand === undefined ? { mod: 1 } : {}) };   // modHand = alter Knopf „Mod?“ (bis 30.12.): zählt nicht mehr
   }
   for (const p of Object.values(S.people)) if (kittnVonHand(p)) { p.kittn = 1; delete p.mod; }   // alter Stand ohne das Merkmal
   if (!S.cfg.gem) for (const p of Object.values(S.people)) p.rest = 0;   // m00ri 16.12.: Subs werden nicht mehr gesammelt
@@ -1134,8 +1138,8 @@ function personHolen(S, k, name, o = {}) {
   name = nameSauber(name) || '?';
   const lc = name.toLowerCase();
   let p = k ? Object.values(S.people).find(x => x.pid === k || x.k === k) : null;
-  const fremd = !!k && k.startsWith('u:') && !o.kittn;     // fremdes Twitch-Konto namens „Kittn“: eigene Person, nicht mit ihrem Hand-Eintrag zusammenlegen
-  if (!p) p = Object.values(S.people).find(x => x.name.toLowerCase() === lc && (!k || !x.k || x.k === k) && !(fremd && x.kittn));
+  const fremd = !!k && k.startsWith('u:') && !o.kittn && !o.anon;   // fremdes Twitch-Konto namens „Kittn“ oder „Anonym“: eigene Person, nicht mit dem Hand-Eintrag zusammenlegen
+  if (!p) p = Object.values(S.people).find(x => x.name.toLowerCase() === lc && (!k || !x.k || x.k === k) && !(fremd && (x.kittn || x.anon)));
   if (!p) {
     const pid = k || 'n:' + lc;
     p = S.people[pid] = { pid, k: k || '', name, tk: o.tk || '', subs: 0, zs: 0, rest: 0, t: o.now || 0, test: o.test ? 1 : 0 };
@@ -1144,7 +1148,8 @@ function personHolen(S, k, name, o = {}) {
     if (o.tk && !p.tk) p.tk = o.tk;
   }
   if (o.kittn || kittnVonHand(p)) { p.kittn = 1; delete p.mod; }
-  else if (!p.kittn && (o.mod || (!p.test && modBekannt(S, p)))) modSetzen(S, p, true, o.now);   // Mod (aus dem Chat erkannt): Komplimente statt Timeout
+  else if (o.anon || anonVonHand(p)) { p.anon = 1; delete p.mod; }
+  else if (!p.kittn && !p.anon && (o.mod || (!p.test && modBekannt(S, p)))) modSetzen(S, p, true, o.now);   // Mod (aus dem Chat erkannt): Komplimente statt Timeout
   return p;
 }
 function boosterNeu(S, b, now) {
@@ -1280,7 +1285,7 @@ const kittnGifter = t => (!!t['user-id'] && t['user-id'] === t['room-id']) || /(
 const modGifter = t => t.mod === '1' || /(^|,)(moderator|lead_moderator|broadcaster)\//.test(t.badges || '');
 const tkVon = id => /^\d{1,20}$/.test(String(id || '')) ? String(id) : '';
 // Eine USERNOTICE auswerten → Liste { k, tk, name, n, bombe? }. Gift-Bomb: Ankündigung (submysterygift) + je Empfänger ein subgift
-// mit derselben community-gift-id, Reihenfolge nicht fest. Jede Twitch-Meldung (id) zählt nur einmal, anonyme Gifts gar nicht.
+// mit derselben community-gift-id, Reihenfolge nicht fest. Jede Twitch-Meldung (id) zählt nur einmal, anonyme Gifts für „Anonym“.
 function giftAuswerten(S, t, now) {
   const id = t['msg-id'], own = SUB_IDS.has(id);
   if (id !== 'submysterygift' && id !== 'subgift' && !own) return [];
@@ -1288,10 +1293,9 @@ function giftAuswerten(S, t, now) {
   const mid = String(t.id || '').slice(0, 64);
   if (mid) { if (S.mids.includes(mid)) return []; S.mids.push(mid); if (S.mids.length > 1500) S.mids = S.mids.slice(-1200); }
   const login = (t.login || '').toLowerCase(), anon = login === 'ananonymousgifter' || t['user-id'] === '274598607';
-  if (anon && !own) return [];
   const cgId = String(t['msg-param-community-gift-id'] || '').slice(0, 40), wk = 'w|' + cgId;
   // Bonus-Subs von Twitch („gift-match“) zählen für den, der gegiftet hat (m00ri 31.12.): eigene + Bonus = EINE Bomb.
-  // Zuordnung über die gemeinsame Bomben-ID; kommt der Bonus zuerst, wartet er auf die Ankündigung. Anonym → niemand.
+  // Zuordnung über die gemeinsame Bomben-ID; kommt der Bonus zuerst, wartet er auf die Ankündigung.
   if (!own && (t['user-id'] === '12826' || login === 'twitch')) {
     const n = id === 'submysterygift' && cgId ? Math.min(1000, parseInt(t['msg-param-mass-gift-count'], 10) || 0) : 0;   // die Einzelmeldungen stecken in der Ankündigung
     if (n < 1) return [];
@@ -1304,10 +1308,10 @@ function giftAuswerten(S, t, now) {
     }
     w.n += n; return [];
   }
-  const kit = kittnGifter(t) ? { kittn: 1 } : {};
+  const kit = !own && anon ? { anon: 1 } : kittnGifter(t) ? { kittn: 1 } : {};
   if (!own && kit.kittn && S.cfg.gem) return [];           // „Alle zusammen“: Kittns eigene Gifts zählen nicht. Sonst bekommt sie selbst die Booster (m00ri 31.12.)
-  const uid = String(t['user-id'] || ''), name = t['display-name'] || t.login || '?', who = 'u:' + (uid || login), tk = tkVon(uid);
-  const mod = !kit.kittn && modGifter(t) ? 1 : 0;
+  const uid = kit.anon ? ANON_ID : String(t['user-id'] || ''), name = kit.anon ? 'Anonym' : t['display-name'] || t.login || '?', who = 'u:' + (uid || login), tk = kit.anon ? '' : tkVon(uid);
+  const mod = !kit.kittn && !kit.anon && modGifter(t) ? 1 : 0;
   if (own) return S.cfg.gem ? [] : [{ k: who, tk, name, n: 1, mod, ...kit }];   // m00ri 31.12.: „Alle zusammen“ zählt nur verschenkte Subs, keine eigenen Abos oder Verlängerungen
   // Bomben-ID immer zusammen mit dem Schenker: Twitch legt Bonus-Subs unter DERSELBEN ID dazu. Kam dessen Meldung zuerst, galten am 31.12. 20 echte Subs als schon gezählt.
   const cg = cgId && cgId + '|' + who;
@@ -3621,7 +3625,7 @@ function ergebnisAnwenden(q, still) {
   if (c.art === 'timeout') {
     if (!q.test) {                                      // Test-Packs: Karte verpufft nur, niemand bekommt einen Timeout
       // Gemeinschafts-Booster: Test-Namen (Demo/Test-Subs) unter den Mitbesitzern bekommen nie einen echten Timeout
-      const alle = b.owners && b.owners.length ? b.owners.filter(o => !(S.people[o.pid] && S.people[o.pid].test) && !istKittnPid(S, o.pid)).map(o => ({ name: o.name, tk: o.tk, pid: o.pid })) : istKittnPid(S, b.pid) ? [] : [{ name: b.name, tk: b.tk, pid: b.pid }];   // Kittn nie
+      const alle = b.owners && b.owners.length ? b.owners.filter(o => !(S.people[o.pid] && S.people[o.pid].test) && !ohneTimeout(S, o.pid)).map(o => ({ name: o.name, tk: o.tk, pid: o.pid })) : ohneTimeout(S, b.pid) ? [] : [{ name: b.name, tk: b.tk, pid: b.pid }];   // Kittn und Anonym nie
       const ziele = alle.filter(o => !istModPid(S, o.pid)), mods = alle.filter(o => istModPid(S, o.pid));
       if (ziele.length) { timeoutEintragen(S, c, ziele, now, now + TIMEOUT_AB, hid); if (ziele.length > 1) S.hist[0].gr = 1; }   // gr: mehrere bekommen ihn
       else S.hist[0].to = mods.length ? 'mod' : 'test';
@@ -3703,9 +3707,9 @@ async function boosterLauf(bid, opt) {
   const i = S.q.findIndex(x => x.id === bid);
   if (i < 0) return;
   const [b] = S.q.splice(i, 1);
-  const mod = b.owners && b.owners.length ? b.owners.every(o => istModPid(S, o.pid)) : istModPid(S, b.pid);   // nur Mods: Timeout-Karten werden Komplimente
-  const kittn = b.owners && b.owners.length ? b.owners.every(o => istKittnPid(S, o.pid)) : istKittnPid(S, b.pid);
-  const q = packBauen({ art: b.art, besitzer: { name: b.name, pid: b.pid, tk: b.tk, owners: b.owners, mod, kittn }, cfg: S.cfg, katalog: KATALOG, test: b.test, pause: inPause(S, Date.now()) });
+  const treffbar = (b.owners && b.owners.length ? b.owners : [b]).filter(o => !ohneTimeout(S, o.pid));   // wen ein Timeout überhaupt treffen kann
+  const ohneTo = !treffbar.length, mod = !ohneTo && treffbar.every(o => istModPid(S, o.pid));   // niemand: keine Timeout-Karten · nur Mods: sie werden Komplimente
+  const q = packBauen({ art: b.art, besitzer: { name: b.name, pid: b.pid, tk: b.tk, owners: b.owners, mod, ohneTo }, cfg: S.cfg, katalog: KATALOG, test: b.test, pause: inPause(S, Date.now()) });
   if (opt && opt.turbo) q.turbo = 1;                   // TURBO-Reihe: Zeit-Aufgaben warten auf alle Booster (ergebnisAnwenden)
   ziehen(q, S.cfg.names, S.letzte, S.act);
   wlRender();
@@ -3834,7 +3838,7 @@ function chatGift(t, quelle) {
   if (!S.cfg.an) { if (calls.length) log(`${quelle}: ${calls[0].name} +${calls[0].n}, zählt nicht (Booster sind aus)`); saveSoon(); return 0; }
   let neu = 0;
   for (const c of calls) {
-    const r = subsEintragen(c.k, c.name, c.n, { tk: c.tk, bombe: c.bombe, topf: c.topf, mod: c.mod, kittn: c.kittn });
+    const r = subsEintragen(c.k, c.name, c.n, { tk: c.tk, bombe: c.bombe, topf: c.topf, mod: c.mod, kittn: c.kittn, anon: c.anon });
     neu += r.neu.length;
     log(`${quelle}: ${c.name} +${c.n}${c.von ? ` (Gift von ${c.von})` : ''}${r.neu.length ? ` → ${r.neu.length} Booster` : ''}`);
   }
