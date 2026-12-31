@@ -582,7 +582,7 @@ var THEMA_VERSION = 'cf502263';
    EINSTELLUNGEN – hier alles Wichtige an einer Stelle
    ===================================================================== */
 const VERSION = 1;                  // Protokoll-Version im Status (ver); die Seite warnt bei älteren Overlays
-const VERSION_TEXT = '31.12.2026 Silvester (5)';
+const VERSION_TEXT = '31.12.2026 Silvester (6)';
 const LAUTSTAERKE = 0.38;         // Gesamtlautstärke aller Töne (0 … 1) – vor Kompressor/Begrenzer
 const HALL_ANTEIL = 0.16;         // wie viel kurzer Raumhall unter den Tönen liegt (0 = trocken)
 
@@ -626,6 +626,7 @@ const ECKEN = ['or', 'ol', 'ur', 'ul'];      // oben rechts / oben links / unten
 // m00ri 17.12.: Person-Karten (Sport, Stimme, Aufgaben) lost das Overlay standardmäßig zwischen diesen drei aus (Modus „spiel“).
 const RUNDE_STANDARD = ['Kittn', 'M00ri'];              // m00ri 30.12.: an Silvester sind nur die zwei da (weitere Namen per Fernbedienung)
 const CFG_STANDARD = {
+  an: false,                                // m00ri 31.12.: erst aus. Bis zum Start in der Fernbedienung ist im Stream nichts zu sehen und Gifts zählen nicht
   deck: 'silvester', theme: 'shop', every: 5,
   odds: { n: [52, 32, 10, 5, 1], g: [0, 0, 70, 24, 6] },
   epic: [0, 0, 0, 85, 15],                  // EPIC-BOOSTER: jede Karte EPISCH 85 / LEGENDÄR 15
@@ -639,6 +640,7 @@ const CFG_STANDARD = {
   tOeffnen: 100, tZeiger: 100,              // Tempo in % (100 = normal, 200 = doppelt so schnell): Pack öffnen + aufdecken / Zeiger
   tKarte: 3,                                // so viele Sekunden bleibt die gezogene Karte stehen (LEGENDÄR etwas länger)
 };
+const AN_WEG = 3 * 3600000;       // so lange muss das Overlay weg gewesen sein, damit es beim nächsten Mal wieder „aus“ ist
 const TIMEOUT_AB = 4000;          // Timeout frühestens 4 s nach dem Ergebnis (Stream-Verzögerung)
 const CLAIM_MS = 60000;           // Zusage (tclaim) verfällt nach 60 s ohne tx
 const FERTIG_MS = 4000;           // erledigte Aufgaben blinken so lange grün, dann weg
@@ -775,6 +777,7 @@ function namenListe(v) {
 function cfgPruefen(c, alt) {
   const a = JSON.parse(JSON.stringify(alt || CFG_STANDARD)), x = istObj(c) ? c : {};
   for (const k of Object.keys(CFG_STANDARD)) if (a[k] === undefined) a[k] = JSON.parse(JSON.stringify(CFG_STANDARD[k]));
+  if (x.an != null) a.an = janein(x.an, a.an);
   if (DECKS.some(d => d.id === x.deck)) a.deck = x.deck;
   if (THEMEN.some(t => t[0] === x.theme)) a.theme = x.theme;
   if (x.every != null) a.every = ganz(x.every, 1, 50, a.every);
@@ -1042,7 +1045,7 @@ function zeigerPlan(ziel, weg) {
 /* ---------- Zustand ---------- */
 function zustandLeer() {
   return { v: 1, cfg: cfgPruefen({}, CFG_STANDARD), link: {}, people: {}, q: [], act: [], hist: [], gem: { n: 0, beitr: [] },
-    cur: null, lp: null, letzte: [], mids: [], cg: {}, bud: {}, nonces: [], init: 0, toBis: {}, mods: {} };
+    cur: null, lp: null, letzte: [], mids: [], cg: {}, bud: {}, nonces: [], init: 0, anSeit: 0, toBis: {}, mods: {} };   // anSeit = Zeitpunkt des Starts, ältere Gifts werden nie nachgeholt
 }
 // Gespeicherten Stand prüfen (auch für die passive Kopie und nach Updates)
 function zustandPruefen(o) {
@@ -1088,6 +1091,7 @@ function zustandPruefen(o) {
   if (istObj(o.bud)) S.bud = o.bud;
   if (istObj(o.mods)) for (const [k, v] of Object.entries(o.mods).slice(0, 300)) if (/^(\d{1,20}|n:.{1,60})$/.test(k) && typeof v === 'string' && v) S.mods[k] = v.slice(0, 120);
   S.init = Number(o.init) || 0;
+  S.anSeit = Number(o.anSeit) || 0;
   return S;
 }
 
@@ -1505,7 +1509,7 @@ function statusBauen(S, info) {
   return {
     ver: VERSION, vt: VERSION_TEXT, inst: info.inst || '', ch: info.ch || '', chat: info.chat || '', mq: info.mq ? 1 : 0, sb: info.sb || '',
     at: info.at || Date.now(), reply: info.reply || null, msg: info.msg ? String(info.msg).slice(0, 160) : '',
-    cfg: { deck: c.deck, theme: c.theme, every: c.every, odds: c.odds, epic: c.epic, eff: effektiv(c.odds), bomb50: c.bomb50, bomb100: c.bomb100,
+    cfg: { an: c.an === true, deck: c.deck, theme: c.theme, every: c.every, odds: c.odds, epic: c.epic, eff: effektiv(c.odds), bomb50: c.bomb50, bomb100: c.bomb100,
       pmode: c.pmode, names: c.names, subs: c.subs, gem: c.gem, gemZiel: c.gemZiel, ecke: c.ecke,
       leerWeg: c.leerWeg, turbo: c.turbo !== false, tOeffnen: c.tOeffnen, tZeiger: c.tZeiger, tKarte: c.tKarte,
       decks: DECKS.map(d => [d.id, d.name, deckN(d.id)]), themes: THEMEN.map(t => [t[0], t[1]]) },
@@ -2507,7 +2511,7 @@ function wlRenderInnen() {
       .forEach(p => zeilen.push({ key: p.pid, name: p.name, subs: p.subs, anz: 0, fort: p.rest, max: c.every, sammelt: 1 }));
   }
   liste.innerHTML = '';
-  panelLeer($('#warteliste'), false);   // m00ri 16.12.: die WARTELISTE ist immer zu sehen, auch leer (Knopf gilt nur für AUFGABEN)
+  panelLeer($('#warteliste'), false, !c.an);   // m00ri 16.12.: die WARTELISTE ist immer zu sehen, auch leer (Knopf gilt nur für AUFGABEN)
   if (!zeilen.length) {
     liste.appendChild(el('div', 'wl-leer', c.every === 1 ? 'Jeder Sub gibt 1 Booster Pack' : `Je ${c.every} Subs geben 1 Booster Pack`));
     return;
@@ -2610,7 +2614,9 @@ function afRender(voll) {
   if (!eintraege.length) { if (!leer) leer = el('div', 'af-leer', 'Keine offenen Aufgaben'); if (liste.lastChild !== leer) liste.appendChild(leer); }
   else if (leer) leer.remove();
   $('#afZahl').textContent = String(eintraege.filter(e => !e.fertig && !(afHalten.get(e.id) || {}).neu).length);
-  panelLeer($('#aufgaben'), !eintraege.some(e => !(afHalten.get(e.id) || {}).neu));   // eine neue Aufgabe zählt erst, wenn ihre Karte gelandet ist
+  const da = eintraege.filter(e => !(afHalten.get(e.id) || {}).neu);
+  panelLeer($('#aufgaben'), !da.length, !S.cfg.an && !da.some(e => e.peek));   // aus: nur die Vorzeige-Aufgabe vom Sneak Peek ist kurz zu sehen
+  //   // eine neue Aufgabe zählt erst, wenn ihre Karte gelandet ist
   spaltenEinpassen();
 }
 // Jede Spalte passt immer ganz auf den Bildschirm: wird sie zu lang, wird sie als Ganzes kleiner (zur Ecke hin)
@@ -2641,19 +2647,23 @@ function afAusblenden(z, liste) {
   setTimeout(weg, 2500);                                        // falls OBS die Animation anhält
 }
 // Einstellung „leere Listen ausblenden“: Panel sanft weg bzw. wieder rein
-function panelLeer(p, leer) {
+function panelLeer(p, leer, aus) {
   if (!p) return;
-  const weg = !!(S.cfg.leerWeg && leer), erst = p._weg === undefined;
+  const weg = !!(aus || (S.cfg.leerWeg && leer)), erst = p._weg === undefined;
   if (p._weg === weg) return;
   p._weg = weg;
   if (p._fade) { p._fade.cancel(); p._fade = null; }
   if (weg) {
     if (erst) { p.classList.add('leer-weg'); return; }
     const a = p._fade = p.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, easing: 'ease-in', fill: 'forwards' });
-    a.onfinish = () => { if (p._fade !== a) return; p._fade = null; p.classList.add('leer-weg'); a.cancel(); };
+    const zu = () => { if (p._fade !== a) return; p._fade = null; p.classList.add('leer-weg'); a.cancel(); };
+    a.onfinish = zu; setTimeout(zu, 900);                       // falls OBS die Animation anhält
   } else {
     p.classList.remove('leer-weg');
-    if (!erst) p._fade = p.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'translateY(0px)' }], { duration: 400, easing: 'ease-out' });
+    if (!erst) {
+      const a = p._fade = p.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'translateY(0px)' }], { duration: 400, easing: 'ease-out' });
+      setTimeout(() => { if (p._fade === a) { p._fade = null; a.cancel(); } }, 900);
+    }
   }
 }
 // Karte fliegt los: jetzt geht ihr Platz auf (weich, solange sie fliegt) bzw. rutscht die vorhandene Zeile nach oben. Gibt die Zielfläche zurück.
@@ -3527,7 +3537,9 @@ function zustandLaden(mitReset) {
   if (mitReset && PARAM.get('reset') === '1') {              // alles leeren außer Einstellungen und Zählhilfen (sonst zählt das Nachholen doppelt)
     const keep = { cfg: Z.cfg, link: Z.link, mids: Z.mids, cg: Z.cg, bud: Z.bud, nonces: Z.nonces, init: Z.init, mods: Z.mods };
     Object.assign(Z, zustandLeer(), keep);
+    Z.cfg.an = false;
   }
+  if (PROBE) Z.cfg.an = true;                                // Testseite: immer an
   const lk = (k, ok, wert) => {
     const v = PARAM.get(k);
     if (v == null || !ok(v)) return;
@@ -3729,7 +3741,7 @@ function testPack(art, opt = {}) {
   ziehen(q, cfg.names, S.letzte, S.act);
   return q;
 }
-// ✨ Sneak Peek (m00ri 30.12., Knopf in seiner Fernbedienung): fester Vorzeige-Booster, von jeder Rarität eine Karte. So ein Pack kann echt kommen
+// ✨ Sneak Peek (m00ri 30.12.; Knopf am 31.12. auf seinen Wunsch entfernt, der Befehl geht noch): fester Vorzeige-Booster, von jeder Rarität eine Karte. So ein Pack kann echt kommen
 // (eine LEGENDÄRE steckt in etwa jedem zehnten Booster). Zählt nirgends, die Aufgabe verschwindet nach PEEK_WEG von selbst.
 const PEEK = [['nasezu', 1, ['Kittn']], ['subregen', 2], ['schnurrbart', 4], ['dinner', 3, ['M00ri']], ['mundfeuerwerk', 0]];   // [Karte, Rarität, Name]; gezogen wird die mittlere
 const PEEK_WEG = 16000;
@@ -3781,7 +3793,8 @@ function subsEintragen(k, name, n, o = {}) {
 /* ---------- Twitch-Chat lesen (anonym, nur lesen) – Regeln wie Booster-Liste v13 ---------- */
 let ws = null, retry = 1000, lastIn = 0, pingSent = 0, chatWeg = 0, chatState = CHAT_AN ? 'aus' : 'aus (Test)';
 function chatGift(t, quelle) {
-  const calls = giftAuswerten(S, t, Date.now());
+  const calls = giftAuswerten(S, t, Date.now());              // auch wenn es aus ist: die Meldung gilt dann als gesehen und zählt später nicht mehr
+  if (!S.cfg.an) { if (calls.length) log(`${quelle}: ${calls[0].name} +${calls[0].n}, zählt nicht (Booster sind aus)`); saveSoon(); return 0; }
   let neu = 0;
   for (const c of calls) {
     const r = subsEintragen(c.k, c.name, c.n, { tk: c.tk, bombe: c.bombe, topf: c.topf, mod: c.mod });
@@ -3811,6 +3824,7 @@ const hhmm = ms => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', m
 async function catchUp(from) {
   if (!CHAT_AN) return 'Chat ist im Test aus';
   if (catching) return 'Nachholen läuft schon';
+  from = Math.max(from, S.anSeit || 0);                     // nie Gifts von vor dem Start
   catching = true;
   try {
     const r = await fetch(HIST + encodeURIComponent(CH) + '?limit=800', { cache: 'no-store' });
@@ -3828,6 +3842,7 @@ async function catchUp(from) {
       if (person) modAusTags(S, m.tags, Date.now());
     }
     save();
+    if (!S.cfg.an) return 'Die Booster sind aus, es wird nichts nachgeholt';
     const kurz = oldest > from + 120000 ? ` (Verlauf reicht nur bis ${hhmm(oldest)} zurück)` : '';
     return (n ? `Nachgeholt: ${n} Booster seit ${hhmm(Math.max(from, oldest))}` : `Nichts nachzuholen seit ${hhmm(Math.max(from, oldest))}`) + kurz;
   } catch (e) { return 'Chat-Verlauf gerade nicht erreichbar'; }
@@ -4190,6 +4205,7 @@ function befehl(c, a, nonce, via) {
   const now = Date.now(), id = typeof a.id === 'string' ? a.id.slice(0, 40) : '';
   let r;
   if (c === 'hello') return '';
+  if ((c === 'open' && !a.zurueck || c === 'turbo') && !S.cfg.an) return 'Die Booster sind aus. Erst in M00ris Fernbedienung „▶ START“ drücken.';
   if (c === 'open') {
     if (typeof a.pid === 'string' && (a.turbo || a.alle)) return turboAnfordern(a.pid, a.n);
     if (a.turbo && id) { const b = S.q.find(x => x.id === id); if (b) { if (a.zurueck) b.zurueck = 1; else delete b.zurueck; } }   // Gemeinschafts-Reihe: Rest zurückstellen
@@ -4207,10 +4223,11 @@ function befehl(c, a, nonce, via) {
     schlange.length = 0;
     const keep = { cfg: S.cfg, link: S.link, mids: S.mids, cg: S.cg, bud: S.bud, nonces: S.nonces, init: S.init, mods: S.mods };
     S = Object.assign(zustandLeer(), keep);
+    S.cfg.an = PROBE;
     letzteOeffnung = { pid: '', ende: 0 };
     afHalten.clear();
     allesZeigen();
-    return '🧹 Alles zurückgesetzt: Warteliste, Aufgaben, Timeouts, Personen und Verlauf sind leer. Einstellungen bleiben.';
+    return '🧹 Alles zurückgesetzt: Warteliste, Aufgaben, Timeouts, Personen und Verlauf sind leer. Einstellungen bleiben.' + (PROBE ? '' : ' Die Booster sind aus, bis du sie startest.');
   }
   if (c === 'done') {
     r = erledigt(S, id, now);
@@ -4292,12 +4309,17 @@ function cfgAendern(a, now) {
     S.gem = { n: 0, beitr: [] };
   }
   S.cfg = neu;
+  const start = !alt.an && neu.an, stopp = alt.an && !neu.an;
+  if (start) S.anSeit = now;
+  if (stopp && schlange.some(j => !j.anzeige)) reiheAnhalten();
   if (!alt.gem && neu.gem) {                                // Gemeinschaft an: angefangene Fortschritte kommen in die Leiste
     for (const p of Object.values(S.people)) if (p.rest > 0) { const n = p.rest; p.rest = 0; gemZaehlen(S, neu, p, n, now); }
   }
   normalisieren(S, neu, now);
   if (neu.theme !== THEMA.id) themaSetzen(neu.theme, true);
   allesZeigen();
+  if (start) return '▶ Booster laufen! Ab jetzt zählen Gifts, und im Stream ist alles zu sehen.';
+  if (stopp) return '⏹ Booster sind aus. Im Stream ist nichts mehr zu sehen, und Gifts zählen nicht.';
   return warn.length ? warn.join(' · ') : 'Einstellungen gespeichert';
 }
 
@@ -4369,6 +4391,7 @@ function activate() {
   const now = Date.now(), last = Number(localStorage.getItem(ALIVE)) || 0;
   const from = S.init ? Math.max(now - 3600000, last - 60000) : now - 3600000;   // erster Start: letzte Stunde · sonst seit dem letzten Lebenszeichen
   if (!S.init) S.init = now;
+  if (S.cfg.an && !PROBE && last && now - last > AN_WEG) S.cfg.an = false;   // OBS war lange zu (anderer Tag): wieder aus. Absturz oder Neuladen im Event: bleibt an
   save();
   if (!PROBE) try { localStorage.setItem(ALIVE, String(now)); } catch (e) {}
   allesZeigen();
@@ -4423,6 +4446,7 @@ function adopt(raw) {
     if (!istObj(o)) return;
     const altQ = new Set(S.q.map(b => b.id)), altTheme = S.cfg.theme, altAct = S.act;
     S = zustandPruefen(o);
+    if (ZUSCHAUER && istObj(o.cfg) && o.cfg.an === undefined) S.cfg.an = true;   // Vorschau mit einem älteren Overlay
     const g = S.cur && S.cur.applied && zuletzt && S.cur.pack.id === zuletzt.id && !zuletztFertig ? S.cur : null;
     if (g) {                                                   // Ergebnis gilt drüben schon: der Platz in AUFGABEN geht auch hier erst auf, wenn die Karte losfliegt
       zuletztFertig = true; zuletzt.toSumme = g.pack.toSumme;

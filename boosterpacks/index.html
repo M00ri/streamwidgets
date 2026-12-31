@@ -150,8 +150,10 @@
   .feld select, .feld input:not([type=checkbox]) { width: 100%; color: var(--txt); }
   .feld input[type=range] { padding: 0; min-height: 30px; border: 0; background: none; accent-color: var(--lila); }
   .feld .wert { color: var(--txt); font-weight: 800; margin-left: 4px; }
+  .startbar { margin: 0 0 10px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 176, 60, .12); border: 1px solid rgba(255, 176, 60, .55); font-weight: 700; }
   .schnell { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 10px; font-size: 14px; color: var(--dim); }
-  .schnell button.peek:not(:disabled) { background: linear-gradient(90deg, #b45cff, #ff4fb8 55%, #ffb03c); border-color: #ffd76a; color: #fff; font-weight: 900; text-shadow: 0 1px 3px rgba(40, 0, 60, .7); }
+  .schnell button.start:not(:disabled) { background: linear-gradient(180deg, #35c76a, #1c7d3f); border-color: #7df0a2; color: #fff; font-weight: 900; }
+  .schnell button.start.laeuft:not(:disabled) { background: linear-gradient(180deg, #d63a4b, #93202e); border-color: #ff8a97; }
   .schnell button.an { background: #1c6a3b; border-color: #3fdd6e; font-weight: 800; }
   .row input.anz { width: 76px; }
   .weg-frage { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
@@ -284,7 +286,8 @@
     <div class="msg b" id="warn"></div>
     <div class="msg" id="twMsg"></div>
 
-    <div class="schnell nur-chef"><button id="peekBtn" type="button" class="klein peek nicht-probe" title="Zeigt einen festen Vorzeige-Booster: von jeder Rarität eine Karte, gezogen wird der LEGENDÄRE Schnurrbart. Läuft auch im Stream. Zählt nirgends, die Aufgabe verschwindet von selbst." disabled>✨ Sneak Peek</button><button id="turboBtn" type="button" class="klein" disabled>⚡ Turbo: …</button><button id="leerBtn" type="button" class="klein" disabled>Leere Aufgaben ausblenden: …</button><span id="leerHint">AUFGABEN verschwindet im Stream, solange sie leer ist. Die BOOSTER-WARTELISTE bleibt immer sichtbar.</span></div>
+    <div class="startbar nicht-probe" id="startBar" hidden>⏸ Die Booster sind noch aus. M00ri startet sie im Stream.</div>
+    <div class="schnell nur-chef"><button id="startBtn" type="button" class="klein start nicht-probe" disabled>▶ START</button><button id="turboBtn" type="button" class="klein" disabled>⚡ Turbo: …</button><button id="leerBtn" type="button" class="klein" disabled>Leere Aufgaben ausblenden: …</button><span id="leerHint">AUFGABEN verschwindet im Stream, solange sie leer ist. Die BOOSTER-WARTELISTE bleibt immer sichtbar.</span></div>
     <div class="anbar" id="anBar" hidden><b>✥ Kästen anordnen</b><span id="anTxt"></span><button id="anZur" type="button" class="klein" disabled>↶ Zurück</button><button id="anStd" type="button" class="klein">Standard</button><button id="anFertig" type="button" class="klein ok">✓ Fertig</button></div>
     <div class="dash">
     <div class="sp sp1">
@@ -337,7 +340,7 @@
     </section>
     <section class="card nur-chef" id="secReset">
       <div class="kopf"><h2>🧹 Vor dem Event: alles zurücksetzen</h2></div>
-      <p class="hint">Leert Warteliste, Aufgaben, offene Timeouts, Personen und Verlauf. Einstellungen (Deck, Chancen, Wer macht die Aufgaben, Turbo …) bleiben. Zum Schutz zweimal klicken.</p>
+      <p class="hint">Leert Warteliste, Aufgaben, offene Timeouts, Personen und Verlauf. Einstellungen (Deck, Chancen, Wer macht die Aufgaben, Turbo …) bleiben. Danach sind die Booster aus, bis du sie startest. Zum Schutz zweimal klicken.</p>
       <div class="form"><button id="resetBtn" type="button" class="klein gefahr" disabled>🧹 Alles zurücksetzen</button></div>
     </section>
     </div>
@@ -891,7 +894,7 @@ function renderConn() {
 function renderAll() {
   if (!cur) return;
   const a = cur.a;
-  renderWl(a); renderAf(a); renderTo(a); renderLast(a); renderHist(a); renderPers(a); cfgFill(); renderBot(); regelLink(); renderLeer(); renderTurbo(); renderPeek(); renderWer(); renderReset();
+  renderWl(a); renderAf(a); renderTo(a); renderLast(a); renderHist(a); renderPers(a); cfgFill(); renderBot(); regelLink(); renderLeer(); renderTurbo(); renderStart(); renderWer(); renderReset();
 }
 function regelLink() {
   // Link zur öffentlichen Regelseite mit den aktuellen Einstellungen (nur Zahlen, nie Codes)
@@ -1383,7 +1386,7 @@ const CFG_KEYS = {
   pmode: ["pmode"], names: ["names"], subs: ["subs", "giftsubs", "giftSubs", "gsubs"],
   gem: ["gem", "comm", "community", "gemeinschaft", "shared"], ziel: ["gemZiel", "ziel", "goal", "commGoal", "gemGoal"],
   eckeA: ["eckeA", "cornerA", "posA", "ecke1"], eckeW: ["eckeW", "cornerW", "posW", "ecke2"],
-  leerWeg: ["leerWeg"], turbo: ["turbo"], tOeffnen: ["tOeffnen"], tZeiger: ["tZeiger"], tKarte: ["tKarte"],
+  an: ["an"], leerWeg: ["leerWeg"], turbo: ["turbo"], tOeffnen: ["tOeffnen"], tZeiger: ["tZeiger"], tKarte: ["tKarte"],
 };
 const ECK_PAAR = ["ecken", "corners", "ecke", "pos"];
 const curCfg = () => (cur && cur.a.cfg && typeof cur.a.cfg === "object" ? cur.a.cfg : null);
@@ -1483,13 +1486,28 @@ function renderWer() {
   setTxt($("werHint"), c ? (WER_HINT[pm] || WER_HINT.aus)(namen.join(", ")) : "Warte auf das Overlay …");
 }
 // m00ri 17.12.: Turbo an/aus (sofort, eigener cfg-Befehl). Alte Overlays kennen den Schalter nicht → Hinweis.
-// ✨ Sneak Peek (m00ri 30.12.): nur in seiner Ansicht. Ältere Overlays kennen ihn nicht, dann bleibt der Knopf grau.
-function renderPeek() {
-  const b = $("peekBtn"); if (b.textContent === "…") return;
-  const ok = !!cur && Number(cur.a.peek) === 1;
-  b.disabled = !ok; setTxt(b, ok || !cur ? "✨ Sneak Peek" : "✨ Sneak Peek: erst Overlay in OBS neu laden");
+// ▶ START / ⏹ STOP (m00ri 31.12.): Das Overlay ist erst mal aus. Der Knopf ist nur in seiner Ansicht, Mods sehen den Hinweis (#startBar).
+// STOP braucht zwei Klicks, sonst gehen mitten im Stream Gifts verloren.
+let stoppScharf = 0;
+function renderStart() {
+  const c = curCfg(), kennt = !!c && c.an !== undefined, an = kennt && c.an === true, b = $("startBtn");
+  $("startBar").hidden = !MODSICHT || !kennt || an;
+  if (b.textContent === "…") return;
+  const scharf = an && Date.now() < stoppScharf;
+  b.disabled = !kennt;
+  b.classList.toggle("laeuft", an);
+  b.title = an ? "Booster laufen. STOP (zweimal klicken): im Stream ist nichts mehr zu sehen, und Gifts zählen nicht." : "Booster sind aus. START: ab dann zählen Gifts, und im Stream ist alles zu sehen.";
+  setTxt(b, c && !kennt ? "▶ START: erst Overlay in OBS neu laden" : !an ? "▶ START" : scharf ? "⚠ STOP? Nochmal klicken" : "⏹ STOP");
 }
-$("peekBtn").onclick = () => act("test", { art: "peek" }, $("peekBtn"));
+$("startBtn").onclick = () => {
+  const an = !!curCfg() && curCfg().an === true;
+  if (an) {
+    if (Date.now() >= stoppScharf) { stoppScharf = Date.now() + 6000; renderStart(); setTimeout(renderStart, 6100); return; }
+    if (stoppScharf - Date.now() > 5000) return;          // Doppeltipp: der zweite Klick zählt erst nach 1 Sekunde
+    stoppScharf = 0;
+  }
+  act("cfg", { an: !an }, $("startBtn"), () => renderStart());
+};
 function renderTurbo() {
   const b = $("turboBtn"), c = curCfg();
   if (b.textContent === "…") return;
