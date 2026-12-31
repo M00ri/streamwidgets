@@ -582,7 +582,7 @@ var THEMA_VERSION = 'cf502263';
    EINSTELLUNGEN – hier alles Wichtige an einer Stelle
    ===================================================================== */
 const VERSION = 1;                  // Protokoll-Version im Status (ver); die Seite warnt bei älteren Overlays
-const VERSION_TEXT = '31.12.2026 Silvester (11)';
+const VERSION_TEXT = '31.12.2026 Silvester (12)';
 const LAUTSTAERKE = 0.38;         // Gesamtlautstärke aller Töne (0 … 1) – vor Kompressor/Begrenzer
 const HALL_ANTEIL = 0.16;         // wie viel kurzer Raumhall unter den Tönen liegt (0 = trocken)
 
@@ -1181,11 +1181,18 @@ function gemVoll(S, now) {
   return boosterNeu(S, { pid: 'gem', name: gemName(owners), owners, test }, now);
 }
 // Gift-Bomb: N ≥ 50 → bomb50 % EPIC-BOOSTER; N ≥ 100 → bomb100 % LEGENDÄR, sonst EPIC. Gilt für EINEN Booster der Bomb.
-function bombeAnwenden(S, cfg, neu, p, groesse, now) {
+// groesse = eigene Subs + Twitch-Bonus (m00ri 31.12.). topf.bb merkt sich den aufgewerteten Booster, falls der Bonus erst danach kommt.
+const bombenStufe = n => n >= 100 ? 2 : n >= 50 ? 1 : 0;
+function bombeAnwenden(S, cfg, neu, p, groesse, now, topf) {
   let art = '';
   if (groesse >= 100) art = zufall01() * 100 < cfg.bomb100 ? 'legendaer' : 'epic';
   else if (groesse >= 50) art = zufall01() * 100 < cfg.bomb50 ? 'epic' : '';
   if (!art) return '';
+  if (topf && topf.bb) {                                    // war schon EPIC, mit dem Bonus sind es über 100: höchstens derselbe Booster wird LEGENDÄR
+    const schon = S.q.find(b => b.id === topf.bb);
+    if (!schon || art !== 'legendaer') return '';
+    schon.art = art; schon.bombe = groesse; return art;
+  }
   let ziel = neu.find(b => b.art === 'normal');
   if (!ziel) {
     const pid = cfg.gem ? 'gem' : p.pid;
@@ -1193,6 +1200,7 @@ function bombeAnwenden(S, cfg, neu, p, groesse, now) {
   }
   if (!ziel) return '';
   ziel.art = art; ziel.bombe = groesse;
+  if (topf) topf.bb = ziel.id;
   return art;
 }
 // k = Twitch-Schlüssel („u:<id>“) oder '' (von Hand), o: { tk, bombe, test, now }
@@ -1214,7 +1222,7 @@ function subsZaehlen(S, cfg, k, name, n, o = {}) {
       for (let i = 0; i < anz; i++) neu.push(boosterNeu(S, { pid: p.pid, name: p.name, tk: p.tk, test: p.test }, now));
     }
   }
-  const bombe = o.bombe >= 50 ? bombeAnwenden(S, cfg, neu, p, o.bombe, now) : '';
+  const bombe = o.bombe >= 50 ? bombeAnwenden(S, cfg, neu, p, o.bombe, now, istObj(o.topf) ? o.topf : null) : '';
   return { p, neu, bombe };
 }
 // ± Subs von Hand (Seite): + wie echte Subs; − zieht vom Fortschritt ab, notfalls den neuesten Booster der Person
@@ -1289,7 +1297,11 @@ function giftAuswerten(S, t, now) {
     if (n < 1) return [];
     const w = S.cg[wk] || (S.cg[wk] = { n: 0, t: now });
     w.t = now;
-    if (w.wer && S.cg[w.key]) return [{ ...w.wer, n, topf: S.cg[w.key], von: 'Twitch' }];
+    const c = w.wer && S.cg[w.key];
+    if (c) {                                                // die eigenen Subs sind schon gezählt: nur neu losen, wenn der Bonus über 50 bzw. 100 hebt
+      const vorher = c.a; c.a += n;
+      return [{ ...w.wer, n, topf: c, von: 'Twitch', ...(bombenStufe(c.a) > bombenStufe(vorher) ? { bombe: c.a } : {}) }];
+    }
     w.n += n; return [];
   }
   const kit = kittnGifter(t) ? { kittn: 1 } : {};
@@ -1310,7 +1322,10 @@ function giftAuswerten(S, t, now) {
     c.a = n; c.t = now;
     const wer = { k: who, tk, name, mod, ...kit }, w = S.cg[wk] || (S.cg[wk] = { n: 0, t: now });
     const raus = [{ ...wer, n: n - Math.min(n, c.c), bombe: n, topf: c }];   // Einzel-Gifts vor der Ankündigung sind schon drin
-    if (!w.wer) { w.wer = wer; w.key = cg; w.t = now; if (w.n) raus.push({ ...wer, n: w.n, topf: c, von: 'Twitch' }); }
+    if (!w.wer) {
+      w.wer = wer; w.key = cg; w.t = now;
+      if (w.n) { c.a = n + w.n; delete raus[0].bombe; raus.push({ ...wer, n: w.n, bombe: c.a, topf: c, von: 'Twitch' }); }   // Bonus war zuerst da: einmal losen, mit der Gesamtzahl
+    }
     return raus;
   }
   if (cg) {
